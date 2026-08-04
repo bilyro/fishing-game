@@ -270,35 +270,45 @@ const UPGRADES = [
 
 const MAX_LEVEL = UPGRADE_COSTS.length;
 
-/* SKILLS are the active half of the shop. Gear changes your numbers quietly;
-   a skill is a button you press at the right moment. Each is unlocked by
-   purchase, recharges to `level` uses at the start of every round, and is only
-   usable in the phase it makes sense in. Keys 1-4, or tap its chip.            */
+/* SKILLS are the second half of the shop, and like gear they are entirely
+   passive — nothing here is ever pressed. What separates a skill from gear is
+   that gear shifts a number permanently, while a skill watches for a moment and
+   acts on it by itself: the lure chums on its own timer, a hooked fish is
+   quietly weighed heavier, a line about to snap is caught, a clean run on the
+   zone builds momentum. You buy them and then forget them.                    */
 const SKILL_COSTS = [300, 700, 1400];       // cost of reaching level 1, 2, 3
 const SKILL_MAX_LEVEL = SKILL_COSTS.length;
 
 const SKILLS = [
-  { id:"chum", name:"Chum Slick", key:"1", icon:"chum", when:"waiting",
-    blurb:"Everything nearby comes.",
-    help:"While fishing: every creature in a wide radius turns and rushes your lure, with no risk of spooking." },
-  { id:"trophy", name:"Trophy Sense", key:"2", icon:"trophy", when:"waiting",
-    blurb:"Next bite comes in heavy.",
-    help:"While fishing: the next creature to take your lure rolls its weight at the top of its range — more points, harder fight." },
-  { id:"grip", name:"Iron Grip", key:"3", icon:"grip", when:"reeling",
-    blurb:"Your line will not snap.",
-    help:"Mid-fight: STRAIN stops rising for a few seconds, so a bad patch cannot break the line." },
-  { id:"haul", name:"Power Haul", key:"4", icon:"haul", when:"reeling",
-    blurb:"Rips a chunk off the fight.",
-    help:"Mid-fight: instantly adds a third of the CATCH bar." }
+  { id:"chum", name:"Chum Slick", icon:"chum",
+    blurb:"Chums the water by itself.",
+    detail: lv => "auto-chum every " + CHUM_EVERY[lv - 1] + "s",
+    help:"Your lure releases chum on its own timer while it sits in the water — everything within a wide radius turns and comes, and nothing is spooked by it." },
+
+  { id:"trophy", name:"Trophy Sense", icon:"trophy",
+    blurb:"You hook the heavier ones.",
+    detail: lv => "+" + Math.round(lv * 12) + "% toward its top weight",
+    help:"Whatever takes your lure comes in heavier than it otherwise would, pulled part of the way toward the top of its species range. More points, and a harder fight for them." },
+
+  { id:"grip", name:"Iron Grip", icon:"grip",
+    blurb:"Catches a line about to snap.",
+    detail: lv => lv + " save" + (lv > 1 ? "s" : "") + " per round",
+    help:"When STRAIN would break your line, it is caught instead — strain drops back and holds for a moment. Once per level, per round." },
+
+  { id:"haul", name:"Power Haul", icon:"haul",
+    blurb:"A clean run speeds you up.",
+    detail: lv => "up to +" + Math.round(lv * 15) + "% reel speed",
+    help:"The longer you hold the marker inside the green zone without slipping out, the faster the CATCH bar fills. Leave the zone and the momentum is lost." }
 ];
 
-const CHUM_RADIUS = 520;      // how far a Chum Slick reaches
-const GRIP_SECONDS = 3.5;     // how long Iron Grip holds the strain
-const HAUL_PROGRESS = 0.33;   // how much of the CATCH bar a Power Haul adds
+const CHUM_RADIUS = 520;              // how far an auto-chum reaches
+const CHUM_EVERY  = [13, 9, 6];       // seconds between auto-chums, by level
+const GRIP_SECONDS = 2.0;             // grace period after a save
+const GRIP_RESET = 0.55;              // strain drops back to this when caught
+const HAUL_RAMP = 2.5;                // seconds in the zone to reach full momentum
 
 const skillLevel = id => state.skills[id] || 0;
 const skillCost = id => skillLevel(id) >= SKILL_MAX_LEVEL ? null : SKILL_COSTS[skillLevel(id)];
-const skillUses = id => state.skillUses[id] || 0;
 
 /* ---------------------------- THE LOGBOOK ------------------------------- */
 /* Lifetime stats and achievements. Stats are the raw record — what you caught,
@@ -570,8 +580,8 @@ const state = {
     endPending: false, started: false, combo: 0
   },
   skills: {},                    // permanent levels, bought in the shop
-  skillUses: {},                 // charges left this round, refilled at round start
-  effects: { grip: 0, trophy: false },
+  skillUses: {},                 // (retired: skills are passive; kept blank for old saves)
+  effects: { grip: 0, saves: 0, chumIn: 0 },   // live passive-skill state
   skillFlash: {},                // id -> seconds of "just fired" highlight
   best: 0,
   heaviest: 0,
@@ -720,7 +730,7 @@ function startRound() {
   state.reel = null; state.banner = null; state.ink = 0;
   state.popups.length = 0; state.pulses.length = 0;
   state.cast.power = 0; state.cast.dir = 1;
-  rechargeSkills();
+  resetSkillState();
   stockLake();
   setPhase("aiming");
 }
@@ -743,54 +753,68 @@ function endRound() {
   setPhase("over");
 }
 
-function rechargeSkills() {
-  state.skillUses = {};
-  for (const k of SKILLS) state.skillUses[k.id] = skillLevel(k.id);   // level = uses per round
-  state.effects.grip = 0;
-  state.effects.trophy = false;
+function resetSkillState() {
+  const e = state.effects;
+  e.grip = 0;                                     // seconds of post-save grace left
+  e.saves = skillLevel("grip");                   // Iron Grip saves left this round
+  e.chumIn = skillLevel("chum") ? CHUM_EVERY[skillLevel("chum") - 1] : 0;
   state.skillFlash = {};
 }
 
-function skillReady(id) {
-  const k = SKILLS.find(x => x.id === id);
-  if (!k || skillLevel(id) <= 0 || skillUses(id) <= 0) return false;
-  return state.phase === k.when;
+/* Chum Slick, on its own timer. Only counts down while the lure is actually
+   fishing, so it cannot tick away while you are aiming or mid-fight. */
+function tickAutoChum(dt) {
+  const lv = skillLevel("chum");
+  if (!lv || state.phase !== "waiting") return;
+  state.effects.chumIn -= dt;
+  if (state.effects.chumIn > 0) return;
+  state.effects.chumIn = CHUM_EVERY[lv - 1];
+  state.skillFlash.chum = 0.9;
+
+  const h = state.hook;
+  state.pulses.push({ x: h.x, y: h.y, t: 0, big: true });
+  addBubbles(h.x, h.y, 16);
+  for (const f of state.fish) {
+    if (Math.hypot(h.x - f.x, h.y - f.y) > CHUM_RADIUS) continue;
+    f.mood = "interested";              // chum never spooks anything
+    f.interestT = 0;
+    f.spookT = 0;
+    f.burst = f.cruise * 1.2;
+  }
+  sfxJig();
 }
 
-function useSkill(id) {
-  if (!skillReady(id)) { sfxWhiff(); return false; }
-  state.skillUses[id] = skillUses(id) - 1;
-  state.skillFlash[id] = 0.8;
+/* Trophy Sense, applied to whatever has just taken the lure. */
+function applyTrophySense(f) {
+  const lv = skillLevel("trophy");
+  if (!lv) return;
+  const s = f.species;
+  if (s.junk) return;
+  const pulled = f.kg + (s.weight[1] - f.kg) * (0.12 * lv);
+  if (pulled <= f.kg) return;
+  f.kg = Math.round(pulled * 100) / 100;
+  f.sizeT = sizeFactor(f);
+  state.skillFlash.trophy = 0.9;
+}
 
-  switch (id) {
-    case "chum": {
-      const h = state.hook;
-      state.pulses.push({ x: h.x, y: h.y, t: 0, big: true });
-      addBubbles(h.x, h.y, 16);
-      for (const f of state.fish) {
-        if (Math.hypot(h.x - f.x, h.y - f.y) > CHUM_RADIUS) continue;
-        f.mood = "interested";          // no spook roll — chum never scares anything
-        f.interestT = 0;
-        f.spookT = 0;
-        f.burst = f.cruise * 1.2;
-      }
-      sfxJig();
-      break;
-    }
-    case "trophy":
-      state.effects.trophy = true;      // consumed by the next creature that bites
-      sfxLand();
-      break;
-    case "grip":
-      state.effects.grip = GRIP_SECONDS;
-      sfxLunge();
-      break;
-    case "haul":
-      if (state.reel) state.reel.progress = Math.min(1, state.reel.progress + HAUL_PROGRESS);
-      sfxLand();
-      break;
-  }
+/* Iron Grip, checked the instant the line would go. Returns true if it saved. */
+function tryIronGrip() {
+  if (state.effects.saves <= 0) return false;
+  state.effects.saves--;
+  state.effects.grip = GRIP_SECONDS;
+  state.reel.strain = GRIP_RESET;
+  state.reel.flash = 0.6;
+  state.skillFlash.grip = 1.2;
+  addPopup(CONFIG.VW / 2, 250, "LINE HELD!", "#9df3bd");
+  sfxLunge();
   return true;
+}
+
+/* Power Haul: momentum from an unbroken run inside the zone, 0 when you slip out. */
+function haulBonus(reel) {
+  const lv = skillLevel("haul");
+  if (!lv) return 1;
+  return 1 + Math.min(reel.inZoneT / HAUL_RAMP, 1) * 0.15 * lv;
 }
 
 function buySkill(id) {
@@ -798,7 +822,11 @@ function buySkill(id) {
   if (cost === null || state.coins < cost) { sfxWhiff(); return false; }
   state.coins -= cost;
   state.skills[id] = skillLevel(id) + 1;
-  state.skillUses[id] = skillLevel(id);
+  // A skill bought between rounds should be live in the next one.
+  if (id === "grip") state.effects.saves = skillLevel("grip");
+  if (id === "chum" && state.effects.chumIn <= 0) {
+    state.effects.chumIn = CHUM_EVERY[skillLevel("chum") - 1];
+  }
   persist();
   sfxLand();
   return true;
@@ -925,7 +953,7 @@ function startReel(fish) {
     zoneWidth: zw, baseWidth: zw,
     zoneSpeed: zs, baseSpeed: zs,
     pull: gear.pull(s.pull * (1 - 0.15 * t)), grip: gear.grip(s.grip * (1 + 0.15 * t)),
-    progress: 0, strain: 0,
+    progress: 0, strain: 0, inZoneT: 0,
     lungeIn: s.lungeEvery, lungeT: 0, flash: 0
   };
   setPhase("reeling");
@@ -1046,13 +1074,7 @@ function updateFish(dt) {
 
       if (d < CONFIG.STRIKE_DISTANCE && f.interestT >= gear.interestDelay()) {
         if (rng() < gear.bitePower(s.bitePower)) {
-          if (state.effects.trophy) {          // Trophy Sense: reroll at the heavy end
-            const mid = (s.weight[0] + s.weight[1]) / 2;
-            f.kg = Math.round(lerp(mid, s.weight[1], 0.55 + rng() * 0.45) * 100) / 100;
-            f.sizeT = sizeFactor(f);
-            state.effects.trophy = false;
-            addPopup(f.x, f.y - 30, "TROPHY!", "#ffdf6b");
-          }
+          applyTrophySense(f);                 // passive: it comes in heavier
           h.fish = f;
           state.fish.splice(i, 1);
           state.bite.timer = gear.reactWindow();
@@ -1160,6 +1182,7 @@ function updateEffects(dt) {
     state.pulses[i].t += dt;
     if (state.pulses[i].t > 0.9) state.pulses.splice(i, 1);
   }
+  tickAutoChum(dt);
   state.ink = Math.max(0, state.ink - dt * 0.6);
   for (const id in state.skillFlash) {
     state.skillFlash[id] = Math.max(0, state.skillFlash[id] - dt);
@@ -1332,10 +1355,11 @@ function update(dt) {
       // fills fast and barely strains, an angler crawls and punishes instantly.
       const inZone = Math.abs(r.marker - r.zone) <= half;
       state.effects.grip = Math.max(0, state.effects.grip - dt);
+      r.inZoneT = inZone ? r.inZoneT + dt : 0;       // Power Haul momentum, lost on a slip
       if (inZone) {
-        r.progress = Math.min(1, r.progress + CONFIG.PROGRESS_RATE * r.pull * dt);
+        r.progress = Math.min(1, r.progress + CONFIG.PROGRESS_RATE * r.pull * haulBonus(r) * dt);
         r.strain = Math.max(0, r.strain - (CONFIG.STRAIN_RECOVER / r.grip) * dt);
-      } else if (state.effects.grip <= 0) {          // Iron Grip holds the line
+      } else if (state.effects.grip <= 0) {          // Iron Grip's grace period
         r.strain = Math.min(1, r.strain + CONFIG.STRAIN_RATE * r.grip * dt);
       }
       h.y = lerp(h.targetY, CONFIG.WATER_TOP + 30, r.progress);
@@ -1351,7 +1375,7 @@ function update(dt) {
                  : s.name + "  ·  " + fmtKg(h.fish.kg) + "  ·  +" + pts +
                    (mult > 1 ? "  (x" + mult + " combo)" : "") + heavy,
           pts, h.fish.kg);
-      } else if (r.strain >= 1) {
+      } else if (r.strain >= 1 && !tryIronGrip()) {
         loseFish(s, "Line snapped!",
                  fmtKg(h.fish.kg) + " of " + s.name + " — too much strain", true);
       }
@@ -2490,48 +2514,53 @@ function drawEffects() {
   }
 }
 
-const CHIP = { x: 30, y: 186, w: 168, h: 34, gap: 7 };
+const CHIP = { x: 30, y: 186, w: 176, h: 38, gap: 6 };
 
 function chipRect(i) {
   return { x: CHIP.x, y: CHIP.y + i * (CHIP.h + CHIP.gap), w: CHIP.w, h: CHIP.h };
 }
 
-function chipAt(vx, vy) {
-  if (state.phase === "ready" || state.phase === "shop" || state.phase === "over") return -1;
-  for (let i = 0; i < SKILLS.length; i++) {
-    if (skillLevel(SKILLS[i].id) <= 0) continue;
-    const r = chipRect(i);
-    if (vx >= r.x && vx <= r.x + r.w && vy >= r.y && vy <= r.y + r.h) return i;
+/* Read-only status for the passives you own — never clickable, never a prompt.
+   It exists so you can see a skill working: the chum timer counting down, the
+   saves you have left, momentum building on a clean run. */
+function skillStatus(k) {
+  const lv = skillLevel(k.id);
+  switch (k.id) {
+    case "chum":
+      return state.phase === "waiting"
+        ? "chum in " + Math.max(0, Math.ceil(state.effects.chumIn)) + "s"
+        : "ready";
+    case "trophy":
+      return "+" + Math.round(lv * 12) + "% weight";
+    case "grip":
+      return state.effects.saves + "/" + lv + " saves";
+    case "haul": {
+      if (state.phase !== "reeling" || !state.reel) return "on a clean run";
+      const pct = Math.round((haulBonus(state.reel) - 1) * 100);
+      return pct > 0 ? "+" + pct + "% momentum" : "build momentum";
+    }
   }
-  return -1;
+  return "";
 }
 
 function drawSkillChips() {
   SKILLS.forEach(function (k, i) {
     if (skillLevel(k.id) <= 0) return;                 // not bought yet
     const r = chipRect(i);
-    const uses = skillUses(k.id);
-    const ready = skillReady(k.id);
     const flash = state.skillFlash[k.id] || 0;
+    const live = flash > 0;
 
     ctx.save();
-    ctx.globalAlpha = ready ? 1 : 0.4;
-    ctx.fillStyle = flash > 0 ? "rgba(157, 243, 189, 0.45)"
-                              : (ready ? "rgba(10, 34, 56, 0.85)" : "rgba(10, 22, 36, 0.6)");
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = live ? "rgba(157, 243, 189, 0.40)" : "rgba(10, 26, 44, 0.7)";
     roundRect(r.x, r.y, r.w, r.h, 10); ctx.fill();
-    ctx.strokeStyle = ready ? "#7ce8a4" : "rgba(190,233,255,0.2)";
-    ctx.lineWidth = ready ? 2 : 1.5;
+    ctx.strokeStyle = live ? "#7ce8a4" : "rgba(190,233,255,0.20)";
+    ctx.lineWidth = live ? 2 : 1.5;
     roundRect(r.x, r.y, r.w, r.h, 10); ctx.stroke();
 
-    text(k.key, r.x + 15, r.y + 23, 16, ready ? "#ffdf6b" : "rgba(207,233,255,0.5)", "center", 800);
-    text(k.name, r.x + 30, r.y + 23, 15, "#dceaf8", "left", 600);
-
-    for (let u = 0; u < skillLevel(k.id); u++) {       // charges left this round
-      ctx.fillStyle = u < uses ? "#7ce8a4" : "rgba(190,233,255,0.18)";
-      ctx.beginPath();
-      ctx.arc(r.x + r.w - 14 - u * 12, r.y + r.h / 2, 4, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    drawGearIcon(k.icon, r.x + 18, r.y + r.h / 2, 9, live ? "#9df3bd" : "#8fd4ff");
+    text(k.name, r.x + 34, r.y + 15, 13, "#dceaf8", "left", 600);
+    text(skillStatus(k), r.x + 34, r.y + 28, 11.5, "rgba(207,233,255,0.65)", "left", 500);
     ctx.restore();
   });
 }
@@ -2868,7 +2897,7 @@ function drawShop() {
   ctx.fillRect(0, 0, CONFIG.VW, CONFIG.VH);
 
   text("TACKLE SHOP", CONFIG.VW / 2, 62, 38, "#ffffff", "center", 800);
-  text("Gear is permanent and always on. Skills are charges you spend during a round.",
+  text("Everything here is permanent and passive. Gear shifts your numbers; skills watch for a moment and act.",
        CONFIG.VW / 2, 88, 17, "rgba(207,233,255,0.7)", "center", 500);
 
   // Wallet
@@ -2927,7 +2956,7 @@ function drawShop() {
   });
 
   // ---- skills: the active half ----
-  text("SKILLS — press the key mid-round", SHOP.gearX, SHOP.skillY - 12, 19,
+  text("SKILLS — passive, they act on their own", SHOP.gearX, SHOP.skillY - 12, 19,
        "rgba(207,233,255,0.75)", "left", 700);
 
   SKILLS.forEach(function (k, i) {
@@ -2949,16 +2978,12 @@ function drawShop() {
 
     ctx.save();
     ctx.globalAlpha = afford || maxed ? 1 : 0.45;
-    drawGearIcon(k.icon, r.x + 34, r.y + 44, 18, maxed ? "#7ce8a4" : "#c9a6ff");
-
-    // key cap
-    ctx.fillStyle = "rgba(255,223,107,0.16)";
-    roundRect(r.x + 20, r.y + 68, 24, 22, 6); ctx.fill();
-    text(k.key, r.x + 32, r.y + 84, 15, "#ffdf6b", "center", 800);
+    drawGearIcon(k.icon, r.x + 34, r.y + 52, 18, maxed ? "#7ce8a4" : "#c9a6ff");
+    text("AUTO", r.x + 34, r.y + 86, 11, "rgba(201,166,255,0.8)", "center", 800);
 
     text(k.name, r.x + 62, r.y + 30, 18, "#ffffff", "left", 700);
     text(k.blurb, r.x + 62, r.y + 50, 13, "rgba(216,232,246,0.8)", "left", 500);
-    text(lv > 0 ? lv + " use" + (lv > 1 ? "s" : "") + " per round" : "not owned yet",
+    text(lv > 0 ? k.detail(lv) : "not owned yet",
          r.x + 62, r.y + 70, 13, lv > 0 ? "#7ce8a4" : "rgba(207,233,255,0.45)", "left", 600);
     ctx.restore();
 
@@ -3272,10 +3297,6 @@ window.addEventListener("keydown", function (e) {
   else if   (e.code === "ArrowLeft"  || e.code === "KeyA") { e.preventDefault(); input.dx = -1; if (!e.repeat) input.stepX = -1; }
   else if   (e.code === "ArrowRight" || e.code === "KeyD") { e.preventDefault(); input.dx =  1; if (!e.repeat) input.stepX =  1; }
   else if   (e.code === "KeyM") { audio.muted = !audio.muted; }
-  else if   (/^Digit[1-4]$/.test(e.code)) {
-    e.preventDefault();
-    if (!e.repeat) { ensureAudio(); const k = SKILLS[Number(e.code.slice(5)) - 1]; if (k) useSkill(k.id); }
-  }
   else if   (e.code === "KeyH" || e.code === "Slash") { state.helpOpen = !state.helpOpen; state.logOpen = false; }
   else if   (e.code === "KeyL") { state.logOpen = !state.logOpen; state.helpOpen = false; }
 });
@@ -3293,9 +3314,6 @@ canvas.addEventListener("pointerdown", function (e) {
   ensureAudio();
   const v = toVirtual(e.clientX, e.clientY);
   input.px = v.x; input.py = v.y;
-  const chip = chipAt(v.x, v.y);
-  if (chip >= 0) { useSkill(SKILLS[chip].id); return; }
-
   if (state.phase === "shop") {
     const card = shopCardAt(v.x, v.y);
     if (card >= 0) state.shopSel = card;      // click a card to select, press to take it

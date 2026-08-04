@@ -24,7 +24,7 @@ at the moment you start pulling it up.
 | **4. Fight** | tap, then hold / release Space | You get about a second to set the hook. **Now you see what you caught.** Hold to pull the yellow marker up, release to let it fall, and keep it inside the moving green zone. **CATCH** fills while you're on it, **STRAIN** fills while you're off it, and a full STRAIN bar snaps the line. |
 
 `M` mutes. `H` opens the how-to-play, `L` opens your logbook — both pause the
-round. `1`–`4` fire skills once you own them.
+round. That is the entire control scheme; nothing you buy adds a button.
 
 Land catches back to back to build a **combo multiplier**, up to ×4 on your score.
 Losing a fish or landing junk resets it.
@@ -96,20 +96,22 @@ Permanent passive upgrades. Six of them, four levels each, at 120 / 260 / 540 / 
 | Steady Hands | +0.18s to set the hook |
 | Live Bait | +7% chance a wary creature commits |
 
-### Skills — buttons you press
+### Skills — passive, they act on their own
 
-Active abilities. Each is unlocked by purchase and recharges to **one use per
-level** at the start of every round, so a level-3 skill gives you three uses each
-round. Three levels each, at 300 / 700 / 1400. Fire them with the number keys, or
-tap the chip in the top-left. A skill only works in the phase it belongs to — the
-chip greys out when it can't be used.
+Also permanent, also nothing to press. The difference from gear is *when* they
+work: gear shifts a number all the time, while a skill watches for one moment and
+handles it by itself. Three levels each, at 300 / 700 / 1400.
 
-| Key | Skill | When | What it does |
-|-----|-------|------|--------------|
-| `1` | Chum Slick | while fishing | Every creature within a wide radius turns and rushes your lure, with **no** spook risk |
-| `2` | Trophy Sense | while fishing | The next creature to bite rolls its weight at the top of its range — more points, harder fight |
-| `3` | Iron Grip | mid-fight | STRAIN stops rising for 3.5s, so a bad patch cannot snap the line |
-| `4` | Power Haul | mid-fight | Instantly adds a third of the CATCH bar |
+| Skill | What it watches for | At level 3 |
+|-------|--------------------|-----------|
+| Chum Slick | your lure sitting in the water | chums itself every 6s — everything in a wide radius turns and comes, nothing is spooked |
+| Trophy Sense | whatever takes the lure | pulls it 36% of the way toward the top of its species weight — more points, harder fight |
+| Iron Grip | your line about to snap | catches it 3× a round; strain drops back to 55% and holds for 2s |
+| Power Haul | an unbroken run inside the green zone | up to +45% reel speed, building over 2.5s and lost the moment you slip out |
+
+Owned skills show a small read-only status panel while you play — the chum
+timer counting down, saves remaining, momentum building. It is a readout, not a
+control.
 
 Navigate the shop with the arrow keys or click a card; Space buys the selected
 one; pick **GO FISHING** to start the next round.

@@ -365,11 +365,13 @@ and observe the effect, then confirm the charge is spent and refills next round.
 - **FR-032**: System MUST offer at least fourteen catchable species, including
   sharks, spanning at least four difficulty tiers.
 
-- **FR-033**: System MUST sell active skills separately from passive gear, each
-  unlocked by purchase, levelled for more uses, and recharged at the start of every
-  round.
-- **FR-034**: System MUST restrict each skill to the phase it applies to, ignore
-  presses outside it, and show per-skill charge state on screen.
+- **FR-033**: System MUST sell skills separately from gear, each unlocked by
+  purchase and levelled for a stronger effect. Skills MUST be entirely passive:
+  no key, tap or control may activate one, and owning a skill MUST NOT add to the
+  control scheme.
+- **FR-034**: Each skill MUST trigger itself on the condition it watches for —
+  a lure left fishing, a creature taking the lure, a line about to snap, an
+  unbroken run inside the target zone — and MUST show its live state read-only.
 - **FR-035**: System MUST persist skill levels alongside coins, gear and records.
 - **FR-036**: System MUST render free-swimming creatures as flat dark silhouettes
   that fade with depth — same shape and motion, no colour, markings or features —

@@ -366,3 +366,28 @@ project's test suite.
 - [x] T110 Verify by real reload: landed a 640 kg Great White mid-round, reloaded
   without finishing, and the catch, the per-species record and all three
   achievements came back; session counter advanced 1 → 2 (SC-013).
+
+---
+
+## Phase 17: Skills become passive (added on request)
+
+**Purpose**: The game is one button. Skills that needed four more keys fought that,
+so each now triggers itself on the moment it watches for.
+
+- [x] T111 [US7] Remove the activation path entirely — number keys, clickable chips,
+  `useSkill()`, `skillReady()` and the per-round charge pool (FR-033).
+- [x] T112 [US7] Chum Slick becomes a self-firing timer that only counts down while
+  the lure is actually fishing, so it cannot tick away while aiming or mid-fight.
+- [x] T113 [US7] Trophy Sense applies automatically to whatever takes the lure,
+  pulling its weight a share of the way toward its species maximum.
+- [x] T114 [US7] Iron Grip is checked at the instant the line would snap: it catches
+  the break, drops strain back and holds briefly, a fixed number of times per round.
+- [x] T115 [US7] Power Haul becomes momentum — time spent unbroken inside the zone
+  ramps reel speed, and slipping out resets it (FR-034).
+- [x] T116 [US7] Replace the interactive chips with a read-only status panel: chum
+  timer, saves remaining, live momentum. Rewrite the shop copy around AUTO badges.
+- [x] T117 [US7] Verify each passive with no input at all: chum self-fired on its
+  timer taking 0 → 12 creatures interested; Trophy Sense lifted a marlin 35 → 65.6 kg
+  unprompted; momentum ramped 1.00 → 1.225 → 1.45; Iron Grip caught two snaps,
+  reset strain to 0.55, and correctly refused a third beyond its level. `useSkill`
+  and `skillReady` no longer exist.
