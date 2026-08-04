@@ -409,6 +409,11 @@ and observe the effect, then confirm the charge is spent and refills next round.
 - **FR-047**: Touch targets MUST be sized from the live view scale so they clear
   48 CSS pixels on any device, rather than being fixed in virtual units.
 
+- **FR-048**: The shop MUST be reachable from the title screen as well as from the
+  end of a round, by key and by tap, and MUST show the current balance there.
+- **FR-049**: Full-screen overlays (help, logbook) MUST use an opaque backdrop so
+  no underlying screen shows through them.
+
 ### Key Entities
 
 - **Fish**: A swimming entity with species, position, depth band, swim speed and

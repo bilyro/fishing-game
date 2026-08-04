@@ -121,6 +121,10 @@ control.
 Navigate the shop with the arrow keys or click a card; Space buys the selected
 one; pick **GO FISHING** to start the next round.
 
+The shop opens two ways: automatically after a round, or straight from the title
+screen — press `S` or tap **TACKLE SHOP**, which shows your balance. You do not
+have to finish a round to spend what you already have.
+
 Your coins, gear, skills, records, logbook and achievements are saved to
 `localStorage` **the moment they change** — after every catch, every loss and
 every unlock, not just at the end of a round — and again when the page is hidden

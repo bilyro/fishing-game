@@ -748,7 +748,7 @@ const addPopup = (x, y, text, color) => state.popups.push({ x, y, text, color, t
 // `justReleased` are edge triggered and consumed once, so mashing cannot queue.
 
 const input = {
-  pressed: false, justPressed: false, justReleased: false,
+  pressed: false, justPressed: false, justReleased: false, hitTitleShop: false,
   dx: 0, dy: 0, btn: 0, px: 0, py: 0,
   stepX: 0, stepY: 0        // edge-triggered menu movement, consumed by the shop
 };
@@ -886,6 +886,14 @@ function haulBonus(reel) {
   const lv = skillLevel("haul");
   if (!lv) return 1;
   return 1 + Math.min(reel.inZoneT / HAUL_RAMP, 1) * 0.15 * lv;
+}
+
+/* `banked` distinguishes arriving from a finished round (where the coins just
+   earned are worth calling out) from browsing in before one. */
+function openShop(banked) {
+  if (!banked) state.earned = 0;
+  state.shopSel = 0;
+  setPhase("shop");
 }
 
 function buySkill(id) {
@@ -1299,13 +1307,16 @@ function update(dt) {
   updateEffects(dt);
 
   if (state.phase === "ready") {
-    if (consumePress()) startRound();
+    if (consumePress()) {
+      if (input.hitTitleShop) { input.hitTitleShop = false; openShop(false); }
+      else startRound();
+    }
     input.justPressed = false; input.justReleased = false;
     return;
   }
 
   if (state.phase === "over") {
-    if (consumePress()) { state.shopSel = 0; setPhase("shop"); }
+    if (consumePress()) openShop(true);
     input.justPressed = false; input.justReleased = false;
     return;
   }
@@ -2872,6 +2883,12 @@ function drawRoster(cx, cy, perRow, step, rowGap) {
        cx, cy + (rows - 1) * rg + 92, 17, "rgba(207,233,255,0.65)", "center", 500);
 }
 
+/* One rect, used by both the drawing and the tap test, so they cannot disagree. */
+function titleShopRect() {
+  const cx = 46 + 660 + (CONFIG.VW - 46 - 660 - 46) / 2 + 8;
+  return { x: cx - 124, y: 676, w: 248, h: 40 };
+}
+
 function drawTitle() {
   if (state.phase !== "ready") return;
   ctx.fillStyle = "rgba(3, 10, 20, 0.72)";
@@ -2888,20 +2905,29 @@ function drawTitle() {
   drawRoster(cx, 206, 4, 118, 88);
 
   text("You cannot see them swimming — you find out what you hooked when you pull.",
-       cx, 584, 15, "rgba(207,233,255,0.62)", "center", 500);
+       cx, 588, 15, "rgba(207,233,255,0.62)", "center", 500);
   text("Land catches back to back for a combo, up to x" + CONFIG.COMBO_MAX + ".",
-       cx, 610, 17, "#ffdf6b", "center", 600);
-  text("Spend what you score on gear between rounds. You have " +
-       CONFIG.ROUND_SECONDS + " seconds.", cx, 634, 15, "rgba(224,238,250,0.7)", "center", 500);
+       cx, 612, 17, "#ffdf6b", "center", 600);
 
   if (state.best > 0) text("Best " + state.best +
     (state.heaviest > 0 ? "   ·   heaviest " + fmtKg(state.heaviest) : ""),
-    cx, 662, 18, "#ffdf6b", "center", 700);
+    cx, 638, 18, "#ffdf6b", "center", 700);
 
   const pulse = 0.55 + Math.sin(state.time * 3) * 0.45;
   ctx.save(); ctx.globalAlpha = pulse;
-  text("Press SPACE or tap to start", cx, 698, 25, "#ffffff", "center", 800);
+  text("Press SPACE or tap to start", cx, 664, 24, "#ffffff", "center", 800);
   ctx.restore();
+
+  // Spend your coins before a round, not only after one.
+  const b = titleShopRect();
+  ctx.fillStyle = "rgba(255, 223, 107, 0.12)";
+  roundRect(b.x, b.y, b.w, b.h, 11); ctx.fill();
+  ctx.strokeStyle = "rgba(255, 223, 107, 0.55)";
+  ctx.lineWidth = 2;
+  roundRect(b.x, b.y, b.w, b.h, 11); ctx.stroke();
+  text("TACKLE SHOP", b.x + 16, b.y + 25, 17, "#ffdf6b", "left", 800);
+  text("★ " + state.coins, b.x + b.w - 34, b.y + 25, 15, "rgba(224,238,250,0.8)", "right", 700);
+  text("S", b.x + b.w - 17, b.y + 25, 15, "rgba(255,223,107,0.6)", "center", 800);
 }
 
 /* ------------------------------ THE SHOP -------------------------------- */
@@ -3197,7 +3223,8 @@ function drawShop() {
 
 function drawHelp() {
   if (!state.helpOpen) return;
-  ctx.fillStyle = "rgba(3, 10, 20, 0.86)";
+  ctx.fillStyle = "#04090f";                 // opaque: a full reference screen, not a HUD
+                                             // — at 0.86 the title type bled through
   ctx.fillRect(0, 0, CONFIG.VW, CONFIG.VH);
   const w = 720, h = howToPanelHeight();
   drawHowToPanel((CONFIG.VW - w) / 2, 40, w, "HOW TO PLAY");
@@ -3228,19 +3255,23 @@ function drawLogbook() {
   if (!state.logOpen) return;
   const st = state.stats;
 
-  ctx.fillStyle = "rgba(3, 10, 20, 0.90)";
+  ctx.fillStyle = "#04090f";                 // opaque, same reason
   ctx.fillRect(0, 0, CONFIG.VW, CONFIG.VH);
 
   text("LOGBOOK", 56, 62, 38, "#ffffff", "left", 800);
   text(st.catches + " landed  ·  " + st.lost + " lost  ·  " + st.rounds + " rounds fished",
        56, 88, 17, "rgba(207,233,255,0.7)", "left", 500);
 
+  // On the same baseline as the totals: below it the species panel starts at
+  // y = 104 and would paint straight over it.
   const ses = state.session;
-  const sessionLine = "Session " + ses.n + " — " + ses.catches + " landed, " +
-                      ses.points + " pts" + (ses.rounds ? ", " + ses.rounds + " rounds" : "");
-  text(sessionLine, 56, 108, 15, "rgba(124,232,164,0.85)", "left", 600);
-  text(storageOK ? (ses.lastPlayed ? "saved automatically · last visit " + fmtWhen(ses.lastPlayed)
-                                   : "saved automatically")
+  const sessionLine = "   ·   this session: " + ses.catches + " landed, " + ses.points + " pts";
+  font(17, 500);
+  const totalsW = ctx.measureText(st.catches + " landed  ·  " + st.lost + " lost  ·  " +
+                                  st.rounds + " rounds fished").width;
+  text(sessionLine, 56 + totalsW, 88, 15, "rgba(124,232,164,0.9)", "left", 700);
+  text(storageOK ? ("session " + ses.n + "  ·  saved automatically" +
+                    (ses.lastPlayed ? "  ·  last visit " + fmtWhen(ses.lastPlayed) : ""))
                  : "STORAGE BLOCKED — this session will not be saved",
        CONFIG.VW - 56, 88, 15,
        storageOK ? "rgba(207,233,255,0.5)" : "#ff9d9d", "right", 600);
@@ -3552,7 +3583,14 @@ window.addEventListener("keydown", function (e) {
     e.preventDefault();                      // never scroll the page
     ensureAudio();
     if (!e.repeat) { input.pressed = true; input.justPressed = true; }
-  } else if (e.code === "ArrowUp"    || e.code === "KeyW") { e.preventDefault(); input.dy = -1; if (!e.repeat) input.stepY = -1; }
+  }
+  // S is WASD "down" everywhere, but on the title screen there is no lure to
+  // steer, so it opens the shop there. Checked first, or the movement branch
+  // below would swallow it.
+  else if (e.code === "KeyS" && state.phase === "ready" && !state.helpOpen && !state.logOpen) {
+    e.preventDefault(); ensureAudio(); openShop(false);
+  }
+  else if   (e.code === "ArrowUp"    || e.code === "KeyW") { e.preventDefault(); input.dy = -1; if (!e.repeat) input.stepY = -1; }
   else if   (e.code === "ArrowDown"  || e.code === "KeyS") { e.preventDefault(); input.dy =  1; if (!e.repeat) input.stepY =  1; }
   else if   (e.code === "ArrowLeft"  || e.code === "KeyA") { e.preventDefault(); input.dx = -1; if (!e.repeat) input.stepX = -1; }
   else if   (e.code === "ArrowRight" || e.code === "KeyD") { e.preventDefault(); input.dx =  1; if (!e.repeat) input.stepX =  1; }
@@ -3580,6 +3618,10 @@ canvas.addEventListener("pointerdown", function (e) {
     if (card >= 0) state.shopSel = card;      // click a card to select, press to take it
     input.pressed = true; input.justPressed = true;
     return;
+  }
+  if (state.phase === "ready") {
+    const t = titleShopRect();
+    input.hitTitleShop = v.x >= t.x && v.x <= t.x + t.w && v.y >= t.y && v.y <= t.y + t.h;
   }
   const b = padHit(v.x, v.y);
   if (b) { input.dx = b.dx || 0; input.dy = b.dy || 0; input.btn = 1; return; }

@@ -458,3 +458,30 @@ rocks make the lake look inhabited without touching any creature art.
 - [x] T133 Attempt `screen.orientation.lock("landscape")` on first gesture,
   wrapped so it can never throw where unsupported (most browsers refuse outside
   fullscreen); the prompt is the real fallback.
+
+---
+
+## Phase 20: Shop from the title, and two overlay bugs (reported from a screenshot)
+
+- [x] T134 **Bug**: the logbook and help backdrops were 86–90% opaque, so over the
+  title screen the huge "DOCKSIDE" type and tagline bled through the panels. Both
+  are full reference screens rather than HUD overlays, so both are now opaque
+  (FR-049).
+- [x] T135 **Bug found while fixing T134**: the logbook's session line sat at
+  y = 108 while the species panel starts at y = 104, so the panel painted straight
+  over it. Session totals moved onto the header baseline beside the lifetime
+  totals, and the session number onto the save-status line.
+- [x] T136 [US5] Open the shop from the title screen — `S`, or tap the TACKLE SHOP
+  button, which also shows the current balance (FR-048). `openShop(banked)` is now
+  the single entry point, clearing the stale "+N banked from that round" line when
+  arriving from the title rather than from a finished round.
+- [x] T137 **Bug found while testing T136**: `S` is already WASD "down", and the
+  movement branch caught it first, so the new binding was dead code. The title-screen
+  case is now checked before the movement branch — there is no lure to steer on the
+  title screen, so `S` means shop there and down everywhere else.
+- [x] T138 Reflow the title's right column to fit the button above 720, dropping the
+  now-redundant "spend what you score on gear between rounds" line.
+- [x] T139 Verify every route: `S` from title → shop with the stale banked figure
+  cleared; `S` during play still steers down; `S` ignored while an overlay is open;
+  tapping the button → shop; tapping elsewhere → round starts; round end → shop with
+  the banked figure intact; button sits inside the viewport.
