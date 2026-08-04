@@ -371,6 +371,21 @@ and observe the effect, then confirm the charge is spent and refills next round.
 - **FR-034**: System MUST restrict each skill to the phase it applies to, ignore
   presses outside it, and show per-skill charge state on screen.
 - **FR-035**: System MUST persist skill levels alongside coins, gear and records.
+- **FR-036**: System MUST render free-swimming creatures as flat dark silhouettes
+  that fade with depth — same shape and motion, no colour, markings or features —
+  and MUST reveal a creature fully only once the player begins reeling it in.
+- **FR-037**: While creatures are shadowed, System MUST still mark an interested
+  creature with a disturbance in the water and a spooked one with its own marker,
+  so jigging remains a readable risk/reward decision.
+- **FR-038**: System MUST show the hooked creature as a silhouette during the
+  strike window, so the player can judge its size before committing.
+- **FR-039**: System MUST keep a lifetime logbook — per species, the number landed
+  and the personal-best weight; overall, catches, losses, rounds, junk, total
+  weight, best round and best combo — persisted across sessions.
+- **FR-040**: System MUST award achievements derived solely from those recorded
+  stats, display them as locked or unlocked, and announce a new unlock in play.
+- **FR-041**: System MUST present species never yet landed as an unnamed
+  silhouette in the logbook rather than revealing them.
 
 ### Key Entities
 
@@ -416,6 +431,10 @@ and observe the effect, then confirm the charge is spent and refills next round.
 - **SC-011**: The heaviest individual of the apex species is landable at under 5%
   without gear and above 80% with fully upgraded gear, so the shop is the route to
   it rather than luck.
+
+- **SC-012**: With shadows on, no creature is drawn in full detail while the lure is
+  in the water or while a bite is being struck; exactly the hooked creature is drawn
+  in full once the fight begins.
 
 ## Assumptions
 

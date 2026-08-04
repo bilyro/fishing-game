@@ -11,18 +11,26 @@ open index.html          # macOS — or just drag the file onto a browser window
 
 The whole game is one button. Space, a click, and a tap all do the same thing.
 
+**You cannot see what is in the water — only shadows.** Creatures move under the
+surface as dark silhouettes that fade with depth, so you can read roughly how big
+something is and how it moves, but never what it is. You find out what you hooked
+at the moment you start pulling it up.
+
 | Step | Control | What happens |
 |------|---------|--------------|
 | **1. Cast** | hold Space, then let go | A power bar sweeps left to right and a ring shows where the lure will land. Near the dock is small fry; far out is where the money swims. |
-| **2. Hunt** | ◀ ▶ ▲ ▼ (or the on-screen pad) | Steer the lure while it's down — ◀ ▶ reels it in and out, ▲ ▼ changes depth. Every creature lives at its own depth and distance, so go to where yours is. |
-| **3. Jig** | tap Space | Twitches the lure. Nearby creatures turn and swim to it — watch for the ring and the `!`. Jig one that's *already* coming and you may spook it (`?`) and lose it. |
-| **4. Fight** | tap, then hold / release Space | You get about a second to set the hook. Then hold to pull the yellow marker up, release to let it fall, and keep it inside the moving green zone. **CATCH** fills while you're on it, **STRAIN** fills while you're off it, and a full STRAIN bar snaps the line. |
+| **2. Hunt** | ◀ ▶ ▲ ▼ (or the on-screen pad) | Steer the lure while it's down — ◀ ▶ reels it in and out, ▲ ▼ changes depth. Every creature lives at its own depth and distance, so fish where yours lives. |
+| **3. Jig** | tap Space | Twitches the lure. Nearby shadows turn and come — watch for the stirring ring and the `!`. Jig one that's *already* coming and you may spook it (`?`) and lose it. |
+| **4. Fight** | tap, then hold / release Space | You get about a second to set the hook. **Now you see what you caught.** Hold to pull the yellow marker up, release to let it fall, and keep it inside the moving green zone. **CATCH** fills while you're on it, **STRAIN** fills while you're off it, and a full STRAIN bar snaps the line. |
 
-`M` mutes. `H` opens the how-to-play any time and pauses the round. `1`–`4` fire
-skills once you own them.
+`M` mutes. `H` opens the how-to-play, `L` opens your logbook — both pause the
+round. `1`–`4` fire skills once you own them.
 
 Land catches back to back to build a **combo multiplier**, up to ×4 on your score.
 Losing a fish or landing junk resets it.
+
+> Prefer to see the lake in full colour? Set `CONFIG.HIDE_FISH = false` and every
+> creature is drawn as it swims, shadows off.
 
 ## What's down there
 
@@ -110,11 +118,25 @@ Your coins, gear, skills, best score and heaviest-ever catch persist in
 `localStorage`. If storage is blocked (private browsing, some `file://` setups) the
 game plays exactly the same, it just doesn't remember anything.
 
+## The logbook
+
+Press `L` any time. It keeps a lifetime record across every session:
+
+- **Every creature** — how many you have landed and your personal-best weight for
+  each. Anything you have never caught stays a nameless pale silhouette with
+  `? ? ?`, so the list is itself something to fill in.
+- **Totals** — heaviest catch ever, total weight landed, best round, best combo,
+  and how much junk you have hauled up.
+- **16 achievements**, from *First Blood* to *Bigger Boat* (land a Great White),
+  *Collector* (one of every creature) and *A Tonne of Fish* (1000 kg all told).
+  They read the stats and nothing else, so they can never disagree with the
+  logbook they sit next to. Unlocking one mid-round pops a toast.
+
 ## Tuning it
 
 Everything worth changing lives at the top of the one inline `<script>`:
 
-- **`CONFIG`** — round length, cast range, sink and steering speeds, attract
+- **`CONFIG`** — `HIDE_FISH`, round length, cast range, sink and steering speeds, attract
   radius, jig cooldown and spook chance, reel physics, combo step.
 - **`SPECIES`** — one row per creature. Points, spawn `rarity`, `weight` range in kg, `ptsPerKg`, `depth` band,
   `range` across the lake, and the five numbers that define its fight:

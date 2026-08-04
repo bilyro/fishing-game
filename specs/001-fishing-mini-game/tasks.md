@@ -295,3 +295,52 @@ project's test suite.
 - [x] T088 [US7] Verify each effect by measurement: chum turned all 12 creatures in
   radius with 0 spooked; Trophy Sense rerolled a 35kg marlin to 107.8kg; Iron Grip
   held strain at 0.000 then released to 0.531; Power Haul added exactly +0.33.
+
+---
+
+## Phase 14: Fishing blind, by shadow (added on request)
+
+- [x] T089 Add `CONFIG.HIDE_FISH` and stop drawing creatures in full detail while
+  they swim free, so the lake reads as dark and unknown (FR-036).
+- [x] T090 Mark an interested creature with a stirring ripple and `!`, and a spooked
+  one with `?`, so jigging stays a readable risk/reward decision (FR-037).
+- [x] T091 Reveal the catch only when the fight starts — not while it bites — and
+  change the bite banner to "SOMETHING'S ON!".
+- [x] T092 Rewrite the JIG and FIGHT how-to steps and the title framing around not
+  being able to see the lake.
+- [x] T093 Verify by counting draw calls per phase: 0 creature bodies while fishing
+  with 12 alive and interested, 0 while biting, exactly 1 while reeling (SC-012).
+- [x] T094 Replace the fully-invisible lake with `drawShadow()`: the same silhouette
+  and swimming motion as the real creature, flattened to one dark tone with no eye,
+  colour or markings, alpha fading from 0.42 at the surface to 0.17 at the bed. Size
+  still scales with the individual's weight, so a big shadow circling means a big
+  fish — you can read the threat without being told what it is (FR-036).
+- [x] T095 Show the hooked creature as a silhouette during the strike window too,
+  so its size is readable before you commit (FR-038). Verified by counting draws
+  per phase: waiting 12 shadows / 0 full, biting 13 shadows / 0 full, reeling
+  12 shadows / 1 full.
+
+---
+
+## Phase 15: Logbook, stats and achievements (added on request)
+
+- [x] T096 Add a lifetime `stats` record — per species count, personal-best weight
+  and total weight; overall catches, losses, rounds, junk, trophies, total weight,
+  total points, best round and best combo (FR-039).
+- [x] T097 Record stats at the moments they happen: every landing, every loss and
+  every round end.
+- [x] T098 Add 16 achievements whose tests read only the stats record, so the two
+  can never disagree, plus `checkAchievements()` after any stat change (FR-040).
+- [x] T099 Build the `L` logbook overlay: species table with silhouette, count and
+  personal best; totals panel; achievement grid. Freezes the round while open.
+- [x] T100 Show species never landed as an unnamed pale silhouette with `? ? ?`,
+  and sort junk to the bottom of the list (FR-041).
+- [x] T101 Add an unlock toast so an achievement earned mid-round is not missed.
+- [x] T102 Extend the save with stats and achievements, validated field by field
+  on load rather than trusting the stored blob.
+- [x] T103 **Layout bug**: `drawShadow()` fades by world depth, so logbook rows
+  drew nearly invisible silhouettes. Added an alpha and size override for UI use.
+- [x] T104 Verify: 5 scripted landings produced correct per-species counts and
+  bests (sardine 2 caught, best 0.22 kg of 0.10/0.22), correct totals
+  (816.22 kg, heaviest 812 kg Great White), correct trophy detection, and the
+  whole record survived a save/load round trip.
