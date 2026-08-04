@@ -344,3 +344,25 @@ project's test suite.
   bests (sardine 2 caught, best 0.22 kg of 0.10/0.22), correct totals
   (816.22 kg, heaviest 812 kg Great White), correct trophy detection, and the
   whole record survived a save/load round trip.
+
+---
+
+## Phase 16: Sessions and durable saving (added on request)
+
+- [x] T105 **Data-loss bug**: `persist()` ran only at round end and on purchases,
+  so stats and achievements earned mid-round were lost if the page closed first.
+  Reproduced from a clean save: a 640 kg Great White and three unlocked
+  achievements sat in memory with `localStorage` still `null` (FR-042).
+- [x] T106 Persist on every event that changes progress — catch, loss, unlock,
+  purchase, round end — plus `visibilitychange`, `beforeunload` and `pagehide`.
+  All discrete events, never a per-frame path.
+- [x] T107 Add a numbered session record: registered on load so even a visit with
+  no catches counts, tracking this sitting's rounds, catches, points and weight,
+  and remembering the previous visit's timestamp (FR-043).
+- [x] T108 Add a `version` field to the save for future migrations, and validate
+  the new session fields on load like the rest.
+- [x] T109 Show the session line in the logbook header, and say plainly when
+  storage is blocked instead of implying the game is saving (FR-044).
+- [x] T110 Verify by real reload: landed a 640 kg Great White mid-round, reloaded
+  without finishing, and the catch, the per-species record and all three
+  achievements came back; session counter advanced 1 → 2 (SC-013).

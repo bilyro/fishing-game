@@ -114,9 +114,15 @@ chip greys out when it can't be used.
 Navigate the shop with the arrow keys or click a card; Space buys the selected
 one; pick **GO FISHING** to start the next round.
 
-Your coins, gear, skills, best score and heaviest-ever catch persist in
-`localStorage`. If storage is blocked (private browsing, some `file://` setups) the
-game plays exactly the same, it just doesn't remember anything.
+Your coins, gear, skills, records, logbook and achievements are saved to
+`localStorage` **the moment they change** — after every catch, every loss and
+every unlock, not just at the end of a round — and again when the page is hidden
+or closed. Close the tab mid-fight and you keep everything you had landed.
+
+Each visit is a numbered **session**; the logbook header shows what this sitting
+has added and when you were last here. If storage is blocked (private browsing,
+some `file://` setups) the game plays exactly the same and says so plainly in the
+logbook rather than pretending to save.
 
 ## The logbook
 

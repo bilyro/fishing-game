@@ -387,6 +387,14 @@ and observe the effect, then confirm the charge is spent and refills next round.
 - **FR-041**: System MUST present species never yet landed as an unnamed
   silhouette in the logbook rather than revealing them.
 
+- **FR-042**: System MUST persist progress at the moment it changes — after every
+  catch, loss, unlock and purchase — and again when the page is hidden or unloaded,
+  so no progress depends on a round being finished.
+- **FR-043**: System MUST record each visit as a numbered session, showing what the
+  current session has added and when the previous visit was.
+- **FR-044**: System MUST tell the player plainly when storage is unavailable rather
+  than appearing to save.
+
 ### Key Entities
 
 - **Fish**: A swimming entity with species, position, depth band, swim speed and
@@ -435,6 +443,9 @@ and observe the effect, then confirm the charge is spent and refills next round.
 - **SC-012**: With shadows on, no creature is drawn in full detail while the lure is
   in the water or while a bite is being struck; exactly the hooked creature is drawn
   in full once the fight begins.
+
+- **SC-013**: Progress survives closing the page at any moment, including mid-round
+  and mid-fight, with no loss of catches, records or achievements.
 
 ## Assumptions
 

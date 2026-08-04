@@ -221,6 +221,17 @@ const sizeFactor = f =>            // 0 = lightest of its kind, 1 = heaviest
 
 const pointsFor = f => f.species.junk ? 0 : Math.max(1, Math.round(f.kg * f.species.ptsPerKg));
 
+// Rough, friendly relative time — good enough for "when was I last here".
+function fmtWhen(ts) {
+  const mins = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+  if (mins < 1) return "just now";
+  if (mins < 60) return mins + " min ago";
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return hrs + (hrs === 1 ? " hour ago" : " hours ago");
+  const days = Math.floor(hrs / 24);
+  return days + (days === 1 ? " day ago" : " days ago");
+}
+
 const fmtKg = kg => kg >= 100 ? kg.toFixed(0) + " kg"
                   : kg >= 10  ? kg.toFixed(1) + " kg"
                               : kg.toFixed(2) + " kg";
@@ -422,6 +433,7 @@ const sfxLunge = () => tone(120, 300, 0.14, "square", 0.06);
 // every access is guarded and failure just means "no best score this session".
 
 const SAVE_KEY = "fishing.save";
+const SAVE_VERSION = 2;        // bumped when the shape of the save changes
 let storageOK = true;
 
 function blankSave() {
@@ -429,8 +441,9 @@ function blankSave() {
   for (const u of UPGRADES) up[u.id] = 0;
   const sk = {};
   for (const k of SKILLS) sk[k.id] = 0;
-  return { best: 0, coins: 0, upgrades: up, skills: sk, heaviest: 0, heaviestName: "",
-           stats: blankStats(), achieved: {} };
+  return { version: SAVE_VERSION, best: 0, coins: 0, upgrades: up, skills: sk,
+           heaviest: 0, heaviestName: "", stats: blankStats(), achieved: {},
+           sessions: 0, lastPlayed: 0 };
 }
 
 function loadSave() {
@@ -479,18 +492,28 @@ function loadSave() {
     if (d.achieved) {
       for (const a of ACHIEVEMENTS) if (d.achieved[a.id]) save.achieved[a.id] = true;
     }
+    if (Number.isFinite(d.sessions) && d.sessions > 0) save.sessions = Math.floor(d.sessions);
+    if (Number.isFinite(d.lastPlayed) && d.lastPlayed > 0) save.lastPlayed = d.lastPlayed;
   } catch (e) { storageOK = false; }   // unreadable or blocked — play on with a blank save
   return save;
 }
 
+/* Write the whole save. Called on every event that changes anything worth keeping
+   — a catch, a loss, an unlock, a purchase, the end of a round — and again when
+   the page is hidden or closed. Nothing is left sitting in memory waiting for a
+   round to finish, because a round that never finishes used to lose everything
+   earned in it. Each call is one small synchronous write on a discrete event, so
+   it never lands in a per-frame path.                                          */
 function persist() {
   if (!storageOK) return;
   try {
     window.localStorage.setItem(SAVE_KEY, JSON.stringify({
+      version: SAVE_VERSION,
       best: state.best, coins: state.coins, upgrades: state.upgrades,
       skills: state.skills,
       heaviest: state.heaviest, heaviestName: state.heaviestName,
-      stats: state.stats, achieved: state.achieved
+      stats: state.stats, achieved: state.achieved,
+      sessions: state.session.n, lastPlayed: Date.now()
     }));
   } catch (e) { storageOK = false; }
 }
@@ -563,6 +586,9 @@ const state = {
   stats: blankStats(),           // lifetime record of everything landed
   achieved: {},                  // achievement id -> true
   unlockQueue: [],               // achievements waiting to be toasted
+  // This sitting: reset every time the page loads, counted against the lifetime
+  // record so you can see what today added.
+  session: { n: 1, started: Date.now(), lastPlayed: 0, rounds: 0, catches: 0, points: 0, kg: 0 },
   particles: [],
   popups: [],
   pulses: [],                    // jig rings
@@ -709,6 +735,7 @@ function endRound() {
   }
   state.stats.rounds++;
   state.stats.bestRound = Math.max(state.stats.bestRound, state.round.score);
+  state.session.rounds++;
   checkAchievements();
   persist();
   state.hook.fish = null;
@@ -857,9 +884,14 @@ function resolveCatch(species, landed, title, sub, points, kg) {
     } else {
       state.round.combo = 0;
     }
+    state.session.catches++;
+    state.session.points += points;
+    state.session.kg += kg || 0;
+
     addSplash(state.hook.x, CONFIG.WATER_TOP, 18, 190);
     sfxLand();
     checkAchievements();
+    persist();                     // banked the moment it happens, not at round end
   }
   state.hook.fish = null;
   state.reel = null;
@@ -873,6 +905,7 @@ function loseFish(species, title, sub, snapSound) {
     state.round.combo = 0;
     state.stats.lost++;
     checkAchievements();
+    persist();
   }
   if (snapSound) sfxSnap(); else sfxWhiff();
   addSplash(state.hook.x, CONFIG.WATER_TOP, 8, 110);
@@ -3002,6 +3035,16 @@ function drawLogbook() {
   text(st.catches + " landed  ·  " + st.lost + " lost  ·  " + st.rounds + " rounds fished",
        56, 88, 17, "rgba(207,233,255,0.7)", "left", 500);
 
+  const ses = state.session;
+  const sessionLine = "Session " + ses.n + " — " + ses.catches + " landed, " +
+                      ses.points + " pts" + (ses.rounds ? ", " + ses.rounds + " rounds" : "");
+  text(sessionLine, 56, 108, 15, "rgba(124,232,164,0.85)", "left", 600);
+  text(storageOK ? (ses.lastPlayed ? "saved automatically · last visit " + fmtWhen(ses.lastPlayed)
+                                   : "saved automatically")
+                 : "STORAGE BLOCKED — this session will not be saved",
+       CONFIG.VW - 56, 88, 15,
+       storageOK ? "rgba(207,233,255,0.5)" : "#ff9d9d", "right", 600);
+
   // ---- species table ----
   const colX = 56, colW = 660;
   ctx.fillStyle = "rgba(8, 22, 40, 0.85)";
@@ -3277,12 +3320,17 @@ window.addEventListener("blur", function () {
 
 document.addEventListener("visibilitychange", function () {
   if (document.hidden) {
+    persist();                              // last chance on mobile, where unload is unreliable
     if (state.phase !== "ready" && state.phase !== "over" && state.phase !== "paused") setPhase("paused");
   } else if (state.phase === "paused") {
     last = performance.now();               // don't bill the player for time away
     setPhase(state.prevPhase);
   }
 });
+
+// Belt and braces on the way out. `pagehide` fires in cases `beforeunload` misses.
+window.addEventListener("beforeunload", persist);
+window.addEventListener("pagehide", persist);
 
 let last = performance.now();
 function frame(now) {
@@ -3302,6 +3350,14 @@ state.heaviest = save.heaviest;
 state.heaviestName = save.heaviestName;
 state.stats = save.stats;
 state.achieved = save.achieved;
+
+// Opening the page starts a new session. Register it straight away, so even a
+// visit where nothing is caught is recorded and the save is known to be writable.
+state.session.n = save.sessions + 1;
+state.session.started = Date.now();
+state.session.lastPlayed = save.lastPlayed;
+persist();
+
 stockLake();
 resize();
 requestAnimationFrame(frame);
