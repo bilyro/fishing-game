@@ -84,6 +84,7 @@ const CONFIG = {
   COMBO_STEP: 0.5,         // each consecutive landing adds this to the multiplier
   COMBO_MAX: 4,
   BANNER_SECONDS: 1.9,
+  MIN_TOUCH_PX: 48,        // Apple asks 44, Android 48 — take the larger
 
   // Blind fishing: creatures under the surface are not drawn. All you get is the
   // disturbance they make when your lure interests them — you find out what you
@@ -667,7 +668,8 @@ const state = {
   popups: [],
   pulses: [],                    // jig rings
   ink: 0,                        // screen-darkening from a squid, 0..1
-  scenery: []                    // lakebed plants and rocks, placed once at boot
+  scenery: [],                   // lakebed plants and rocks, placed once at boot
+  needsRotate: false             // portrait: the game is unplayable, ask for a turn
 };
 
 function setPhase(next) {
@@ -757,7 +759,11 @@ function consumeRelease() { if (!input.justReleased) return false; input.justRel
 // Steering pad, bottom right. Live while the line is in the water.
 // Kept bottom-LEFT: a long, deep cast lands in the bottom-right corner, and the
 // pad must never sit on top of the lure the player is steering.
-const PAD = { x: 40, y: CONFIG.VH - 214, s: 62, gap: 6 };
+/* The pad is the only thing you actually aim at, so its size is derived from the
+   live view scale rather than fixed: at 62 virtual units it lands at ~34 CSS px on
+   a phone, under both Apple's 44px and Android's 48px minimums. `s` is recomputed
+   in resize() so drawing and hit-testing always agree — both read PAD.s. */
+const PAD = { x: 40, y: CONFIG.VH - 214, s: 62, gap: 6, base: 62 };
 const PAD_BUTTONS = [
   { id: "up",    dx: 0,  dy: -1, cx: 1, cy: 0, glyph: "▲" },
   { id: "down",  dx: 0,  dy:  1, cx: 1, cy: 2, glyph: "▼" },
@@ -1285,6 +1291,9 @@ function update(dt) {
     input.justPressed = false; input.justReleased = false;
     return;
   }
+
+  // Held portrait: nothing advances, so no round time is lost to a rotation.
+  if (state.needsRotate) { input.justPressed = false; input.justReleased = false; return; }
 
   updateFish(dt);
   updateEffects(dt);
@@ -3403,6 +3412,71 @@ function drawPaused() {
        CONFIG.VW / 2, CONFIG.VH / 2 + 40, 24, "rgba(207,233,255,0.8)", "center", 500);
 }
 
+/* Drawn in screen space, not the virtual 1280x720 space: in portrait the
+   letterboxed game is only about a quarter of the display, so a prompt drawn
+   inside it would be as small as the problem it is describing. */
+function drawRotatePrompt() {
+  if (!state.needsRotate) return;
+  const W = canvas.width, H = canvas.height;
+  const u = Math.min(W, H) / 100;                 // one unit ≈ 1% of the short side
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#05080f";
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.save();
+  ctx.translate(W / 2, H / 2 - u * 6);
+
+  // A phone easing from upright to landscape, so the instruction is obvious
+  // without reading anything.
+  const t = (Math.sin(state.time * 1.6) * 0.5 + 0.5);
+  const ease = t * t * (3 - 2 * t);
+  ctx.save();
+  ctx.rotate(-ease * Math.PI / 2);
+  ctx.strokeStyle = "#8fd4ff";
+  ctx.lineWidth = Math.max(2, u * 0.7);
+  ctx.lineJoin = "round";
+  const pw = u * 17, ph = u * 30, r = u * 3;
+  ctx.beginPath();
+  ctx.moveTo(-pw / 2 + r, -ph / 2);
+  ctx.arcTo(pw / 2, -ph / 2, pw / 2, ph / 2, r);
+  ctx.arcTo(pw / 2, ph / 2, -pw / 2, ph / 2, r);
+  ctx.arcTo(-pw / 2, ph / 2, -pw / 2, -ph / 2, r);
+  ctx.arcTo(-pw / 2, -ph / 2, pw / 2, -ph / 2, r);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.fillStyle = "rgba(143, 212, 255, 0.18)";
+  ctx.fill();
+  ctx.restore();
+
+  // Curved arrow hinting at the direction of the turn.
+  ctx.strokeStyle = "rgba(255, 223, 107, 0.9)";
+  ctx.lineWidth = Math.max(2, u * 0.6);
+  ctx.beginPath();
+  ctx.arc(0, 0, u * 26, Math.PI * 1.15, Math.PI * 1.75);
+  ctx.stroke();
+  const ax = Math.cos(Math.PI * 1.75) * u * 26, ay = Math.sin(Math.PI * 1.75) * u * 26;
+  ctx.fillStyle = "rgba(255, 223, 107, 0.9)";
+  ctx.beginPath();
+  ctx.moveTo(ax + u * 2.4, ay - u * 1.2);
+  ctx.lineTo(ax - u * 2.0, ay - u * 2.6);
+  ctx.lineTo(ax - u * 0.6, ay + u * 2.2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "800 " + (u * 5.6) + "px ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif";
+  ctx.fillText("Turn your device", W / 2, H / 2 + u * 26);
+  ctx.fillStyle = "rgba(207,233,255,0.75)";
+  ctx.font = "500 " + (u * 3.6) + "px ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif";
+  ctx.fillText("Dockside is played in landscape.", W / 2, H / 2 + u * 34);
+  ctx.fillStyle = "rgba(124,232,164,0.85)";
+  ctx.font = "600 " + (u * 3.2) + "px ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif";
+  ctx.fillText("Your round is paused.", W / 2, H / 2 + u * 41);
+}
+
 function render() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = "#05080f";
@@ -3427,6 +3501,7 @@ function render() {
   drawHelp();
   drawLogbook();
   drawPaused();
+  drawRotatePrompt();
 }
 
 /* -------------------------------- BOOT ---------------------------------- */
@@ -3439,6 +3514,25 @@ function resize() {
   view.scale = scale;
   view.offX = (canvas.width - CONFIG.VW * scale) / 2;
   view.offY = (canvas.height - CONFIG.VH * scale) / 2;
+
+  // Grow the steering pad on small screens until it clears the platform minimum.
+  // cssPerVirtual converts a virtual unit to a CSS pixel at the current size.
+  const cssPerVirtual = scale / dpr;
+  PAD.s = clamp(CONFIG.MIN_TOUCH_PX / cssPerVirtual, PAD.base, 118);
+  PAD.y = CONFIG.VH - (PAD.s * 3 + PAD.gap * 2) - 26;
+
+  // Portrait leaves the letterboxed game about a quarter of the screen, which is
+  // unplayable — ask for a turn rather than pretend it fits.
+  state.needsRotate = window.innerHeight > window.innerWidth * 1.05;
+}
+
+/* Best effort only: most browsers refuse to lock orientation outside fullscreen,
+   so this must never throw or block anything. */
+function tryLockLandscape() {
+  try {
+    const o = window.screen && window.screen.orientation;
+    if (o && o.lock) { const r = o.lock("landscape"); if (r && r.catch) r.catch(function () {}); }
+  } catch (e) { /* unsupported — the rotate prompt covers it */ }
 }
 
 function toVirtual(clientX, clientY) {
@@ -3478,6 +3572,7 @@ window.addEventListener("keyup", function (e) {
 canvas.addEventListener("pointerdown", function (e) {
   e.preventDefault();
   ensureAudio();
+  tryLockLandscape();
   const v = toVirtual(e.clientX, e.clientY);
   input.px = v.x; input.py = v.y;
   if (state.phase === "shop") {

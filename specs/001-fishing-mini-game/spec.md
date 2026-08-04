@@ -402,6 +402,13 @@ and observe the effect, then confirm the charge is spent and refills next round.
   `Path2D` — never as an image file, a data-URI bitmap, or anything fetched.
   Creatures MUST remain procedurally drawn.
 
+- **FR-046**: On a portrait viewport System MUST ask the player to turn the device
+  and MUST freeze the round while it is held portrait, so no round time is lost to
+  rotating. The prompt MUST be drawn in screen space, not the letterboxed game
+  space, since in portrait that space is about a quarter of the display.
+- **FR-047**: Touch targets MUST be sized from the live view scale so they clear
+  48 CSS pixels on any device, rather than being fixed in virtual units.
+
 ### Key Entities
 
 - **Fish**: A swimming entity with species, position, depth band, swim speed and

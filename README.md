@@ -26,6 +26,11 @@ at the moment you start pulling it up.
 `M` mutes. `H` opens the how-to-play, `L` opens your logbook — both pause the
 round. That is the entire control scheme; nothing you buy adds a button.
 
+**On a phone**, play in landscape — held portrait the game asks you to turn the
+device and pauses your round rather than losing time to the rotation. The steering
+pad grows on small screens so its buttons always clear 48px, the larger of Apple's
+and Android's minimum touch target.
+
 Land catches back to back to build a **combo multiplier**, up to ×4 on your score.
 Losing a fish or landing junk resets it.
 

@@ -436,3 +436,25 @@ rocks make the lake look inhabited without touching any creature art.
 - [x] T128 Re-anchor the rod: tip moved to (305, 188) to suit the larger figure,
   rod drawn from his grip to that tip. Verified the cast still arcs from the tip
   (305 → 960, entering the water on cue) with no console errors.
+
+---
+
+## Phase 19: Mobile fit (added on request)
+
+- [x] T129 Measure the real problem instead of guessing: at iPhone 15 / Pixel 8
+  portrait the letterboxed game uses only 25–26% of the screen, while landscape
+  uses 80–82%. The steering pad rendered at 33.8 CSS px, under Apple's 44 and
+  Android's 48 minimums.
+- [x] T130 Size the steering pad from the live view scale (`CONFIG.MIN_TOUCH_PX`
+  ÷ CSS-per-virtual-unit, clamped 62–118) so drawing and hit-testing stay in
+  agreement — both read `PAD.s` (FR-047). Verified: iPhone 15, iPhone SE and
+  Pixel 8 all land on exactly 48 CSS px; desktop and iPad are unchanged at 62
+  virtual units (57–93 CSS px), and the pad block still fits vertically.
+- [x] T131 Add the rotate prompt: an animated phone easing to landscape with a
+  curved arrow, drawn in screen space so it is full size even though the game
+  area is not (FR-046).
+- [x] T132 Freeze the round while portrait — verified 0.000s of round time lost
+  over 3 simulated seconds held portrait, with the phase unchanged.
+- [x] T133 Attempt `screen.orientation.lock("landscape")` on first gesture,
+  wrapped so it can never throw where unsupported (most browsers refuse outside
+  fullscreen); the prompt is the real fallback.
