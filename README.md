@@ -150,6 +150,7 @@ Everything worth changing lives at the top of the one inline `<script>`:
   `range` across the lake, and the five numbers that define its fight:
   `zoneWidth`, `zoneSpeed`, `pull`, `grip`, `lungeEvery`.
 - **`SCENERY`** — the CC0 lakebed vectors; `plantLakebed()` places them.
+- **`ANGLER` / `ANGLER_POSE`** — the CC0 fisherman and where he sits.
 - **`UPGRADES` / `UPGRADE_COSTS`** — passive gear.
 - **`SKILLS` / `SKILL_COSTS`**, plus `CHUM_RADIUS`, `GRIP_SECONDS`, `HAUL_PROGRESS` — active skills.
 
@@ -164,9 +165,10 @@ Set `CONFIG.SEED` to any non-zero number to replay an identical lake.
 One file, vanilla JavaScript, no dependencies. Canvas 2D for everything, Web Audio
 oscillators for the sound (no audio files), and every creature drawn procedurally.
 
-The only third-party art is the lakebed scenery — seaweed and rocks from the
-[Kenney Fish Pack](https://kenney.nl/assets/fish-pack), which is **CC0 / public
-domain**. Even that ships as *path data*, not image files: the shapes are pasted
+The only third-party art is the scenery: seaweed and rocks from the
+[Kenney Fish Pack](https://kenney.nl/assets/fish-pack), and the angler himself
+from [*Person fishing from pier above water*](https://commons.wikimedia.org/wiki/File:Person_fishing_from_pier_above_water_Pinhead_icon.svg)
+on Wikimedia Commons — both **CC0 / public domain**. Even that ships as *path data*, not image files: the shapes are pasted
 into the source as text and drawn through `Path2D`, so there is still nothing to
 load, the file stays self-contained, and the plants can be tinted by depth and
 swayed by the current like anything else on the canvas. Creatures deliberately

@@ -43,7 +43,7 @@ const CONFIG = {
   VW: 1280,                // virtual width — all game math uses these units
   VH: 720,                 // virtual height
   WATER_TOP: 250,          // y of the water surface
-  ROD_X: 250, ROD_Y: 196,  // rod tip
+  ROD_X: 305, ROD_Y: 188,  // rod tip — where the line leaves and the cast begins
   ROUND_SECONDS: 90,       // length of one round
   FISH_COUNT: 12,          // creatures alive in the lake at once
 
@@ -429,6 +429,20 @@ const SCENERY = {
     ["#ACC0C1","M46.25 42.7 L49 52.4 39.8 48.5 39.8 51.75 57.5 61.75 57.5 64.2 6.55 64.2 10.55 54.95 23.85 52.95 31.5 39.5 39.6 39.5 46.25 42.7 M29.5 58.45 L33.6 56 31.2 51.9 27.1 54.35 29.5 58.45 M34.65 61.55 L36.55 60.5 35.5 58.65 33.6 59.7 34.65 61.55 M34.45 54.5 L36.15 57.4 39.1 55.7 37.4 52.8 34.45 54.5"],
     ["#A0B3B4","M34.45 54.5 L37.4 52.8 39.1 55.7 36.15 57.4 34.45 54.5 M34.65 61.55 L33.6 59.7 35.5 58.65 36.55 60.5 34.65 61.55 M29.5 58.45 L27.1 54.35 31.2 51.9 33.6 56 29.5 58.45"],
   ]},
+};
+
+/* The angler, from "Person fishing from pier above water" (Pinhead icon set) on
+   Wikimedia Commons, released CC0 / public domain. Authored on a 15x15 grid.
+   The icon's own rod and fishing line are clipped away at x = 9.2 and the game
+   draws its own curved rod, because the line has to leave the rod tip at
+   CONFIG.ROD_X/ROD_Y and the cast animates from that point. Body and head are
+   separate subpaths in the original; the water beneath was dropped.          */
+const ANGLER = {
+  grid: 15,
+  clipX: 9.2,
+  clipY: 5.2,          // everything below this is the icon's own pier — dropped
+  body: "M13.57 0L13.63 0.02C13.7 0.05 13.8 0.11 13.8 0.19L13.8 11.7L13.5 11.7L13.5 0.62C13.34 0.84 12.68 1.5 11.96 2.19L11.6 2.54C11.05 3.07 10.52 3.58 10.2 3.9C10.22 3.96 10.2 4.14 10.2 4.2C10.2 4.46 9.95 4.5 9.69 4.5L8.17 4.5C8.05 4.5 7.92 4.43 7.84 4.34L7.04 3.53L5.1 5.46L5.1 5.7L8.7 5.7L8.7 6.3L7.8 6.3L7.8 10.7L0.6 10.7L0.6 9.8L7.2 9.8L7.2 6.3L5.1 6.3L5.1 8.76C5.1 9.19 4.77 9.53 4.35 9.53C3.92 9.53 3.6 9.19 3.6 8.76L3.6 6.3L0.6 6.3L0.6 5.7L3.6 5.7L3.6 4.37C3.6 4.25 3.63 4.15 3.71 4.07L5.76 2.01C6.03 1.75 6.44 1.75 6.72 1.99C6.8 2.01 6.88 2.07 6.94 2.13C6.94 2.13 7.09 2.27 7.29 2.47L7.51 2.69C7.85 3.03 8.24 3.44 8.36 3.6L9.69 3.6C9.76 3.6 9.83 3.57 9.89 3.6L13.4 0.06C13.46 0 13.56 -0.01 13.63 0.02Z",
+  head: "M7.52 0.05C8.06 0.05 8.48 0.49 8.48 1.01C8.48 1.54 8.06 1.97 7.52 1.97C6.99 1.97 6.56 1.54 6.56 1.01C6.56 0.49 6.99 0.05 7.52 0.05Z"
 };
 
 /* ------------------------------- UTIL ----------------------------------- */
@@ -1641,25 +1655,53 @@ function drawWater() {
   ctx.stroke();
 }
 
+/* Where the angler sits, and where the rod leaves their hands. Tuned once here
+   rather than scattered through drawDock(). */
+/* Placed so the clip line (ANGLER.clipY) lands exactly on the dock deck, which
+   makes the figure sit on the boards rather than float above them. handX/handY
+   is where the rod leaves their grip. */
+const ANGLER_POSE = { x: 81, scale: 13, handX: 193, handY: 177 };
+ANGLER_POSE.y = (CONFIG.WATER_TOP - 34) - ANGLER.clipY * ANGLER_POSE.scale;
+let ANGLER_PATHS = null;
+
+function drawAngler() {
+  if (!ANGLER_PATHS) {
+    ANGLER_PATHS = { body: new Path2D(ANGLER.body), head: new Path2D(ANGLER.head) };
+  }
+  const p = ANGLER_POSE;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.scale(p.scale, p.scale);
+  ctx.beginPath();                        // drop the icon's own rod and line
+  ctx.rect(0, 0, ANGLER.clipX, ANGLER.clipY);
+  ctx.clip();
+  ctx.fillStyle = "#171b26";
+  ctx.fill(ANGLER_PATHS.body);
+  ctx.fill(ANGLER_PATHS.head);
+  ctx.restore();
+}
+
 function drawDock() {
+  // The angler goes down first and the deck is laid over the top, so the icon's
+  // own pier and the angler's legs are hidden by the real dock — they read as
+  // sitting on the edge instead of floating above a second, smaller pier.
+  drawAngler();
+
   ctx.fillStyle = "#3a2b1f";
   ctx.fillRect(0, CONFIG.WATER_TOP - 34, 300, 34);
   ctx.fillStyle = "#2a1f16";
   ctx.fillRect(0, CONFIG.WATER_TOP, 300, 10);
   for (let i = 0; i < 3; i++) ctx.fillRect(40 + i * 100, CONFIG.WATER_TOP + 8, 16, 90);
 
-  ctx.fillStyle = "#171b26";
-  ctx.beginPath(); ctx.arc(150, CONFIG.WATER_TOP - 106, 20, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(128, CONFIG.WATER_TOP - 86); ctx.lineTo(174, CONFIG.WATER_TOP - 86);
-  ctx.lineTo(184, CONFIG.WATER_TOP - 34); ctx.lineTo(120, CONFIG.WATER_TOP - 34);
-  ctx.closePath(); ctx.fill();
-
+  // The rod runs from the angler's hands to CONFIG.ROD_X/ROD_Y, which is where
+  // the line leaves and the cast arc begins — so the tip is fixed by the game,
+  // not by the artwork.
   ctx.strokeStyle = "#c9b391";
   ctx.lineWidth = 5;
+  ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.moveTo(160, CONFIG.WATER_TOP - 78);
-  ctx.quadraticCurveTo(215, CONFIG.ROD_Y - 30, CONFIG.ROD_X, CONFIG.ROD_Y);
+  ctx.moveTo(ANGLER_POSE.handX, ANGLER_POSE.handY);
+  ctx.quadraticCurveTo(255, CONFIG.ROD_Y - 46, CONFIG.ROD_X, CONFIG.ROD_Y);
   ctx.stroke();
 }
 

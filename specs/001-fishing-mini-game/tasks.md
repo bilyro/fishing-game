@@ -421,3 +421,18 @@ rocks make the lake look inhabited without touching any creature art.
   creatures were rejected.
 - [x] T124 Verify cost: 49 items, 112 fills per frame, scenery 0.23 ms and the
   whole render 0.52 ms against a 16.7 ms budget. File 149 KB of the 200 KB budget.
+- [x] T125 Replace the hand-drawn angler (a circle and a trapezoid) with a CC0
+  figure: *Person fishing from pier above water* (Pinhead icon set, Wikimedia
+  Commons), 1,866 B, verified public domain. Surveyed 40 SVG results and rejected
+  the rest — a fish, a "no" slash, a hook pictogram, and a bare rod with no angler;
+  15 of 40 were CC BY / BY-SA and disqualified by the amended constitution.
+- [x] T126 Split the single path into its three subpaths and keep only the figure:
+  the water was dropped, the icon's own rod and line clipped at x = 9.2 (the game
+  owns the rod, because the line leaves CONFIG.ROD_X/ROD_Y and the cast animates
+  from it), and its pier clipped at y = 5.2.
+- [x] T127 Seat him properly: `ANGLER_POSE.y` is derived so the clip line lands
+  exactly on the dock deck, and the deck is drawn *after* the figure so his legs
+  are hidden by the real boards instead of floating above a second pier.
+- [x] T128 Re-anchor the rod: tip moved to (305, 188) to suit the larger figure,
+  rod drawn from his grip to that tip. Verified the cast still arcs from the tip
+  (305 → 960, entering the water on cue) with no console errors.
