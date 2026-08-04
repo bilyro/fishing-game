@@ -255,3 +255,43 @@ project's test suite.
 - [x] T074 [US5] Verify end to end through the real input flags: round → summary →
   shop → navigate → buy → GO FISHING → next round, with purchases correctly
   rejected when broke and the wallet surviving a reload.
+
+---
+
+## Phase 12: More creatures, weighed (added on request)
+
+- [x] T075 Rename the species spawn field `weight` to `rarity`, freeing `weight`
+  for actual mass in kilograms.
+- [x] T076 Add seven species — Moon Jellyfish, Rainbow Trout, Moray Eel, Reef
+  Shark, Manta Ray, Hammerhead Shark, Great White Shark — for 14 catchable plus
+  2 junk, with four new silhouettes (shark, eel, ray, jellyfish) and their own
+  locomotion (wing beats, pulse-drift, undulation, relentless cruise) (FR-032).
+- [x] T077 Roll a weight per individual, biased toward the light end, and derive
+  points from `kg × ptsPerKg` rather than a flat species value (FR-030).
+- [x] T078 Scale drawn size and all five fight parameters from the individual's
+  weight, so a heavy fish of a species is visibly bigger and genuinely harder.
+- [x] T079 Show weight in the reel panel and catch banner, announce a near-max
+  catch as a trophy, and persist the heaviest catch ever landed (FR-031).
+- [x] T080 **Balance bug**: weight scaling stacked on already-hard baselines made
+  the top species a 0-2% catch. Measured it, softened the size penalty and the
+  top-tier baselines, re-measured to a monotonic curve (SC-010, SC-011).
+- [x] T081 Wrap the roster display across rows and rebuild the title screen's
+  right column so 14 species fit without overlapping.
+
+---
+
+## Phase 13: Skills (added on request)
+
+- [x] T082 [US7] Add the `SKILLS` table and its costs, separate from passive gear.
+- [x] T083 [US7] Implement charges: refill to level at round start, spend on use,
+  and gate each skill to its own phase (FR-033, FR-034).
+- [x] T084 [US7] Implement the four effects — Chum Slick, Trophy Sense, Iron Grip,
+  Power Haul — each touching real simulation state.
+- [x] T085 [US7] Add number-key activation and on-screen skill chips showing key,
+  name, charges and readiness, tappable for touch.
+- [x] T086 [US7] Split the shop into GEAR and SKILLS sections with section-aware
+  arrow navigation and a per-skill explainer line.
+- [x] T087 [US7] Persist skill levels in the save alongside coins and gear (FR-035).
+- [x] T088 [US7] Verify each effect by measurement: chum turned all 12 creatures in
+  radius with 0 spooked; Trophy Sense rerolled a 35kg marlin to 107.8kg; Iron Grip
+  held strain at 0.000 then released to 0.531; Power Haul added exactly +0.33.

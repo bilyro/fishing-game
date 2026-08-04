@@ -197,6 +197,74 @@ and confirm the purchased effect is active and the coin balance persisted.
 
 ---
 
+### User Story 6 - Every catch has a weight (Priority: P2)
+
+Each creature caught is weighed. The weight is rolled per individual inside its
+species' range, so a Blue Marlin might be 38 kg or 118 kg. Weight is the through
+line: a heavier fish is visibly bigger in the water, harder to land on every axis
+of the fight, and worth proportionally more points. The catch banner, the reel
+panel and the round summary all report it, and the heaviest catch ever landed is
+kept as a permanent record.
+
+**Why this priority**: Turns every bite into a distinct event rather than a repeat
+of the species, and gives the score a natural spread without adding new mechanics.
+
+**Independent Test**: Land two of the same species at different weights and
+confirm the heavier one was harder, drawn larger, and scored more.
+
+**Acceptance Scenarios**:
+
+1. **Given** any creature spawns, **When** it is created, **Then** it is assigned a
+   weight inside its species range, biased toward the lighter end.
+2. **Given** two individuals of one species, **When** the heavier is hooked,
+   **Then** its zone is narrower, its catch meter fills slower and its line strains
+   faster than the lighter one's.
+3. **Given** a catch is landed, **When** points are awarded, **Then** they are
+   proportional to that individual's weight, not a flat species value.
+4. **Given** a catch is landed, **When** the banner appears, **Then** it states the
+   weight, and a catch near its species maximum is announced as a trophy.
+5. **Given** a round ends, **When** the summary is shown, **Then** it reports the
+   heaviest catch of the round and the heaviest ever landed.
+6. **Given** the game is reopened, **When** the title screen is shown, **Then** the
+   heaviest-ever record persists.
+
+---
+
+### User Story 7 - Buy skills you trigger yourself (Priority: P2)
+
+Alongside passive gear, the shop sells skills: abilities the player fires during a
+round with a key press. Chum Slick pulls every nearby creature to the lure with no
+spook risk; Trophy Sense makes the next bite come in heavy; Iron Grip stops the
+line straining for a few seconds mid-fight; Power Haul rips a chunk out of the
+catch bar. Each is bought with points, levels up to grant more uses, recharges
+every round, and only works in the situation it belongs to.
+
+**Why this priority**: Gives the player agency at the exact moments the passive
+gear cannot help — the fish that will not come, and the fight that is being lost.
+
+**Independent Test**: Buy a skill, start a round, press its key in the right phase
+and observe the effect, then confirm the charge is spent and refills next round.
+
+**Acceptance Scenarios**:
+
+1. **Given** a skill the player can afford, **When** they buy it, **Then** coins are
+   deducted, its level rises and it becomes usable in the next round.
+2. **Given** an owned skill, **When** a round starts, **Then** its charges are
+   refilled to its level.
+3. **Given** an owned skill with charges, **When** its key is pressed in its own
+   phase, **Then** its effect fires and one charge is spent.
+4. **Given** an owned skill, **When** its key is pressed in the wrong phase or with
+   no charges left, **Then** nothing happens and no charge is spent.
+5. **Given** Chum Slick fires, **When** it resolves, **Then** every creature within
+   its radius becomes interested and none are spooked.
+6. **Given** Trophy Sense is active, **When** the next creature bites, **Then** its
+   weight is rerolled into the top of its species range and the effect is consumed.
+7. **Given** Iron Grip is active, **When** the marker sits outside the zone,
+   **Then** strain does not rise until it expires.
+8. **Given** a skill is not owned, **When** playing, **Then** no chip is shown for it.
+
+---
+
 ### Edge Cases
 
 - Player presses the input repeatedly/mashes during any state → each state accepts
@@ -289,6 +357,21 @@ and confirm the purchased effect is active and the coin balance persisted.
 - **FR-029**: System MUST provide an in-game how-to-play explanation, reachable
   from the title screen and at any time during a round, that pauses play while open.
 
+- **FR-030**: System MUST assign every creature an individual weight within its
+  species range, and MUST scale its drawn size, its reel difficulty and its point
+  value from that weight.
+- **FR-031**: System MUST display the weight of a hooked creature during the fight
+  and on the catch banner, and MUST persist the heaviest catch ever landed.
+- **FR-032**: System MUST offer at least fourteen catchable species, including
+  sharks, spanning at least four difficulty tiers.
+
+- **FR-033**: System MUST sell active skills separately from passive gear, each
+  unlocked by purchase, levelled for more uses, and recharged at the start of every
+  round.
+- **FR-034**: System MUST restrict each skill to the phase it applies to, ignore
+  presses outside it, and show per-skill charge state on screen.
+- **FR-035**: System MUST persist skill levels alongside coins, gear and records.
+
 ### Key Entities
 
 - **Fish**: A swimming entity with species, position, depth band, swim speed and
@@ -326,6 +409,13 @@ and confirm the purchased effect is active and the coin balance persisted.
   immediately, and the purchased effect is measurable in the next fight.
 - **SC-009**: Every creature's drawn heading matches its travel direction within
   15°, and no creature's pitch exceeds 60° from horizontal.
+
+- **SC-010**: For any species, the heaviest individual is landed less often than
+  the lightest, and no species' typical value exceeds another's while being the
+  easier fight.
+- **SC-011**: The heaviest individual of the apex species is landable at under 5%
+  without gear and above 80% with fully upgraded gear, so the shop is the route to
+  it rather than luck.
 
 ## Assumptions
 

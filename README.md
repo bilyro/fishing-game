@@ -18,36 +18,66 @@ The whole game is one button. Space, a click, and a tap all do the same thing.
 | **3. Jig** | tap Space | Twitches the lure. Nearby creatures turn and swim to it — watch for the ring and the `!`. Jig one that's *already* coming and you may spook it (`?`) and lose it. |
 | **4. Fight** | tap, then hold / release Space | You get about a second to set the hook. Then hold to pull the yellow marker up, release to let it fall, and keep it inside the moving green zone. **CATCH** fills while you're on it, **STRAIN** fills while you're off it, and a full STRAIN bar snaps the line. |
 
-`M` mutes. `H` opens the how-to-play any time and pauses the round.
+`M` mutes. `H` opens the how-to-play any time and pauses the round. `1`–`4` fire
+skills once you own them.
 
 Land catches back to back to build a **combo multiplier**, up to ×4 on your score.
 Losing a fish or landing junk resets it.
 
 ## What's down there
 
-Value and difficulty move together — a more valuable creature is never the easier
-fight. Each one has its own silhouette, its own patch of water, and its own move
-that it pulls mid-fight.
+Fourteen creatures plus two kinds of junk. Every catch is **weighed**: the weight
+is rolled per fish inside its species' range, biased toward the light end, and it
+drives everything — a heavier fish is drawn bigger, fights harder on every axis,
+and pays more, because points are `weight × the species' rate`. Two Blue Marlin
+are not the same fish. Anything above 82% of its species' maximum is announced as
+a **trophy catch**.
 
-| Creature | Points | Where | Fight | Its move |
-|----------|--------|-------|-------|----------|
-| Glass Sardine | 10 | shallow, anywhere | Easy — wide slow zone, almost unsnappable | shoals with its own kind |
-| Snapping Crab | 20 | on the bed | Easy | pinches: a sudden strain spike |
-| Coral Clownfish | 30 | shallow-mid | Fair | — |
-| Spiny Pufferfish | 55 | mid | Tricky | inflates: the zone balloons, then shrinks back |
-| Ink Squid | 80 | mid-deep, further out | Tough | inks: the screen goes dark |
-| Blue Marlin | 150 | deep, far out | Brutal | lunges: the zone bolts across the bar |
-| Lantern Angler | 250 | deepest, furthest out | Brutal | blackout: zone shrinks and speeds up |
-| Old Boot / Rusty Can | 0 | deep, near the dock | trivial | none — the cost is the wasted cast |
+| Creature | Weight | Typical | Where | Tier | Its move |
+|----------|--------|---------|-------|------|----------|
+| Glass Sardine | 0.05–0.25 kg | ~9 | shallow | Easy | shoals with its own kind |
+| Moon Jellyfish | 0.3–1.6 kg | ~17 | shallow-mid | Easy | pulses and drifts |
+| Snapping Crab | 0.4–2.6 kg | ~21 | on the bed | Easy | pinches — a strain spike |
+| Coral Clownfish | 0.15–0.9 kg | ~29 | shallow-mid | Fair | — |
+| Rainbow Trout | 0.8–5 kg | ~46 | shallow-mid | Fair | — |
+| Spiny Pufferfish | 0.9–4.2 kg | ~56 | mid | Tricky | inflates: zone balloons, then shrinks |
+| Moray Eel | 3–13 kg | ~72 | deep, inshore | Tricky | thrashes: whips the zone about |
+| Ink Squid | 1.5–9 kg | ~79 | mid-deep | Tough | inks: the screen goes dark |
+| Reef Shark | 12–45 kg | ~131 | mid-deep, out | Tough | lunges |
+| Blue Marlin | 35–120 kg | ~186 | deep, far out | Brutal | lunges |
+| Manta Ray | 60–220 kg | ~224 | deep, far out | Brutal | glides: one long unbroken run |
+| Lantern Angler | 6–26 kg | ~256 | deepest, furthest | Brutal | blackout: zone shrinks and speeds up |
+| Hammerhead Shark | 80–260 kg | ~323 | deep, far out | Brutal | lunges |
+| **Great White Shark** | 300–900 kg | ~690 | deepest, furthest | Monstrous | lunges hard, every 1.9s |
+| Old Boot / Rusty Can | — | 0 | deep, near the dock | trivial | none — the cost is the wasted cast |
 
-Measured land rates for a simulated player at ~110ms reaction lag: 100% for
-everything up to the Squid, 56% for the Marlin, 30% for the Angler. At a casual
-~200ms lag: 100 / 100 / 100 / 99 / 75 / 14 / 4%.
+Measured land rates for a simulated player at ~110ms reaction lag, lightest vs
+heaviest individual, with **no** upgrades:
+
+| | light | heavy |
+|---|---|---|
+| Sardine, Trout | 100% | 100% |
+| Moray Eel | 100% | 96% |
+| Ink Squid | 100% | 77% |
+| Reef Shark | 86% | 44% |
+| Blue Marlin | 78% | 28% |
+| Manta Ray | 65% | 14% |
+| Lantern Angler | 61% | 13% |
+| Hammerhead | 50% | 8% |
+| Great White | 16% | 1% |
+
+That last row is the point of the shop: a maxed-out rig takes the heaviest Great
+White from 1% to 89%, and the heaviest Hammerhead, Ray and Angler from under 15%
+to around 97%.
 
 ## The tackle shop
 
-Every point you score becomes a coin. Between rounds the shop opens, and gear is
-permanent and saved. Six upgrades, four levels each, costing 120 / 260 / 540 / 1100.
+Every point you score becomes a coin. Between rounds the shop opens. It sells two
+different things.
+
+### Gear — always on
+
+Permanent passive upgrades. Six of them, four levels each, at 120 / 260 / 540 / 1100.
 
 | Upgrade | Effect per level |
 |---------|------------------|
@@ -58,12 +88,27 @@ permanent and saved. Six upgrades, four levels each, costing 120 / 260 / 540 / 1
 | Steady Hands | +0.18s to set the hook |
 | Live Bait | +7% chance a wary creature commits |
 
-Navigate with the arrow keys or click a card; Space buys the selected one; pick
-**GO FISHING** to start the next round.
+### Skills — buttons you press
 
-Your coins, gear and best score persist in `localStorage`. If storage is blocked
-(private browsing, some `file://` setups) the game plays exactly the same, it just
-doesn't remember anything.
+Active abilities. Each is unlocked by purchase and recharges to **one use per
+level** at the start of every round, so a level-3 skill gives you three uses each
+round. Three levels each, at 300 / 700 / 1400. Fire them with the number keys, or
+tap the chip in the top-left. A skill only works in the phase it belongs to — the
+chip greys out when it can't be used.
+
+| Key | Skill | When | What it does |
+|-----|-------|------|--------------|
+| `1` | Chum Slick | while fishing | Every creature within a wide radius turns and rushes your lure, with **no** spook risk |
+| `2` | Trophy Sense | while fishing | The next creature to bite rolls its weight at the top of its range — more points, harder fight |
+| `3` | Iron Grip | mid-fight | STRAIN stops rising for 3.5s, so a bad patch cannot snap the line |
+| `4` | Power Haul | mid-fight | Instantly adds a third of the CATCH bar |
+
+Navigate the shop with the arrow keys or click a card; Space buys the selected
+one; pick **GO FISHING** to start the next round.
+
+Your coins, gear, skills, best score and heaviest-ever catch persist in
+`localStorage`. If storage is blocked (private browsing, some `file://` setups) the
+game plays exactly the same, it just doesn't remember anything.
 
 ## Tuning it
 
@@ -71,10 +116,11 @@ Everything worth changing lives at the top of the one inline `<script>`:
 
 - **`CONFIG`** — round length, cast range, sink and steering speeds, attract
   radius, jig cooldown and spook chance, reel physics, combo step.
-- **`SPECIES`** — one row per creature. Points, rarity `weight`, `depth` band,
+- **`SPECIES`** — one row per creature. Points, spawn `rarity`, `weight` range in kg, `ptsPerKg`, `depth` band,
   `range` across the lake, and the five numbers that define its fight:
   `zoneWidth`, `zoneSpeed`, `pull`, `grip`, `lungeEvery`.
-- **`UPGRADES` / `UPGRADE_COSTS`** — the shop.
+- **`UPGRADES` / `UPGRADE_COSTS`** — passive gear.
+- **`SKILLS` / `SKILL_COSTS`**, plus `CHUM_RADIUS`, `GRIP_SECONDS`, `HAUL_PROGRESS` — active skills.
 
 Set `CONFIG.SEED` to any non-zero number to replay an identical lake.
 
