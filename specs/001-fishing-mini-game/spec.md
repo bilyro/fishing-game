@@ -82,29 +82,118 @@ control that begins a fresh round with the timer and score reset.
 
 ---
 
-### User Story 3 - Variety of fish and risk/reward depth (Priority: P3)
+### User Story 3 - A varied cast of creatures with a real difficulty curve (Priority: P3)
 
-Different fish species swim at different depths and speeds. Common fish are slow,
-easy to reel, and worth few points; rare fish are fast, fight harder (faster or
-narrower target zone), and are worth many points. Junk items (an old boot, a tin
-can) can also bite and are worth zero points. The player learns to read the water
-and decide where to hold the hook.
+Nine creatures — Glass Sardine, Snapping Crab, Coral Clownfish, Spiny Pufferfish,
+Ink Squid, Blue Marlin, Lantern Angler, plus an Old Boot and a Rusty Can — each
+occupy their own depth band and their own stretch of water, and each has its own
+silhouette. What a creature is worth determines how hard it is to land, on every
+axis at once: the cheap ones have a wide, slow target zone, fill the catch meter
+quickly, barely build strain, and never fight back; the valuable ones have a
+narrow, fast zone, a slow fill, a short strain fuse, and a signature special move
+that fires every couple of seconds. Junk bites eagerly and comes up almost
+instantly — the cost is the wasted cast, not the fight.
 
 **Why this priority**: Adds the depth that makes repeat rounds interesting, but
 the game is complete and fun with a single fish type.
 
 **Independent Test**: Play several rounds and confirm at least four distinct
-catchable types appear with different point values, different reel difficulty,
-and a species-appropriate appearance in the catch banner.
+catchable types appear with different point values, visibly different silhouettes,
+a difficulty that rises with point value, and a species-appropriate appearance in
+the catch banner.
 
 **Acceptance Scenarios**:
 
-1. **Given** a round in progress, **When** fish spawn, **Then** rarer/higher-value
-   species appear less often than common ones.
-2. **Given** a rare fish is hooked, **When** the reel-in challenge starts, **Then**
-   it is measurably harder than a common fish's challenge.
-3. **Given** junk is hooked and landed, **When** the catch resolves, **Then** the
+1. **Given** a round in progress, **When** creatures spawn, **Then** rarer,
+   higher-value species appear less often than common ones.
+2. **Given** the cheapest fish is hooked, **When** the reel-in starts, **Then** it
+   is forgiving: a wide slow zone, a fast-filling catch meter, and enough strain
+   slack that a distracted player still lands it.
+3. **Given** the most valuable creature is hooked, **When** the reel-in starts,
+   **Then** it is markedly harder on every axis — narrower zone, faster zone,
+   slower fill, quicker snap — and it fights back repeatedly.
+4. **Given** any two species, **When** their point values differ, **Then** the
+   more valuable one is never the easier fight.
+5. **Given** junk is hooked and landed, **When** the catch resolves, **Then** the
    catch banner identifies it as junk and the score does not increase.
+
+---
+
+### User Story 4 - Work the water: aim, steer, and jig (Priority: P2)
+
+Fishing is an active job rather than a wait. The player charges a cast on a
+sweeping power meter and releases to choose how far out the line lands, then
+steers the lure in two axes while it is down — reeling in and out, rising and
+diving — to reach the band a target species lives in. Tapping jigs the lure: a
+twitch that pulls nearby curious creatures toward the hook, at the risk of
+spooking one that is already closing in. Landing catches back to back builds a
+combo multiplier, so a clean streak is worth more than the sum of its fish.
+
+**Why this priority**: Turns the dead time between bites into decisions, and makes
+the roster's depth bands and ranges meaningful. The core loop works without it,
+which keeps it behind US1.
+
+**Independent Test**: Charge a cast to a chosen distance, steer the lure to the
+bottom-right of the lake, jig to draw a fish in, and land two in a row to see the
+multiplier rise.
+
+**Acceptance Scenarios**:
+
+1. **Given** the game is ready to cast, **When** the player holds the input,
+   **Then** a power meter sweeps and an aim marker shows where the line will land.
+2. **Given** the meter is sweeping, **When** the player releases, **Then** the
+   line lands at the distance the meter showed.
+3. **Given** the lure is in the water, **When** the player presses the steering
+   controls, **Then** the lure moves in that direction and its depth and distance
+   read out on screen.
+4. **Given** an idle creature within jig range, **When** the player jigs, **Then**
+   it turns and swims toward the lure.
+5. **Given** a creature already closing in, **When** the player jigs again, **Then**
+   there is a chance it is spooked and bolts away.
+6. **Given** two catches landed in a row, **When** the second resolves, **Then**
+   the score gain is multiplied and the multiplier is shown in the HUD.
+7. **Given** a catch is lost or junk is landed, **When** it resolves, **Then** the
+   combo multiplier resets.
+
+---
+
+### User Story 5 - Spend what you catch on better gear (Priority: P2)
+
+The points landed in a round become coins. Between rounds a tackle shop opens
+showing what was banked, and the player spends it on permanent gear that makes
+the next round easier: a wider target zone, a line that resists snapping, a
+faster reel, a lure noticed from further away, a longer window to set the hook,
+and bait that persuades wary creatures to commit. Coins, gear and the best score
+survive closing the browser, so a session builds on the last one.
+
+**Why this priority**: Gives a reason to play a second round and turns a lost
+Marlin into progress rather than pure loss. The game is complete without it,
+which keeps it behind US1.
+
+**Independent Test**: Finish a round with a non-zero score, confirm the summary
+reports the coins banked, open the shop, buy an upgrade, start the next round,
+and confirm the purchased effect is active and the coin balance persisted.
+
+**Acceptance Scenarios**:
+
+1. **Given** a round ends with score N, **When** the summary appears, **Then** N
+   coins are added to the wallet and the summary reports both the amount banked
+   and the new total.
+2. **Given** the summary is shown, **When** the player presses the primary input,
+   **Then** the tackle shop opens showing the wallet and every upgrade with its
+   level, effect and price.
+3. **Given** an upgrade the player can afford, **When** they select and buy it,
+   **Then** the cost is deducted, the level increases, and the effect applies to
+   the very next catch.
+4. **Given** an upgrade the player cannot afford, **When** they try to buy it,
+   **Then** nothing is deducted, no level changes, and the card reads as
+   unaffordable.
+5. **Given** an upgrade at maximum level, **When** the shop is shown, **Then** it
+   reads MAXED and cannot be bought again.
+6. **Given** purchases have been made, **When** the browser is closed and the game
+   reopened, **Then** the wallet, the gear levels and the best score are unchanged.
+7. **Given** the shop is open, **When** the player picks GO FISHING, **Then** a
+   fresh round starts with the timer and score reset.
 
 ---
 
@@ -157,9 +246,24 @@ and a species-appropriate appearance in the catch banner.
 - **FR-012**: System MUST persist the best score across sessions when browser
   storage is available, and degrade silently when it is not.
 - **FR-013**: System MUST provide at least four catchable types spanning at least
-  three distinct point values, including at least one zero-point junk item.
+  three distinct point values, including at least one zero-point junk item, each
+  with a visually distinct silhouette.
 - **FR-014**: System MUST make rarer, higher-value species both less frequent and
-  harder to reel in than common species.
+  harder to reel in than common species, scaling difficulty monotonically with
+  point value across every reel parameter — target-zone width, target-zone speed,
+  catch fill rate, strain build/recovery rate, and how often the creature fights
+  back. No higher-value species may be an easier fight than a lower-value one.
+- **FR-019**: System MUST let the player choose cast distance with a charged power
+  meter, showing where the line will land before release.
+- **FR-020**: System MUST let the player steer the lure horizontally as well as
+  vertically while it is in the water, and display its current depth and distance.
+- **FR-021**: System MUST provide a jig action that draws nearby creatures toward
+  the lure, with a bounded chance of spooking an already-interested creature, and a
+  cooldown so mashing is not strictly better than timing.
+- **FR-022**: System MUST award a combo multiplier for consecutive landed scoring
+  catches, reset it on a loss or a junk catch, and show it in the HUD.
+- **FR-023**: System MUST keep every target-zone speed below the tension marker's
+  terminal speed, so no catch is mechanically impossible.
 - **FR-015**: System MUST accept keyboard (Space), mouse click, and touch as
   equivalent primary input, and MUST NOT scroll the page when Space is pressed.
 - **FR-016**: System MUST display on-screen instructions for the current state so
@@ -168,6 +272,22 @@ and a species-appropriate appearance in the catch banner.
   it becomes visible again.
 - **FR-018**: System MUST allow audio to be muted, and MUST NOT attempt to play
   sound before the first user gesture.
+
+- **FR-024**: System MUST convert each round's score into coins, add them to a
+  persistent wallet, and report the amount banked on the round summary.
+- **FR-025**: System MUST provide a between-rounds shop offering permanent
+  upgrades, each with a visible level, effect description and price, purchasable
+  only when affordable and capped at a maximum level.
+- **FR-026**: Every upgrade MUST alter a real simulation value — target-zone
+  width, strain rate, catch fill rate, attract radius, strike window, or bite
+  chance — with no cosmetic-only purchases.
+- **FR-027**: System MUST persist wallet, upgrade levels and best score together,
+  and MUST degrade to an unsaved session when storage is unavailable.
+- **FR-028**: System MUST orient every creature so the direction it is drawn
+  facing matches the direction it is travelling, and MUST hold its pitch near
+  level rather than letting it swim nose-down.
+- **FR-029**: System MUST provide an in-game how-to-play explanation, reachable
+  from the title screen and at any time during a round, that pauses play while open.
 
 ### Key Entities
 
@@ -193,12 +313,19 @@ and a species-appropriate appearance in the catch banner.
   play for a player who keeps the hook in the water.
 - **SC-004**: An attentive player lands at least 70% of hooked common fish, while
   the rarest species is landed by fewer than 40% of attempts, making rarity feel
-  earned.
+  earned. Measured land rates (simulated player, ~110ms reaction lag): Sardine,
+  Crab, Clownfish, Pufferfish and Squid 100%; Blue Marlin 56%; Lantern Angler 30%.
+  At a casual ~200ms lag the same curve reads 100 / 100 / 100 / 99 / 75 / 14 / 4%.
 - **SC-005**: The scene animates at a sustained 60fps at 1280×720 on a 5-year-old
   laptop, with simulation speed unchanged across 30–144fps displays.
 - **SC-006**: The best score survives closing and reopening the browser tab.
 - **SC-007**: The game remains fully playable and legible from 360px to 1920px
   viewport width, on both mouse and touch input.
+
+- **SC-008**: A player who finishes one scoring round can buy at least one upgrade
+  immediately, and the purchased effect is measurable in the next fight.
+- **SC-009**: Every creature's drawn heading matches its travel direction within
+  15°, and no creature's pitch exceeds 60° from horizontal.
 
 ## Assumptions
 

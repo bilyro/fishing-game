@@ -23,15 +23,42 @@ Hook depth is expressed in virtual y.
 | `accent` | string | fin/stripe fill |
 | `speed` | number | horizontal swim speed, units/sec |
 | `depth` | [min, max] | preferred depth band in virtual y |
+| `shape` | string | which branch of `drawCreature()` renders it |
+| `range` | [min, max] | stretch of the lake it occupies, as a fraction of width |
 | `bitePower` | 0..1 | likelihood of committing to a bite |
 | `zoneWidth` | number | reel target-zone height, fraction of bar |
 | `zoneSpeed` | number | reel target-zone travel speed |
+| `pull` | number | catch fill rate multiplier on `PROGRESS_RATE` |
+| `grip` | number | strain multiplier — scales build up, divides recovery |
+| `lungeEvery` | number | seconds between special moves (999 = never) |
+| `trait` | string | which special move: lunge / inflate / ink / dark / pinch / none |
+| `tier` | string | difficulty label shown to the player |
 | `junk` | bool | true for boot / can |
 
-Six rows ship: `minnow` (common, 10pts), `perch` (25), `bass` (60), `goldenKoi`
-(rare, 150), `boot` (junk, 0), `can` (junk, 0). Rarity and difficulty move
-together: higher `points` ⇒ lower `weight`, narrower `zoneWidth`, faster
-`zoneSpeed` (FR-014).
+Nine rows ship: `sardine` (common, 10pts), `crab` (20), `clown` (30), `puffer`
+(55), `squid` (80), `marlin` (150), `angler` (rare, 250), `boot` and `can`
+(junk, 0).
+
+**Difficulty is monotonic in point value** (FR-014). All five reel parameters move
+together as value rises, so a more valuable creature is never an easier fight:
+
+| species | pts | zoneWidth | zoneSpeed | pull | grip | fights back |
+|---------|-----|-----------|-----------|------|------|-------------|
+| boot / can | 0 | 0.48 | 0.050 | 2.20 | 0.30 | never |
+| sardine | 10 | 0.44 | 0.070 | 1.90 | 0.45 | never |
+| crab | 20 | 0.37 | 0.100 | 1.50 | 0.65 | 4.5s |
+| clown | 30 | 0.32 | 0.135 | 1.25 | 0.82 | 3.8s |
+| puffer | 55 | 0.26 | 0.165 | 1.00 | 1.00 | 3.0s |
+| squid | 80 | 0.21 | 0.200 | 0.82 | 1.15 | 2.4s |
+| marlin | 150 | 0.18 | 0.215 | 0.70 | 1.20 | 2.3s |
+| angler | 250 | 0.17 | 0.230 | 0.62 | 1.25 | 2.2s |
+
+**Hard constraint (FR-023)**: the tension marker's terminal speed is
+`accel × dt / (1 - damping)` ≈ 0.40/s rising and 0.31/s falling. Any `zoneSpeed`
+at or above 0.31 lets the zone outrun the marker and makes the catch impossible —
+an earlier tuning pass shipped 0.46–0.70 here and measured a 0% land rate on the
+top three species. Keep `zoneSpeed` below ~0.24, and keep trait multipliers from
+pushing it past the marker's fall speed for more than a moment.
 
 ### Fish (runtime instance)
 
@@ -42,17 +69,22 @@ together: higher `points` ⇒ lower `weight`, narrower `zoneWidth`, faster
 | `dir` | ±1 | facing / travel direction |
 | `speed` | number | current speed (species speed ± jitter) |
 | `wobblePhase` | number | drives the sine bob and tail animation |
-| `mood` | `'roam' \| 'interested' \| 'biting' \| 'gone'` | steering behavior |
+| `mood` | `'roam' \| 'interested' \| 'spooked'` | steering behavior |
 | `interestT` | number | seconds spent interested, drives bite commit |
+| `spookT` | number | seconds left bolting away after being spooked by a jig |
+| `puff` | 0..1 | pufferfish inflation, eased toward its target each frame |
 
 ### Hook
 
 | field | type | meaning |
 |-------|------|---------|
-| `x` | number | fixed under the rod tip |
-| `y` | number | current depth |
+| `x`, `y` | number | current position of the lure |
+| `targetX` | number | distance the player is steering toward |
 | `targetY` | number | depth the player is steering toward |
-| `fish` | Fish \| null | the biting/hooked fish |
+| `castT` | number | elapsed flight time during the cast arc |
+| `jigT` | number | seconds left on the current lure twitch |
+| `cooldown` | number | seconds until another jig is allowed |
+| `fish` | Fish \| null | the biting/hooked creature |
 
 ### Reel (active only in `reeling`)
 
@@ -91,10 +123,10 @@ together: higher `points` ⇒ lower `weight`, narrower `zoneWidth`, faster
 | phase | meaning | player input does |
 |-------|---------|-------------------|
 | `ready` | title screen, round not started | start the round |
-| `idle` | line reeled in, rod ready | cast |
+| `aiming` | charging the cast power meter | hold to charge, release to cast |
 | `casting` | line arcing out | ignored |
 | `sinking` | hook descending to `targetY` | ignored |
-| `waiting` | hook in water, fishing | tap = reel in; hold = raise/lower depth |
+| `waiting` | lure in water, fishing | tap = jig; steering keys = move the lure |
 | `biting` | fish on, reaction window open | set the hook |
 | `reeling` | tension mini-game running | hold = raise marker |
 | `resolving` | catch banner showing | ignored (auto-advance) |
@@ -105,19 +137,21 @@ together: higher `points` ⇒ lower `weight`, narrower `zoneWidth`, faster
 
 | from | trigger | to | side effects |
 |------|---------|----|--------------|
-| `ready` | primary input | `idle` | reset round, seed fish, init audio |
-| `idle` | primary input | `casting` | play cast arc |
-| `casting` | arc complete | `sinking` | hook enters water |
+| `ready` | primary input | `aiming` | reset round, seed lake, init audio |
+| `aiming` | hold input | `aiming` | power meter sweeps up and back (FR-019) |
+| `aiming` | release input | `casting` | cast distance fixed from the meter |
+| `casting` | arc complete | `sinking` | lure enters water, splash |
 | `sinking` | reaches `targetY` | `waiting` | — |
-| `waiting` | hold input | `waiting` | steer `targetY` deeper/shallower (FR-003) |
-| `waiting` | fish commits | `biting` | bite cue + open reaction window (FR-004) |
-| `waiting` | tap input | `idle` | manual reel-in, no penalty (edge case) |
+| `waiting` | steering input | `waiting` | move `targetX`/`targetY` (FR-003, FR-020) |
+| `waiting` | tap input | `waiting` | jig: attract nearby, maybe spook (FR-021) |
+| `waiting` | creature commits | `biting` | bite cue + open reaction window (FR-004) |
+| `waiting` | reeled back to the dock | `aiming` | recast without penalty |
 | `biting` | input inside window | `reeling` | init reel from species (FR-005) |
-| `biting` | window expires | `resolving` | fish escapes, `landed: false` |
-| `waiting`/`sinking` | input during no bite | `resolving` | false strike, no points (edge case) |
-| `reeling` | `progress >= 1` | `resolving` | landed, award points (FR-007, FR-008) |
-| `reeling` | `strain >= 1` | `resolving` | line snaps, no points (FR-007) |
-| `resolving` | banner timeout | `idle` or `over` | `over` if `timeLeft <= 0` or `endPending` |
+| `biting` | window expires | `resolving` | it escapes, `landed: false` |
+| `reeling` | trait timer fires | `reeling` | creature's special move (FR-014) |
+| `reeling` | `progress >= 1` | `resolving` | landed, award points × combo (FR-007/8/22) |
+| `reeling` | `strain >= 1` | `resolving` | line snaps, no points, combo reset |
+| `resolving` | banner timeout | `aiming` or `over` | `over` if `timeLeft <= 0` or `endPending` |
 | any playing phase | `timeLeft <= 0` | `over` | deferred if `phase === 'reeling'` (FR-009) |
 | any playing phase | tab hidden | `paused` | remember prior phase (FR-017) |
 | `paused` | tab visible | prior phase | reset `dt` clock |

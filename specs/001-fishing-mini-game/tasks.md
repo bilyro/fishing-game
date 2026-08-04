@@ -1,0 +1,257 @@
+---
+description: "Task list for 001-fishing-mini-game"
+---
+
+# Tasks: Fishing Mini-Game
+
+**Input**: Design documents from `/specs/001-fishing-mini-game/`
+
+**Prerequisites**: plan.md, spec.md, research.md, data-model.md, quickstart.md
+
+**Tests**: No automated test tasks. The spec's Development Workflow requires manual
+in-browser verification (see quickstart.md); adding a test runner would introduce a
+toolchain that violates Constitution Principle I.
+
+**Organization**: Grouped by user story. US1 alone is a shippable MVP.
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: Can run in parallel (independent sections, no ordering dependency)
+- **[Story]**: US1 / US2 / US3, or blank for shared work
+
+## Path Conventions
+
+Single-file project per plan.md. All game code lands in `index.html` at the
+repository root, in labeled sections of one inline `<script>`:
+`CONFIG · UTIL · AUDIO · STORAGE · STATE · SPAWN · INPUT · UPDATE · RENDER · BOOT`.
+
+---
+
+## Phase 1: Setup
+
+**Purpose**: Get a blank, correctly scaled canvas on screen.
+
+- [x] T001 Create `index.html` with the page shell, inline `<style>` (dark page background, centered full-bleed canvas, no page scroll, `touch-action: none`), and an empty inline `<script>` with the ten section banner comments.
+- [x] T002 Add the `CONFIG` block: `SEED`, `VW`/`VH` (1280×720), `WATER_TOP`, `ROUND_SECONDS` (90), `SINK_SPEED`, `DEPTH_SPEED`, `BITE_RADIUS`, `INTEREST_DELAY`, `REACT_WINDOW`, `REEL_GRAVITY`, `REEL_LIFT`, `PROGRESS_RATE`, `STRAIN_RATE`, `STRAIN_RECOVER`, `BANNER_SECONDS`, `FISH_COUNT`.
+- [x] T003 Add `UTIL`: seeded LCG `rng()`, `rand(min,max)`, `randInt`, `pick(weighted)`, `clamp`, `lerp`.
+
+---
+
+## Phase 2: Foundational (blocking)
+
+**Purpose**: The loop, coordinate system, and input plumbing every story sits on.
+
+- [x] T004 Implement canvas sizing in `BOOT`: `devicePixelRatio` backing store, uniform scale + letterbox offsets via `setTransform`, recomputed on `resize` and `orientationchange`. Verifies SC-007.
+- [x] T005 Implement the `requestAnimationFrame` loop with `dt = min((now-last)/1000, 0.05)`, calling `update(dt)` then `render()`. Render must not mutate `state` (Principle IV).
+- [x] T006 Implement `STATE`: the `state` object per data-model.md, plus `setPhase(next)` as the sole writer of `state.phase`, and `PROMPTS` mapping every phase to its HUD instruction string (FR-016).
+- [x] T007 Implement `INPUT`: unified press/release from `keydown`/`keyup` (Space, with `preventDefault` so the page never scrolls — FR-015), `pointerdown`/`pointerup`, plus ↑/↓ depth keys and `M` for mute. Expose `input.pressed` (held) and an edge-triggered `input.justPressed` consumed once per frame, so mashing cannot queue actions.
+- [x] T008 Implement `AUDIO`: lazy `AudioContext` on first gesture, `blip()`, `chime()`, `snap()` from oscillators + gain envelopes, gated by a `muted` flag (FR-018).
+- [x] T009 Implement `STORAGE`: `loadBest()` / `saveBest(n)` with try/catch and `Number.isFinite` validation; failure disables saving silently (FR-012).
+- [x] T010 Implement the base `RENDER` scene: sky gradient, distant hills, dock and rod silhouette, animated water surface line, depth-darkening water gradient, and drifting light shafts. Pure drawing, no state writes.
+
+**Checkpoint**: Blank-but-alive scene at a stable 60fps, resizes cleanly, console clear.
+
+---
+
+## Phase 3: User Story 1 — Cast, hook, and land a fish (P1) 🎯 MVP
+
+**Goal**: The complete cast → bite → hook → reel → land loop.
+
+**Independent test**: Open the file, press Space to cast, wait for the bite, press
+Space to hook, work the reel bar, see a catch banner and a non-zero score.
+
+- [x] T011 [US1] Add the `SPECIES` table with a single starter entry (`minnow`) so the loop can be built before variety lands (US3 extends this row set).
+- [x] T012 [US1] Implement `SPAWN`: populate `state.fish` to `FISH_COUNT`, each placed in its species depth band with jittered speed/direction; recycle fish that swim off-screen back in from the opposite side.
+- [x] T013 [US1] Implement fish roaming in `UPDATE`: horizontal travel, sine bob via `wobblePhase`, edge recycling, and direction flips.
+- [x] T014 [US1] Draw fish in `RENDER`: procedural body (tapered ellipse), tail and dorsal fin driven by `wobblePhase`, eye, species colors, horizontal flip by `dir`.
+- [x] T015 [US1] Implement `idle → casting → sinking → waiting`: rod-tip cast arc, line drawn as a bezier from rod tip to hook, hook sinking at `SINK_SPEED` to `targetY`, bobber floating at the water line (FR-002).
+- [x] T016 [US1] Implement hook depth steering in `waiting` — ↑/↓ or hold-drag adjusts `targetY` at `DEPTH_SPEED`, clamped to the water band (FR-003).
+- [x] T017 [US1] Implement bite detection: distance test against `BITE_RADIUS` → `mood = 'interested'` and steer toward the hook; after `INTEREST_DELAY` roll `bitePower` to commit → `setPhase('biting')` (FR-004).
+- [x] T018 [US1] Implement the bite signal and reaction window: bobber dips, "FISH ON!" pulses, `blip()` fires, `REACT_WINDOW` timer runs; press inside → `reeling`, expiry → `resolving` with `landed: false` (FR-005, US1-4).
+- [x] T019 [US1] Implement false strikes: a press in `sinking`/`waiting` with no bite → `resolving` with a "Nothing there…" banner and no points (edge case).
+- [x] T020 [US1] Implement the reel simulation: marker rises while held (`REEL_LIFT`), falls otherwise (`REEL_GRAVITY`); zone bounces at `zoneSpeed`; `progress += PROGRESS_RATE*dt` inside the zone, `strain += STRAIN_RATE*dt` outside with `STRAIN_RECOVER` drain inside (FR-006).
+- [x] T021 [US1] Draw the reel UI: vertical bar, highlighted target zone, tension marker, catch-progress meter, strain meter that reddens as it fills, plus the fish silhouette being pulled up the bar.
+- [x] T022 [US1] Implement reel resolution: `progress >= 1` → landed, `chime()`, award `points`, push to `round.catches`; `strain >= 1` → lost, `snap()`, no points; both → `resolving` (FR-007, FR-008).
+- [x] T023 [US1] Implement the `resolving` catch banner: species name, point value, landed/lost styling, `BANNER_SECONDS` timeout, then back to `idle`.
+- [x] T024 [US1] Draw the base HUD: score (left), phase prompt (bottom center), mute indicator. Prompt text comes from `PROMPTS[state.phase]` (FR-001, FR-016).
+
+**Checkpoint**: Rows 2–10 and 21 of quickstart.md pass. This is a complete, playable game.
+
+---
+
+## Phase 4: User Story 2 — Beat the clock and chase a high score (P2)
+
+**Goal**: A timed round with a summary, restart, and a persisted best score.
+
+**Independent test**: Let the timer hit zero, see the summary with score/catches/best
+fish/all-time best, restart into a clean round without reloading.
+
+- [x] T025 [US2] Add the `ready` title screen: game name, one-line how-to-play, best score, "Press Space to fish" (SC-001).
+- [x] T026 [US2] Implement the round countdown: `round.timeLeft -= dt` while playing; draw it in the HUD with a color shift under 10s (FR-009, US2-1).
+- [x] T027 [US2] Implement round end with deferral: at `timeLeft <= 0` go to `over`, except while `phase === 'reeling'` where `endPending = true` defers the flip until the catch resolves (FR-009, US2-3).
+- [x] T028 [US2] Implement the `over` summary panel: final score, catches landed, best catch of the round, all-time best, and "NEW RECORD!" when beaten (FR-010, US2-5).
+- [x] T029 [US2] Wire best-score persistence into round end via `saveBest()`, reading `loadBest()` at boot (FR-012, SC-006).
+- [x] T030 [US2] Implement restart from the summary: reset `score`, `timeLeft`, `catches`, `endPending`, respawn fish, return to `idle` — no page reload (FR-011, US2-4).
+- [x] T031 [US2] Implement `visibilitychange` pausing: hidden → `paused` remembering the prior phase; visible → restore and reset the frame clock; draw a "PAUSED" overlay (FR-017).
+
+**Checkpoint**: Rows 1, 11–16 of quickstart.md pass.
+
+---
+
+## Phase 5: User Story 3 — Variety of fish and risk/reward depth (P3)
+
+**Goal**: Six catch types across three depth bands with rarity-linked difficulty.
+
+**Independent test**: Play several rounds; confirm ≥4 distinct types, rarer ones
+less frequent and harder to reel, junk worth zero.
+
+- [x] T032 [US3] Expand `SPECIES` to nine rows — `sardine` 10, `crab` 20, `clown` 30, `puffer` 55, `squid` 80, `marlin` 150, `angler` 250, `boot` 0, `can` 0 — each with its own `weight`, `depth` band, `range`, `speed`, `bitePower` and full reel-tuning set (FR-013).
+- [x] T033 [US3] Make spawn selection weighted by `weight` so rarity is real, and place each fish inside its own depth band so depth choice steers which species bite (FR-014, US3-1).
+- [x] T034 [US3] Feed `zoneWidth` / `zoneSpeed` from the hooked species into the reel init so rare fish are measurably harder (FR-014, US3-2).
+- [x] T035 [P] [US3] Give every creature its own silhouette in `drawCreature()` — finned fish, billed marlin, spined puffer, tentacled squid, clawed crab, lantern angler, boot and can — used identically in the water, the reel panel, the catch banner and the title roster (FR-013, US3-5).
+- [x] T036 [P] [US3] Add a per-species catch-banner tint and a small drawn portrait so each landing reads differently at a glance.
+
+**Checkpoint**: Rows 17–18 of quickstart.md pass.
+
+---
+
+## Phase 6: Polish & Verification
+
+- [x] T037 [P] Add water splash particles on cast entry and on landing a fish; ripple rings at the bobber while waiting.
+- [x] T038 [P] Add a floating `+N` score popup on a successful landing.
+- [x] T039 Run the full quickstart.md verification pass (rows 1–21) in Chrome and confirm zero console errors and warnings (SC-002).
+- [x] T040 Check the frame budget: sustained 60fps at 1280×720, and confirm identical simulation speed with `dt` artificially halved/doubled (SC-005).
+- [x] T041 Verify layout at 360px, 768px, and 1920px widths, and with touch input (SC-007, FR-015).
+- [x] T042 Confirm file size under 200 KB and grep for any external URL, `import`, or asset reference — there must be none (Constitution I & II).
+- [x] T043 Write `README.md`: how to play, controls, how to tune via `CONFIG`, and the section map of the script.
+
+---
+
+## Dependencies
+
+- **Setup (T001–T003)** blocks everything.
+- **Foundational (T004–T010)** blocks all user stories.
+- **US1 (T011–T024)** is independent once foundational is done → **MVP**.
+- **US2 (T025–T031)** depends on US1's phase machine (needs `resolving` to defer round end).
+- **US3 (T032–T036)** depends on US1's species/reel plumbing; independent of US2.
+- **Polish (T037–T043)** last.
+
+## Parallel opportunities
+
+- T035 and T036 touch different draw functions and can proceed together.
+- T037 and T038 are independent visual additions.
+- US2 and US3 can be built in either order once US1 is checkpointed.
+
+## Implementation strategy
+
+Ship US1 first and confirm it is fun on its own. Layer US2 for the score chase,
+then US3 for variety. Every task ends with a reload-and-play check — that is the
+project's test suite.
+
+---
+
+## Phase 7: Interaction pass — US4 (added after first playable)
+
+**Purpose**: Make the time between bites into decisions rather than waiting.
+
+- [x] T044 [US4] Add the `aiming` phase and charged cast: sweeping power meter, aim
+  marker on the water, dashed trajectory preview, distance fixed on release (FR-019).
+- [x] T045 [US4] Add horizontal lure steering alongside depth, with an on-screen
+  depth/distance read-out that flips sides near the right edge (FR-020).
+- [x] T046 [US4] Add the four-way steering pad, anchored bottom-LEFT so it can never
+  sit under a long deep cast, mirrored by arrow/WASD keys (FR-015, FR-020).
+- [x] T047 [US4] Replace the false-strike penalty with jigging: a lure twitch that
+  pulls nearby creatures in, with a cooldown and a bounded spook chance for a
+  creature already closing in (FR-021).
+- [x] T048 [US4] Add creature moods — `interested` shows a ring and `!`, `spooked`
+  shows `?` and bolts — so cause and effect are legible on screen (US4-4, US4-5).
+- [x] T049 [US4] Add the combo multiplier: consecutive scoring landings raise it to
+  a cap, a loss or junk resets it, HUD shows it (FR-022).
+- [x] T050 [US4] Give each creature a signature move during the fight — marlin
+  lunge, puffer inflate, squid ink, angler blackout, crab pinch — with a shared
+  "IT FIGHTS BACK!" cue (FR-014).
+
+---
+
+## Phase 8: Difficulty curve — value ↔ effort (added after first playable)
+
+**Purpose**: Cheap fish should be friendly; valuable ones should be earned.
+
+- [x] T051 Add `pull`, `grip`, `lungeEvery` and `tier` to `SPECIES`, and drive the
+  catch fill, strain build, strain recovery and fight-back cadence from them
+  instead of from global constants (FR-014).
+- [x] T052 Measure the resulting land rate per species with a reaction-lagged
+  player model before shipping the numbers, rather than tuning by feel.
+- [x] T053 Fix the impossibility bug the measurement exposed: zone speeds of
+  0.46–0.70 exceeded the marker's 0.31/s terminal fall speed, giving the top three
+  species a 0% land rate. Raise `REEL_LIFT`/`REEL_GRAVITY` for marker authority and
+  cap every `zoneSpeed` below it (FR-023).
+- [x] T054 Soften the trait multipliers so one special move is survivable rather
+  than fatal (marlin zone jump 0.34 → 0.18, angler zone shrink 0.6 → 0.8).
+- [x] T055 Re-measure and confirm the curve is monotonic and hits SC-004: attentive
+  player 100/100/100/100/100/56/30%, casual 100/100/100/99/75/14/4%.
+- [x] T056 Surface difficulty to the player: a tier label and point value in the
+  reel panel, tier labels under the title-screen roster, and the line
+  "worth more → fights harder".
+
+---
+
+## Phase 9: Live fish (added after playtest feedback)
+
+**Purpose**: Make the lake feel inhabited rather than animated.
+
+- [x] T057 Replace rigid ellipse bodies with a travelling-wave spine: `swimPath()`
+  deforms the outline along the body, amplitude growing toward the tail, so the
+  head stays steady and the back half does the swimming.
+- [x] T058 Give each silhouette its own `PROFILE` (standard fish, slim marlin,
+  head-heavy angler) plus per-creature moving parts — beating caudal fin, rippling
+  sail fin, fluttering pectorals, curling tentacles, stepping crab legs, whipping
+  angler lantern, bent clownfish bands.
+- [x] T059 Add blinking eyes on a per-creature timer.
+- [x] T060 Replace instant direction flips with a heading (`f.angle`) plus
+  `steer()`, so every turn arcs.
+- [x] T061 Add wander waypoints, cruise/burst speed with idle darts, sardine
+  shoaling (cohesion + separation), squid pulse-jet travel and crab scuttling.
+- [x] T062 **Bug fix (reported in playtest)**: creatures swam tail-first when
+  heading left. `drawCreature()` rotated by `ang + PI` before mirroring, pointing
+  the nose 180° away from travel. Rotate by `ang` and mirror vertically instead
+  (FR-028).
+- [x] T063 Add `clampPitch()` so headings stay near level — 26° roaming, 60°
+  chasing the lure, flat for crabs and junk — instead of nose-diving.
+- [x] T064 Verify by measurement, not by eye: sample each creature's real
+  displacement and compare it to its drawn heading. Worst error 13° (mid-turn),
+  typical 0–4°, max pitch 26°.
+
+---
+
+## Phase 10: Explaining the game (added after playtest feedback)
+
+- [x] T065 Replace the title screen's loose line list with a numbered four-step
+  HOW TO PLAY panel — CAST / HUNT / JIG / FIGHT — each naming its control (FR-029).
+- [x] T066 Add a roster panel showing every creature, its value and its difficulty
+  tier, captioned "worth more → rarer, and it fights much harder".
+- [x] T067 Add an `H` help overlay available at any time that freezes the round
+  while it is open, and move the HUD hints to the top centre, clear of the reel
+  panel (FR-029).
+
+---
+
+## Phase 11: Coins and the tackle shop (added on request)
+
+**Purpose**: Points earned become currency for permanent gear.
+
+- [x] T068 [US5] Bank each round's score into a persistent coin wallet at round
+  end, and report the amount banked on the summary (FR-024).
+- [x] T069 [US5] Add the `UPGRADES` table — Barbed Hook, Braided Line, Geared
+  Reel, Glow Lure, Steady Hands, Live Bait — four levels each at 120/260/540/1100.
+- [x] T070 [US5] Route every affected tunable through the `gear.*` helpers so each
+  upgrade moves a real simulation value and nothing is cosmetic (FR-026).
+- [x] T071 [US5] Add the `shop` phase and its screen: wallet, six upgrade cards
+  with procedural icons, level pips, prices, MAXED state, and a GO FISHING bar.
+- [x] T072 [US5] Add shop navigation — edge-triggered arrow steps, click-to-select,
+  primary input buys or starts — reusing the one-button grammar (FR-025).
+- [x] T073 [US5] Migrate persistence from a single best-score key to one JSON save
+  holding best, coins and upgrade levels, still fully try/catch guarded (FR-027).
+- [x] T074 [US5] Verify end to end through the real input flags: round → summary →
+  shop → navigate → buy → GO FISHING → next round, with purchases correctly
+  rejected when broke and the wallet surviving a reload.
