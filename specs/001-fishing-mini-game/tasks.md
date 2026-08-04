@@ -391,3 +391,33 @@ so each now triggers itself on the moment it watches for.
   unprompted; momentum ramped 1.00 → 1.225 → 1.45; Iron Grip caught two snaps,
   reset strain to 0.55, and correctly refused a third beyond its level. `useSkill`
   and `skillReady` no longer exist.
+
+---
+
+## Phase 18: Lakebed scenery (added on request)
+
+**Purpose**: The weed bed was four hand-drawn curved lines. Real vector plants and
+rocks make the lake look inhabited without touching any creature art.
+
+- [x] T118 Survey free fish/scenery vector sources and verify each by downloading
+  and rendering it, rather than trusting the listings. Findings: freesvg.org and
+  Openclipart are largely autotraced bitmaps (one "fish" was 133 KB across 566
+  paths; another 150 KB in a single path); Wikimedia Commons fish are real vectors
+  but mostly CC BY-SA (viral) and 4 files alone exceeded the size budget; the
+  Kenney Fish Pack is CC0, clean (3–11 paths, 1.4–2.4 KB each) but contains no
+  shark, marlin, ray, angler, eel, squid, crab, jellyfish or puffer.
+- [x] T119 Reject sprites for creatures on the evidence above — sprites cannot
+  animate, cannot scale with per-catch weight, and cannot generate the shadows.
+- [x] T120 Adopt the Kenney scenery only: extract 9 shapes (5 seaweed, 2 grass,
+  2 rocks) as path data, ~7 KB of source (FR-045).
+- [x] T121 Draw them via cached `Path2D` objects — built once, not re-parsed per
+  frame — with a `sinkColour()` tint that mixes each fill toward deep water so the
+  plants belong to the lake instead of sitting on top of it.
+- [x] T122 Place them with the seeded RNG in three depth bands (dim background,
+  rocks, larger foreground), so a given `CONFIG.SEED` always grows the same lake.
+  Plants sway from the base; rocks stay still.
+- [x] T123 Amend the constitution to v1.1.0, permitting inlined CC0 *path data*
+  for scenery under three explicit conditions, and recording why sprites for
+  creatures were rejected.
+- [x] T124 Verify cost: 49 items, 112 fills per frame, scenery 0.23 ms and the
+  whole render 0.52 ms against a 16.7 ms budget. File 149 KB of the 200 KB budget.

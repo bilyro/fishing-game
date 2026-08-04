@@ -149,6 +149,7 @@ Everything worth changing lives at the top of the one inline `<script>`:
 - **`SPECIES`** — one row per creature. Points, spawn `rarity`, `weight` range in kg, `ptsPerKg`, `depth` band,
   `range` across the lake, and the five numbers that define its fight:
   `zoneWidth`, `zoneSpeed`, `pull`, `grip`, `lungeEvery`.
+- **`SCENERY`** — the CC0 lakebed vectors; `plantLakebed()` places them.
 - **`UPGRADES` / `UPGRADE_COSTS`** — passive gear.
 - **`SKILLS` / `SKILL_COSTS`**, plus `CHUM_RADIUS`, `GRIP_SECONDS`, `HAUL_PROGRESS` — active skills.
 
@@ -161,7 +162,16 @@ Set `CONFIG.SEED` to any non-zero number to replay an identical lake.
 ## How it's built
 
 One file, vanilla JavaScript, no dependencies. Canvas 2D for everything, Web Audio
-oscillators for the sound (no audio files), all art drawn procedurally. A fixed
+oscillators for the sound (no audio files), and every creature drawn procedurally.
+
+The only third-party art is the lakebed scenery — seaweed and rocks from the
+[Kenney Fish Pack](https://kenney.nl/assets/fish-pack), which is **CC0 / public
+domain**. Even that ships as *path data*, not image files: the shapes are pasted
+into the source as text and drawn through `Path2D`, so there is still nothing to
+load, the file stays self-contained, and the plants can be tinted by depth and
+swayed by the current like anything else on the canvas. Creatures deliberately
+stay procedural — their art generates their shadows, scales with their weight and
+animates, none of which a sprite can do. A fixed
 1280×720 virtual coordinate space is letterboxed and scaled to any viewport, so it
 works from a phone to a 4K monitor. Simulation runs on clamped delta time, so it
 behaves identically at 30fps and 144fps.

@@ -15,6 +15,24 @@ Rendering uses Canvas 2D; audio uses the Web Audio API with synthesized tones;
 graphics are drawn with code. This keeps the artifact self-contained, auditable,
 and immune to link rot.
 
+**Amendment (v1.1.0)**: third-party *vector path data* may be inlined as source,
+under three conditions, all of which must hold:
+
+1. **Licence**: public domain or CC0 only. No share-alike, no attribution-required
+   licence may bind the project. The licence MUST be recorded in a comment beside
+   the data, with its origin, even when the licence asks for nothing.
+2. **Form**: path data only, pasted into the source as text and drawn through
+   `Path2D`. No image file, no `<img>`, no data-URI bitmap, no fetch. The single
+   `index.html` remains the whole artifact and nothing loads asynchronously.
+3. **Scope**: scenery and decoration only. Every *creature* stays procedurally
+   drawn, because their art is generated from the same shape functions that
+   produce their shadows, scale them by weight, and animate them — a static sprite
+   cannot do any of that, and the two would drift apart.
+
+This was adopted deliberately: the alternative was hand-drawing weed beds that
+were visibly worse, and the rejected option — sprite sheets for the fish — would
+have cost the swimming animation, the weight-scaled sizing and the shadow system.
+
 ### III. Playable in Sixty Seconds
 A first-time player MUST be able to understand the goal and complete a full
 catch attempt within one minute, with on-screen instruction only — no manual,
@@ -44,6 +62,7 @@ problem to justify them.
   the game still runs when storage is blocked (private browsing, `file://` policy).
 - Target: current Chrome, Safari, Firefox, Edge. No IE, no polyfills.
 - Performance budget: steady 60fps on a 5-year-old laptop; total file under 200 KB.
+  (At v1.1.0: 149 KB, of which ~7 KB is inlined CC0 scenery path data.)
 
 ## Development Workflow
 
@@ -65,4 +84,4 @@ require editing this file, bumping the version below, and noting the change in t
 affected plan. Reviews verify: single-file rule, no dependencies, no console errors,
 delta-time simulation.
 
-**Version**: 1.0.0 | **Ratified**: 2026-08-04 | **Last Amended**: 2026-08-04
+**Version**: 1.1.0 | **Ratified**: 2026-08-04 | **Last Amended**: 2026-08-04

@@ -397,6 +397,11 @@ and observe the effect, then confirm the charge is spent and refills next round.
 - **FR-044**: System MUST tell the player plainly when storage is unavailable rather
   than appearing to save.
 
+- **FR-045**: System MAY use third-party vector path data for scenery only, and
+  only under a public-domain or CC0 licence, inlined as source and drawn through
+  `Path2D` — never as an image file, a data-URI bitmap, or anything fetched.
+  Creatures MUST remain procedurally drawn.
+
 ### Key Entities
 
 - **Fish**: A swimming entity with species, position, depth band, swim speed and
