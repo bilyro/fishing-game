@@ -135,7 +135,8 @@ function drawUnlockToast() {
   ctx.strokeStyle = "#7ce8a4"; ctx.lineWidth = 2;
   roundRect(x, y, w, h, 14); ctx.stroke();
   text("★", x + 32, y + 46, 26, "#ffdf6b", "center", 800);
-  text("ACHIEVEMENT — " + u.a.name, x + 56, y + 32, 17, "#9df3bd", "left", 800);
+  text((u.kind === "challenge" ? "CHALLENGE — " : "ACHIEVEMENT — ") + u.a.name,
+       x + 56, y + 32, 17, "#9df3bd", "left", 800);
   text(u.a.desc, x + 56, y + 54, 14, "rgba(224,238,250,0.85)", "left", 500);
   ctx.restore();
 }

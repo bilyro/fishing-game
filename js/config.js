@@ -59,6 +59,8 @@ const CONFIG = {
   BANNER_SECONDS: 1.9,
   MIN_TOUCH_PX: 48,        // Apple asks 44, Android 48 — take the larger
 
+  CHALLENGE_REWARD: 40,    // coins paid the instant a session challenge completes
+
   // Blind fishing: creatures under the surface are not drawn. All you get is the
   // disturbance they make when your lure interests them — you find out what you
   // hooked only once you start pulling it up. Set false to see the whole lake.
@@ -354,3 +356,60 @@ function checkAchievements() {
 }
 
 const achievedCount = () => ACHIEVEMENTS.filter(a => state.achieved[a.id]).length;
+
+/* ------------------------------ CHALLENGES ------------------------------- */
+/* Two of these are picked at random every time the page loads (see
+   pickSessionChallenges(), called from boot.js) and live only in
+   state.session.challenges — never saved, never carried between visits. Unlike
+   ACHIEVEMENTS they test against state.session (this sitting only), and each
+   picked copy also carries its own `test` function and a plain `done` flag
+   instead of a lifetime id->bool map, since none of this is persisted. */
+const TOUGH_OR_HARDER = ["Tough", "Brutal", "Monstrous"];
+
+const CHALLENGES = [
+  { id:"catches3", text:"Land 3 catches",              target:3,
+    test: s => s.catches >= 3 },
+  { id:"score150", text:"Score 150 points this session", target:150,
+    test: s => s.points >= 150 },
+  { id:"tough",    text:"Land a Tough-tier fish or harder", target:1,
+    test: s => TOUGH_OR_HARDER.some(t => (s.tierCatches[t] || 0) > 0) },
+  { id:"variety2", text:"Catch 2 different species",   target:2,
+    test: s => Object.keys(s.speciesSeen).length >= 2 },
+  { id:"heavy10",  text:"Land a fish over 10 kg",       target:10,
+    test: s => s.heaviest >= 10 },
+  { id:"rounds2",  text:"Play 2 full rounds",           target:2,
+    test: s => s.rounds >= 2 }
+];
+
+/* Shuffle-and-take-2, using the same seeded rng() everything else in the lake
+   uses. Called once per page load, after boot.js has stamped state.session. */
+function pickSessionChallenges() {
+  const pool = CHALLENGES.slice();
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+  }
+  state.session.challenges = pool.slice(0, 2).map(c => (
+    { id: c.id, text: c.text, target: c.target, test: c.test, done: false }
+  ));
+}
+
+/* Same shape as checkAchievements(), checked from the same call sites, but
+   pays out immediately instead of only toasting. */
+function checkSessionChallenges() {
+  for (const c of state.session.challenges) {
+    if (c.done) continue;
+    let ok = false;
+    try { ok = !!c.test(state.session); } catch (e) { ok = false; }
+    if (!ok) continue;
+    c.done = true;
+    state.coins += CONFIG.CHALLENGE_REWARD;
+    persist();
+    state.unlockQueue.push({
+      kind: "challenge",
+      a: { name: "Challenge complete", desc: c.text + "  →  +" + CONFIG.CHALLENGE_REWARD + " coins" },
+      t: 0
+    });
+    sfxLand();
+  }
+}

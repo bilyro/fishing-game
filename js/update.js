@@ -30,6 +30,7 @@ function endRound() {
   state.stats.bestRound = Math.max(state.stats.bestRound, state.round.score);
   state.session.rounds++;
   checkAchievements();
+  checkSessionChallenges();
   persist();
   state.hook.fish = null;
   state.reel = null;
@@ -206,10 +207,14 @@ function resolveCatch(species, landed, title, sub, points, kg) {
     state.session.catches++;
     state.session.points += points;
     state.session.kg += kg || 0;
+    state.session.tierCatches[species.tier] = (state.session.tierCatches[species.tier] || 0) + 1;
+    state.session.speciesSeen[species.id] = true;
+    if ((kg || 0) > state.session.heaviest) state.session.heaviest = kg || 0;
 
     addSplash(state.hook.x, CONFIG.WATER_TOP, 18, 190);
     sfxLand();
     checkAchievements();
+    checkSessionChallenges();
     persist();                     // banked the moment it happens, not at round end
   }
   state.hook.fish = null;
@@ -224,6 +229,7 @@ function loseFish(species, title, sub, snapSound) {
     state.round.combo = 0;
     state.stats.lost++;
     checkAchievements();
+    checkSessionChallenges();
     persist();
   }
   if (snapSound) sfxSnap(); else sfxWhiff();

@@ -54,7 +54,13 @@ const state = {
   unlockQueue: [],               // achievements waiting to be toasted
   // This sitting: reset every time the page loads, counted against the lifetime
   // record so you can see what today added.
-  session: { n: 1, started: Date.now(), lastPlayed: 0, rounds: 0, catches: 0, points: 0, kg: 0 },
+  session: {
+    n: 1, started: Date.now(), lastPlayed: 0, rounds: 0, catches: 0, points: 0, kg: 0,
+    heaviest: 0,          // heaviest single catch landed this session
+    tierCatches: {},      // tier name -> count landed this session
+    speciesSeen: {},      // species id -> true, landed this session
+    challenges: []        // two picked at boot by pickSessionChallenges()
+  },
   particles: [],
   popups: [],
   pulses: [],                    // jig rings

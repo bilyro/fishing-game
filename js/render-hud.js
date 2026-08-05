@@ -196,6 +196,37 @@ function drawSkillChips() {
   });
 }
 
+// Column sits beside the skill chips, at the same top y so it never grows
+// down into the steering pad (bottom-left) or the reel panel (top-right).
+const CHAL_CHIP = { x: 216, y: 186, w: 236, h: 38, gap: 6 };
+
+function chalChipRect(i) {
+  return { x: CHAL_CHIP.x, y: CHAL_CHIP.y + i * (CHAL_CHIP.h + CHAL_CHIP.gap), w: CHAL_CHIP.w, h: CHAL_CHIP.h };
+}
+
+/* The two session challenges picked at page load — text plus a done/not-done
+   look, read at a glance and never interacted with. */
+function drawChallengeChips() {
+  const list = state.session.challenges || [];
+  list.forEach(function (c, i) {
+    const r = chalChipRect(i);
+    ctx.save();
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = c.done ? "rgba(157, 243, 189, 0.22)" : "rgba(10, 26, 44, 0.7)";
+    roundRect(r.x, r.y, r.w, r.h, 10); ctx.fill();
+    ctx.strokeStyle = c.done ? "#7ce8a4" : "rgba(190,233,255,0.20)";
+    ctx.lineWidth = 1.5;
+    roundRect(r.x, r.y, r.w, r.h, 10); ctx.stroke();
+
+    text(c.done ? "✓" : "○", r.x + 18, r.y + r.h / 2 + 5, 15,
+         c.done ? "#7ce8a4" : "rgba(207,233,255,0.5)", "center", 700);
+    ctx.globalAlpha = c.done ? 0.65 : 0.95;
+    text(c.text, r.x + 34, r.y + r.h / 2 + 5, 12.5,
+         c.done ? "rgba(207,233,255,0.55)" : "#dceaf8", "left", 600);
+    ctx.restore();
+  });
+}
+
 function drawHUD() {
   if (state.phase === "ready" || state.phase === "shop") return;
 
@@ -219,6 +250,7 @@ function drawHUD() {
        CONFIG.VW / 2, 44, 17, "rgba(207,233,255,0.45)", "center", 600);
 
   drawSkillChips();
+  drawChallengeChips();
 
   const prompt = PROMPTS[state.phase];
   if (prompt) {
