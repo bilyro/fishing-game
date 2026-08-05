@@ -761,11 +761,29 @@ function drawLineAndHook() {
   const biting = state.phase === "biting";
   const inWater = (state.phase === "sinking" || state.phase === "waiting" || state.phase === "biting");
 
-  ctx.strokeStyle = "rgba(232, 244, 255, 0.75)";
+  // The control point sits along ROD_TIP_DIR, a fraction of the way to the
+  // hook, so the line leaves the tip on the rod's own tangent instead of
+  // kinking off in some unrelated direction — then bends to reach the lure.
+  const lineDist = Math.hypot(h.x - CONFIG.ROD_X, h.y - CONFIG.ROD_Y);
+  const reach = clamp(lineDist * 0.35, 20, 90);
+  const cx = CONFIG.ROD_X + ROD_TIP_DIR.x * reach;
+  const cy = CONFIG.ROD_Y + ROD_TIP_DIR.y * reach;
+
+  // A soft dark under-stroke first, so the thin bright line on top stays
+  // readable against both the pale sky and the dark hills.
+  ctx.strokeStyle = "rgba(4, 10, 18, 0.30)";
+  ctx.lineWidth = 3.2;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(CONFIG.ROD_X, CONFIG.ROD_Y);
+  ctx.quadraticCurveTo(cx, cy, h.x, h.y);
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(232, 244, 255, 0.85)";
   ctx.lineWidth = 1.6;
   ctx.beginPath();
   ctx.moveTo(CONFIG.ROD_X, CONFIG.ROD_Y);
-  ctx.quadraticCurveTo((CONFIG.ROD_X + h.x) / 2, CONFIG.ROD_Y + 30, h.x, h.y);
+  ctx.quadraticCurveTo(cx, cy, h.x, h.y);
   ctx.stroke();
 
   // Jig pulses

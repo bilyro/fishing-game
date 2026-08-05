@@ -196,6 +196,16 @@ function drawWater() {
    is where the rod leaves their grip. */
 const ANGLER_POSE = { x: 81, scale: 13, handX: 193, handY: 177 };
 ANGLER_POSE.y = (CONFIG.WATER_TOP - 34) - ANGLER.clipY * ANGLER_POSE.scale;
+
+// The rod's own curve (drawn in drawDock) leaves the tip heading in this
+// direction. The fishing line (drawLineAndHook, render-creatures.js) departs
+// along the same tangent so the two curves read as one continuous line
+// instead of meeting at a kink.
+const ROD_TIP_DIR = (function () {
+  const dx = CONFIG.ROD_X - 255, dy = 46;
+  const len = Math.hypot(dx, dy);
+  return { x: dx / len, y: dy / len };
+})();
 let ANGLER_PATHS = null;
 
 function drawAngler() {
