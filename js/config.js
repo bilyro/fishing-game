@@ -20,6 +20,11 @@ const CONFIG = {
   ROUND_SECONDS: 90,       // length of one round
   FISH_COUNT: 12,          // creatures alive in the lake at once
 
+  // Day/night: a full cycle is much longer than a round (90s), on purpose — a
+  // single sitting only ever sees a slice of it, so the sky drifts across
+  // rounds instead of resetting with each one.
+  DAY_SECONDS: 240,
+
   // Casting
   CAST_MIN_X: 400,         // nearest the line can land
   CAST_MAX_X: 1200,        // furthest the line can land
@@ -37,6 +42,9 @@ const CONFIG = {
   STRIKE_DISTANCE: 34,     // how close it must get before it can actually bite
   INTEREST_DELAY: 0.55,    // seconds of interest before it may commit
   REACT_WINDOW: 1.15,      // seconds to strike once something bites
+  NIGHT_BITE_BONUS: 0.12,  // nocturnal feeding: a small flat bump to bite-commit
+                           // chance during the night band — deliberately small,
+                           // a nice-to-notice edge rather than a required strategy
 
   // Jigging — the lure twitch that pulls fish in (and can spook them)
   JIG_RADIUS: 230,
