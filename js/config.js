@@ -79,7 +79,10 @@ const CONFIG = {
   // Blind fishing: creatures under the surface are not drawn. All you get is the
   // disturbance they make when your lure interests them — you find out what you
   // hooked only once you start pulling it up. Set false to see the whole lake.
-  HIDE_FISH: true
+  HIDE_FISH: true,
+
+  GOLDEN_CHANCE: 0.035,    // odds any non-junk spawn rolls golden
+  GOLDEN_MULT: 2.2         // points multiplier for a golden catch
 };
 
 /* Nine catchable creatures. Each has its own silhouette, its own patch of the
@@ -218,6 +221,12 @@ function rollWeight(s) {
   return Math.round(kg * 100) / 100;
 }
 
+// Golden individuals roll the same way but skewed toward the heavy end instead.
+function rollGoldenWeight(s) {
+  const kg = s.weight[1] - (s.weight[1] - s.weight[0]) * Math.pow(rng(), WEIGHT_BIAS);
+  return Math.round(kg * 100) / 100;
+}
+
 const sizeFactor = f =>            // 0 = lightest of its kind, 1 = heaviest
   clamp((f.kg - f.species.weight[0]) / ((f.species.weight[1] - f.species.weight[0]) || 1), 0, 1);
 
@@ -351,14 +360,16 @@ const ACHIEVEMENTS = [
   { id:"tooled",   name:"Tooled Up",       desc:"Own all four skills.",
     test:() => SKILLS.every(k => skillLevel(k.id) > 0) },
   { id:"cleanhand", name:"Clean Hands",    desc:"Land 15 catches without the line ever straining.",
-    test:s => s.cleanCatches >= 15 }
+    test:s => s.cleanCatches >= 15 },
+  { id:"goldrush", name:"Gold Rush",       desc:"Land a golden catch.",
+    test:s => s.goldenCatches >= 1 }
 ];
 
 function blankStats() {
   return {
     rounds: 0, catches: 0, lost: 0, junk: 0, trophies: 0, cleanCatches: 0,
     totalKg: 0, totalPoints: 0, bestRound: 0, bestCombo: 0,
-    heaviest: 0, heaviestName: "",
+    heaviest: 0, heaviestName: "", goldenCatches: 0,
     species: {}                      // id -> { count, heaviest, kg }
   };
 }
