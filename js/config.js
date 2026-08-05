@@ -72,6 +72,7 @@ const CONFIG = {
 
   COMBO_STEP: 0.5,         // each consecutive landing adds this to the multiplier
   COMBO_MAX: 4,
+  CLEAN_CATCH_MULT: 1.3,   // reward for landing a fish without the line ever straining
   BANNER_SECONDS: 1.9,
   MIN_TOUCH_PX: 48,        // Apple asks 44, Android 48 — take the larger
 
@@ -348,12 +349,14 @@ const ACHIEVEMENTS = [
   { id:"geared",   name:"Well Equipped",   desc:"Max out any piece of gear.",
     test:() => UPGRADES.some(u => lvl(u.id) >= MAX_LEVEL) },
   { id:"tooled",   name:"Tooled Up",       desc:"Own all four skills.",
-    test:() => SKILLS.every(k => skillLevel(k.id) > 0) }
+    test:() => SKILLS.every(k => skillLevel(k.id) > 0) },
+  { id:"cleanhand", name:"Clean Hands",    desc:"Land 15 catches without the line ever straining.",
+    test:s => s.cleanCatches >= 15 }
 ];
 
 function blankStats() {
   return {
-    rounds: 0, catches: 0, lost: 0, junk: 0, trophies: 0,
+    rounds: 0, catches: 0, lost: 0, junk: 0, trophies: 0, cleanCatches: 0,
     totalKg: 0, totalPoints: 0, bestRound: 0, bestCombo: 0,
     heaviest: 0, heaviestName: "",
     species: {}                      // id -> { count, heaviest, kg }
