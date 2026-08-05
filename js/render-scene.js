@@ -120,16 +120,70 @@ function plantLakebed() {
   state.scenery = out;
 }
 
+/* Same lerp-and-round pattern as sinkColour above, generalised to two arbitrary
+   #rrggbb colours instead of one fixed deep-water anchor. */
+function mixHex(hexA, hexB, t) {
+  const ra = parseInt(hexA.slice(1, 3), 16), ga = parseInt(hexA.slice(3, 5), 16), ba = parseInt(hexA.slice(5, 7), 16);
+  const rb = parseInt(hexB.slice(1, 3), 16), gb = parseInt(hexB.slice(3, 5), 16), bb = parseInt(hexB.slice(5, 7), 16);
+  return "rgb(" + Math.round(lerp(ra, rb, t)) + "," + Math.round(lerp(ga, gb, t)) + "," + Math.round(lerp(ba, bb, t)) + ")";
+}
+
+// Same idea as mixHex, but keeping the components apart so an alpha can be
+// tacked on — used for the sun/moon circle, which also fades its opacity.
+function mixHexAlpha(hexA, hexB, t, alphaA, alphaB) {
+  const ra = parseInt(hexA.slice(1, 3), 16), ga = parseInt(hexA.slice(3, 5), 16), ba = parseInt(hexA.slice(5, 7), 16);
+  const rb = parseInt(hexB.slice(1, 3), 16), gb = parseInt(hexB.slice(3, 5), 16), bb = parseInt(hexB.slice(5, 7), 16);
+  return "rgba(" + Math.round(lerp(ra, rb, t)) + "," + Math.round(lerp(ga, gb, t)) + "," +
+                    Math.round(lerp(ba, bb, t)) + "," + lerp(alphaA, alphaB, t).toFixed(2) + ")";
+}
+
+/* The three sky moods the cycle blends between. DUSK is the game's original,
+   fixed gradient — kept intact as the midpoint of the transition rather than
+   replaced, since it's the look the rest of the scene was designed around. */
+const SKY_DAY   = { top: "#2f6fb0", mid: "#69b6dd", bottom: "#eaf6ff" };
+const SKY_DUSK  = { top: "#0d1b3a", mid: "#2a4a7a", bottom: "#e8935a" };
+const SKY_NIGHT = { top: "#020611", mid: "#0a1830", bottom: "#16233f" };
+
+/* 1 = full day (dayFrac ≈ 0.25), 0 = full night (dayFrac ≈ 0.75), 0.5 = dusk/dawn
+   (dayFrac 0 and 0.5) — a cosine so the whole cycle eases in and out smoothly
+   rather than snapping between moods. */
+function dayNight() {
+  return (Math.cos((dayFrac() - 0.25) * Math.PI * 2) + 1) / 2;
+}
+
+/* Triangular blend through the three sky moods: night -> dusk -> day -> dusk -> night. */
+function skyBlend(dn) {
+  const from = dn < 0.5 ? SKY_NIGHT : SKY_DUSK;
+  const to   = dn < 0.5 ? SKY_DUSK  : SKY_DAY;
+  const t = dn < 0.5 ? dn * 2 : (dn - 0.5) * 2;
+  return {
+    top:    mixHex(from.top, to.top, t),
+    mid:    mixHex(from.mid, to.mid, t),
+    bottom: mixHex(from.bottom, to.bottom, t)
+  };
+}
+
 function drawSky() {
+  const dn = dayNight();
+  const sky = skyBlend(dn);
+
   const g = ctx.createLinearGradient(0, 0, 0, CONFIG.WATER_TOP);
-  g.addColorStop(0, "#0d1b3a");
-  g.addColorStop(0.55, "#2a4a7a");
-  g.addColorStop(1, "#e8935a");
+  g.addColorStop(0, sky.top);
+  g.addColorStop(0.55, sky.mid);
+  g.addColorStop(1, sky.bottom);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, CONFIG.VW, CONFIG.WATER_TOP);
 
-  ctx.fillStyle = "rgba(255, 214, 150, 0.85)";
-  ctx.beginPath(); ctx.arc(980, 210, 46, 0, Math.PI * 2); ctx.fill();
+  // One circle plays both roles: it sweeps left-to-right across the day half
+  // of the cycle as the sun, then again across the night half as the moon,
+  // rising and setting in a shallow arc each time.
+  const t = dayFrac();
+  const half = t < 0.5 ? t / 0.5 : (t - 0.5) / 0.5;
+  const bodyX = lerp(130, 1150, half);
+  const bodyY = 230 - 55 * Math.sin(Math.PI * half);
+  const bodyR = lerp(34, 46, dn);
+  ctx.fillStyle = mixHexAlpha("#e2ecff", "#ffd696", dn, 0.65, 0.9);   // pale moon -> warm sun
+  ctx.beginPath(); ctx.arc(bodyX, bodyY, bodyR, 0, Math.PI * 2); ctx.fill();
 
   ctx.fillStyle = "#16233f";
   ctx.beginPath();
@@ -145,10 +199,16 @@ function drawSky() {
 }
 
 function drawWater() {
+  // Same "deeper = more mixed toward the abyssal colour" logic the gradient
+  // already uses, just with the night portion of the cycle mixing harder —
+  // the whole water column cools and darkens together with the sky.
+  const nightT = 1 - dayNight();
+  const NIGHT_DEEP = "#020b14";
+
   const g = ctx.createLinearGradient(0, CONFIG.WATER_TOP, 0, CONFIG.VH);
-  g.addColorStop(0, "#1d5f86");
-  g.addColorStop(0.45, "#0f3f63");
-  g.addColorStop(1, "#04182c");
+  g.addColorStop(0,    mixHex("#1d5f86", NIGHT_DEEP, nightT * 0.6));
+  g.addColorStop(0.45, mixHex("#0f3f63", NIGHT_DEEP, nightT * 0.8));
+  g.addColorStop(1,    mixHex("#04182c", NIGHT_DEEP, nightT));
   ctx.fillStyle = g;
   ctx.fillRect(0, CONFIG.WATER_TOP, CONFIG.VW, CONFIG.VH - CONFIG.WATER_TOP);
 
@@ -165,7 +225,7 @@ function drawWater() {
   ctx.restore();
 
   // Lake bed
-  ctx.fillStyle = "#08202f";
+  ctx.fillStyle = mixHex("#08202f", "#02090f", nightT);
   ctx.beginPath();
   ctx.moveTo(0, CONFIG.VH);
   ctx.lineTo(0, 700);

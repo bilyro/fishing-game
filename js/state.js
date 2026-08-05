@@ -70,3 +70,12 @@ function setPhase(next) {
 }
 
 const comboMult = () => Math.min(CONFIG.COMBO_MAX, 1 + state.round.combo * CONFIG.COMBO_STEP);
+
+// 0..1 fraction of a full day/night cycle, independent of round/phase — drifts
+// across rounds rather than resetting with each one.
+const dayFrac = () => (state.time / CONFIG.DAY_SECONDS) % 1;
+
+// Matches the darkest stretch of the drawSky()/drawWater() gradient (see
+// render-scene.js's dayNight() curve) — dusk sits at dayFrac 0 and 0.5, full
+// night at 0.75, so this band is centred on 0.75.
+const isNight = () => { const t = dayFrac(); return t > 0.55 && t < 0.95; };

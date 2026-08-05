@@ -101,7 +101,7 @@ const gear = {
   biteRadius: () => CONFIG.BITE_RADIUS * (1 + 0.16 * lvl("lure")),
   interestDelay: () => CONFIG.INTEREST_DELAY * Math.pow(0.90, lvl("lure")),
   reactWindow:   () => CONFIG.REACT_WINDOW + 0.18 * lvl("nerve"),
-  bitePower:  b => Math.min(0.98, b + 0.07 * lvl("bait"))
+  bitePower:  b => Math.min(0.98, b + 0.07 * lvl("bait") + (isNight() ? CONFIG.NIGHT_BITE_BONUS : 0))
 };
 
 const upgradeCost = id => lvl(id) >= MAX_LEVEL ? null : UPGRADE_COSTS[lvl(id)];
