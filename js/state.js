@@ -60,7 +60,8 @@ const state = {
   pulses: [],                    // jig rings
   ink: 0,                        // screen-darkening from a squid, 0..1
   scenery: [],                   // lakebed plants and rocks, placed once at boot
-  needsRotate: false             // portrait: the game is unplayable, ask for a turn
+  needsRotate: false,            // portrait: the game is unplayable, ask for a turn
+  phantomIn: rand(CONFIG.PHANTOM_MIN_GAP, CONFIG.PHANTOM_MAX_GAP)   // seconds to the next Phantom
 };
 
 function setPhase(next) {

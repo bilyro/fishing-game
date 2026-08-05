@@ -52,6 +52,14 @@ const CONFIG = {
   JIG_SPOOK_CHANCE: 0.28,  // chance an already-interested fish bolts if you over-jig
   SPOOK_SECONDS: 2.2,
 
+  // The Phantom — a rare, oversized, uncatchable shadow. Pure atmosphere: it
+  // never bites and never touches the logbook, and flees the instant a jig
+  // lands anywhere near it.
+  PHANTOM_MIN_GAP: 50,      // shortest gap between phantom appearances, seconds
+  PHANTOM_MAX_GAP: 90,      // longest gap between phantom appearances, seconds
+  PHANTOM_FLEE_RADIUS: 320, // jig within this radius and it bolts, no roll involved
+  PHANTOM_LIFETIME: 30,     // seconds alive before a missed phantom despawns
+
   // Reeling
   REEL_LIFT: 3.4,         // marker acceleration while held  (terminal ≈ 0.40/s)
   REEL_GRAVITY: 2.6,      // marker acceleration while released (terminal ≈ 0.31/s)
@@ -186,6 +194,17 @@ const SPECIES = [
     zoneWidth:0.48, zoneSpeed:0.050, pull:2.20, grip:0.30, lungeEvery:999,
     trait:"none", tier:"Easy", junk:true }
 ];
+
+/* The Phantom is not a SPECIES entry — pickSpecies() only ever draws from that
+   array above, so this can never be hooked, weighed, scored, or logged. It's a
+   single oversized shadow that occasionally drifts through the lake and bolts
+   the instant the lure jigs anywhere near it: tension and flavor only, like
+   something legendary passing through that you will never actually land.
+   Do not add it to the roster above — see spawnPhantom() in js/spawn.js. */
+const PHANTOM = {
+  id: "phantom", shape: "shark", length: 300, color: "#5c6a78", accent: "#232b33",
+  speed: 92, range: [0, 1], depth: [380, 630]
+};
 
 /* A creature's WEIGHT is rolled per individual inside its species range, biased
    toward the small end so a heavy one is a genuine event. Weight then drives
