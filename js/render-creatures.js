@@ -761,10 +761,19 @@ function drawLineAndHook() {
   const biting = state.phase === "biting";
   const inWater = (state.phase === "sinking" || state.phase === "waiting" || state.phase === "biting");
 
+  // Underwater, the line runs to a float sitting on the surface, not straight
+  // to the lure — a short leader continues from the float down to the hook.
+  // That's what a real bobber rig looks like, and it's why the float used to
+  // read as a separate object: nothing actually drew between it and the lure.
+  const bob = biting ? Math.sin(state.time * 30) * 6 : 0;
+  const floatX = h.x, floatY = CONFIG.WATER_TOP + bob;
+  const lineEndX = inWater ? floatX : h.x;
+  const lineEndY = inWater ? floatY : h.y;
+
   // The control point sits along ROD_TIP_DIR, a fraction of the way to the
-  // hook, so the line leaves the tip on the rod's own tangent instead of
-  // kinking off in some unrelated direction — then bends to reach the lure.
-  const lineDist = Math.hypot(h.x - CONFIG.ROD_X, h.y - CONFIG.ROD_Y);
+  // line's end, so it leaves the tip on the rod's own tangent instead of
+  // kinking off in some unrelated direction — then bends to reach it.
+  const lineDist = Math.hypot(lineEndX - CONFIG.ROD_X, lineEndY - CONFIG.ROD_Y);
   const reach = clamp(lineDist * 0.35, 20, 90);
   const cx = CONFIG.ROD_X + ROD_TIP_DIR.x * reach;
   const cy = CONFIG.ROD_Y + ROD_TIP_DIR.y * reach;
@@ -776,14 +785,14 @@ function drawLineAndHook() {
   ctx.lineCap = "round";
   ctx.beginPath();
   ctx.moveTo(CONFIG.ROD_X, CONFIG.ROD_Y);
-  ctx.quadraticCurveTo(cx, cy, h.x, h.y);
+  ctx.quadraticCurveTo(cx, cy, lineEndX, lineEndY);
   ctx.stroke();
 
   ctx.strokeStyle = "rgba(232, 244, 255, 0.85)";
   ctx.lineWidth = 1.6;
   ctx.beginPath();
   ctx.moveTo(CONFIG.ROD_X, CONFIG.ROD_Y);
-  ctx.quadraticCurveTo(cx, cy, h.x, h.y);
+  ctx.quadraticCurveTo(cx, cy, lineEndX, lineEndY);
   ctx.stroke();
 
   // Jig pulses
@@ -799,12 +808,22 @@ function drawLineAndHook() {
   }
 
   if (inWater) {
-    const bob = biting ? Math.sin(state.time * 30) * 6 : 0;
-    const by = CONFIG.WATER_TOP + bob;
+    // Leader: float straight down to the lure, fading out with depth so it
+    // doesn't read as a second rigid rod through the water.
+    const leaderGrad = ctx.createLinearGradient(floatX, floatY, h.x, h.y);
+    leaderGrad.addColorStop(0, "rgba(232, 244, 255, 0.55)");
+    leaderGrad.addColorStop(1, "rgba(232, 244, 255, 0.10)");
+    ctx.strokeStyle = leaderGrad;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(floatX, floatY);
+    ctx.lineTo(h.x, h.y);
+    ctx.stroke();
+
     ctx.fillStyle = "#e34b4b";
-    ctx.beginPath(); ctx.arc(h.x, by - 8, 11, Math.PI, 0); ctx.fill();
+    ctx.beginPath(); ctx.arc(floatX, floatY - 8, 11, Math.PI, 0); ctx.fill();
     ctx.fillStyle = "#f6f6f6";
-    ctx.beginPath(); ctx.arc(h.x, by - 8, 11, 0, Math.PI); ctx.fill();
+    ctx.beginPath(); ctx.arc(floatX, floatY - 8, 11, 0, Math.PI); ctx.fill();
 
     ctx.strokeStyle = "rgba(200, 240, 255, 0.30)";
     ctx.lineWidth = 2;
@@ -812,7 +831,7 @@ function drawLineAndHook() {
       const t = (state.time * 0.8 + i * 0.5) % 1;
       ctx.globalAlpha = 0.35 * (1 - t);
       ctx.beginPath();
-      ctx.ellipse(h.x, by + 2, 16 + t * 46, 5 + t * 12, 0, 0, Math.PI * 2);
+      ctx.ellipse(floatX, floatY + 2, 16 + t * 46, 5 + t * 12, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
