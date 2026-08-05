@@ -1,7 +1,7 @@
 # Dockside
 
-A 90-second fishing mini-game in a single HTML file. Open it and play — no build,
-no install, no server, no network.
+A 90-second fishing mini-game — `index.html` plus a `js/` folder next to it. Open
+it and play — no build, no install, no server, no network.
 
 ```bash
 open index.html          # macOS — or just drag the file onto a browser window
@@ -151,7 +151,7 @@ Press `L` any time. It keeps a lifetime record across every session:
 
 ## Tuning it
 
-Everything worth changing lives at the top of the one inline `<script>`:
+Everything worth changing lives near the top of `js/config.js`:
 
 - **`CONFIG`** — `HIDE_FISH`, round length, cast range, sink and steering speeds, attract
   radius, jig cooldown and spook chance, reel physics, combo step.
@@ -171,8 +171,9 @@ Set `CONFIG.SEED` to any non-zero number to replay an identical lake.
 
 ## How it's built
 
-One file, vanilla JavaScript, no dependencies. Canvas 2D for everything, Web Audio
-oscillators for the sound (no audio files), and every creature drawn procedurally.
+`index.html` plus a `js/` folder next to it, vanilla JavaScript, no dependencies,
+no build step. Canvas 2D for everything, Web Audio oscillators for the sound (no
+audio files), and every creature drawn procedurally.
 
 The only third-party art is the scenery: seaweed and rocks from the
 [Kenney Fish Pack](https://kenney.nl/assets/fish-pack), and the angler himself
@@ -187,8 +188,12 @@ animates, none of which a sprite can do. A fixed
 works from a phone to a 4K monitor. Simulation runs on clamped delta time, so it
 behaves identically at 30fps and 144fps.
 
-The script is divided by banner comments:
-`CONFIG · UTIL · AUDIO · STORAGE · STATE · SPAWN · INPUT · UPDATE · RENDER · BOOT`.
+The old single inline `<script>` is now plain files under `js/`, loaded by
+`index.html` in dependency order and sharing one global scope the way any set of
+classic (non-module) `<script>` tags on a page does — no bundler, no `import`:
+
+`config · scenery · util · audio · storage · state · spawn · input · update ·
+render-scene · render-creatures · render-hud · render-panels · logbook · boot`.
 
 Game state is one object. `render()` only reads it; `setPhase()` is the only thing
 that writes `state.phase`. The phases are:

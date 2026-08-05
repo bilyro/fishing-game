@@ -1,0 +1,255 @@
+"use strict";
+
+function drawCastMeter() {
+  if (state.phase !== "aiming") return;
+  const p = state.cast.power;
+  const w = 460, h = 26, x = (CONFIG.VW - w) / 2, y = CONFIG.VH - 150;
+
+  ctx.fillStyle = "rgba(6, 18, 32, 0.7)";
+  roundRect(x - 12, y - 40, w + 24, h + 66, 14); ctx.fill();
+  text("CAST POWER", x + w / 2, y - 14, 20, "rgba(207,233,255,0.8)", "center", 700);
+
+  ctx.fillStyle = "rgba(3, 12, 24, 0.9)"; roundRect(x, y, w, h, 13); ctx.fill();
+  const g = ctx.createLinearGradient(x, 0, x + w, 0);
+  g.addColorStop(0, "#7ce8a4"); g.addColorStop(0.6, "#ffdf6b"); g.addColorStop(1, "#ff7a5f");
+  ctx.fillStyle = g; roundRect(x, y, Math.max(6, w * p), h, 13); ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  roundRect(x + w * p - 3, y - 6, 6, h + 12, 3); ctx.fill();
+
+  // Aim marker on the water
+  const tx = lerp(CONFIG.CAST_MIN_X, CONFIG.CAST_MAX_X, p);
+  ctx.save();
+  ctx.globalAlpha = 0.55 + Math.sin(state.time * 6) * 0.2;
+  ctx.strokeStyle = "#ffdf6b"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.ellipse(tx, CONFIG.WATER_TOP + 6, 34, 11, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([8, 10]); ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(CONFIG.ROD_X, CONFIG.ROD_Y);
+  ctx.quadraticCurveTo((CONFIG.ROD_X + tx) / 2, CONFIG.ROD_Y - 120, tx, CONFIG.WATER_TOP + 4);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+function drawSteerPad() {
+  if (state.phase !== "waiting" && state.phase !== "sinking") return;
+  const live = state.phase === "waiting";
+  for (const b of PAD_BUTTONS) {
+    const r = padRect(b);
+    const active = (b.dx !== 0 && input.dx === b.dx) || (b.dy !== 0 && input.dy === b.dy);
+    ctx.fillStyle = active ? "rgba(120, 200, 255, 0.35)" : "rgba(8, 24, 40, 0.5)";
+    roundRect(r.x, r.y, r.w, r.h, 12); ctx.fill();
+    ctx.strokeStyle = "rgba(190, 233, 255, 0.3)"; ctx.lineWidth = 2;
+    roundRect(r.x, r.y, r.w, r.h, 12); ctx.stroke();
+    text(b.glyph, r.x + r.w / 2, r.y + r.h / 2 + 10, 28,
+         live ? "#cfe9ff" : "rgba(207,233,255,0.35)", "center", 700);
+  }
+  // Read-out flips to the other side of the lure near the right edge.
+  const depth = Math.round((state.hook.targetY - CONFIG.WATER_TOP) / 10);
+  const dist  = Math.round((state.hook.targetX - CONFIG.ROD_X) / 10);
+  const flip  = state.hook.x > CONFIG.VW - 220;
+  const side  = flip ? -1 : 1;
+  const align = flip ? "right" : "left";
+  text(depth + " m deep", state.hook.x + 26 * side, state.hook.y + 4, 20, "rgba(207,233,255,0.75)", align, 600);
+  text(dist + " m out",   state.hook.x + 26 * side, state.hook.y + 26, 18, "rgba(207,233,255,0.5)", align, 500);
+  if (state.hook.cooldown <= 0 && live) {
+    ctx.save();
+    ctx.globalAlpha = 0.5 + Math.sin(state.time * 4) * 0.3;
+    text("TAP: jig", state.hook.x, state.hook.y - 26, 20, "#ffe08a", "center", 700);
+    ctx.restore();
+  }
+}
+
+function drawReelUI() {
+  if (state.phase !== "reeling" || !state.reel) return;
+  const r = state.reel;
+  const barW = 74, barH = 380;
+  const barX = CONFIG.VW - 260, barY = 190;
+  const pX = barX + barW + 26;          // catch-progress meter
+  const sX = pX + 60;                   // line-strain meter
+  const panelX = barX - 30, panelW = (sX + 20 + 30) - panelX;
+
+  ctx.fillStyle = "rgba(6, 18, 32, 0.72)";
+  roundRect(panelX, barY - 76, panelW, barH + 122, 18); ctx.fill();
+
+  const sp = state.hook.fish.species;
+  text(sp.name, panelX + panelW / 2, barY - 50, 21, "#cfe9ff", "center", 700);
+  text(fmtKg(state.hook.fish.kg), panelX + panelW / 2, barY - 28, 20, "#ffffff", "center", 800);
+  text(sp.tier + "  ·  " + pointsFor(state.hook.fish) + " pts",
+       panelX + panelW / 2, barY - 8, 17, TIER_COLOR[sp.tier], "center", 600);
+
+  ctx.fillStyle = "rgba(3, 12, 24, 0.9)";
+  roundRect(barX, barY, barW, barH, 12); ctx.fill();
+
+  const zoneH = r.zoneWidth * barH;
+  const zoneY = barY + barH - (r.zone * barH) - zoneH / 2;
+  const inZone = Math.abs(r.marker - r.zone) <= r.zoneWidth / 2;
+  ctx.fillStyle = inZone ? "rgba(120, 230, 160, 0.42)" : "rgba(120, 190, 230, 0.2)";
+  roundRect(barX + 4, zoneY, barW - 8, zoneH, 10); ctx.fill();
+  ctx.strokeStyle = inZone ? "#7ce8a4" : "rgba(160, 210, 240, 0.5)";
+  ctx.lineWidth = 2;
+  roundRect(barX + 4, zoneY, barW - 8, zoneH, 10); ctx.stroke();
+
+  drawCreature({
+    x: barX + barW / 2, y: zoneY + zoneH / 2, dir: 1,
+    species: state.hook.fish.species, bodyPhase: state.time * 12, finPhase: state.time * 16, puff: 1
+  }, 0.95, Math.min(56, state.hook.fish.species.length * 0.6));
+
+  const markY = barY + barH - r.marker * barH;
+  ctx.fillStyle = "#ffdf6b";
+  roundRect(barX - 8, markY - 7, barW + 16, 14, 7); ctx.fill();
+
+  ctx.fillStyle = "rgba(3, 12, 24, 0.9)"; roundRect(pX, barY, 20, barH, 10); ctx.fill();
+  ctx.fillStyle = "#7ce8a4";
+  roundRect(pX, barY + barH * (1 - r.progress), 20, barH * r.progress, 10); ctx.fill();
+  text("CATCH", pX + 10, barY + barH + 28, 15, "#7ce8a4", "center", 700);
+
+  ctx.fillStyle = "rgba(3, 12, 24, 0.9)"; roundRect(sX, barY, 20, barH, 10); ctx.fill();
+  ctx.fillStyle = r.strain > 0.7 ? "#ff5f5f" : "#ffb454";
+  roundRect(sX, barY + barH * (1 - r.strain), 20, barH * r.strain, 10); ctx.fill();
+  text("STRAIN", sX + 10, barY + barH + 28, 15, r.strain > 0.7 ? "#ff8080" : "#ffb454", "center", 700);
+
+  if (r.flash > 0) {
+    ctx.save(); ctx.globalAlpha = r.flash * 0.9;
+    text("IT FIGHTS BACK!", CONFIG.VW / 2, 190, 40, "#ff9d5f", "center", 800);
+    ctx.restore();
+  }
+  if (r.strain > 0.75) {
+    ctx.save();
+    ctx.globalAlpha = 0.3 + Math.sin(state.time * 18) * 0.2;
+    ctx.fillStyle = "#ff3b3b";
+    ctx.fillRect(0, 0, CONFIG.VW, CONFIG.VH);
+    ctx.restore();
+  }
+}
+
+function drawEffects() {
+  for (const p of state.particles) {
+    ctx.globalAlpha = clamp(p.life / p.max, 0, 1) * 0.9;
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  for (const u of state.popups) {
+    ctx.globalAlpha = clamp(1 - u.t / u.life, 0, 1);
+    text(u.text, u.x, u.y, 40, u.color, "center", 800);
+  }
+  ctx.globalAlpha = 1;
+
+  if (state.ink > 0) {                       // squid ink cloud
+    ctx.save();
+    ctx.globalAlpha = state.ink * 0.8;
+    ctx.fillStyle = "#150a22";
+    ctx.fillRect(0, 0, CONFIG.VW, CONFIG.VH);
+    ctx.restore();
+  }
+}
+
+const CHIP = { x: 30, y: 186, w: 176, h: 38, gap: 6 };
+
+function chipRect(i) {
+  return { x: CHIP.x, y: CHIP.y + i * (CHIP.h + CHIP.gap), w: CHIP.w, h: CHIP.h };
+}
+
+/* Read-only status for the passives you own — never clickable, never a prompt.
+   It exists so you can see a skill working: the chum timer counting down, the
+   saves you have left, momentum building on a clean run. */
+function skillStatus(k) {
+  const lv = skillLevel(k.id);
+  switch (k.id) {
+    case "chum":
+      return state.phase === "waiting"
+        ? "chum in " + Math.max(0, Math.ceil(state.effects.chumIn)) + "s"
+        : "ready";
+    case "trophy":
+      return "+" + Math.round(lv * 12) + "% weight";
+    case "grip":
+      return state.effects.saves + "/" + lv + " saves";
+    case "haul": {
+      if (state.phase !== "reeling" || !state.reel) return "on a clean run";
+      const pct = Math.round((haulBonus(state.reel) - 1) * 100);
+      return pct > 0 ? "+" + pct + "% momentum" : "build momentum";
+    }
+  }
+  return "";
+}
+
+function drawSkillChips() {
+  SKILLS.forEach(function (k, i) {
+    if (skillLevel(k.id) <= 0) return;                 // not bought yet
+    const r = chipRect(i);
+    const flash = state.skillFlash[k.id] || 0;
+    const live = flash > 0;
+
+    ctx.save();
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = live ? "rgba(157, 243, 189, 0.40)" : "rgba(10, 26, 44, 0.7)";
+    roundRect(r.x, r.y, r.w, r.h, 10); ctx.fill();
+    ctx.strokeStyle = live ? "#7ce8a4" : "rgba(190,233,255,0.20)";
+    ctx.lineWidth = live ? 2 : 1.5;
+    roundRect(r.x, r.y, r.w, r.h, 10); ctx.stroke();
+
+    drawGearIcon(k.icon, r.x + 18, r.y + r.h / 2, 9, live ? "#9df3bd" : "#8fd4ff");
+    text(k.name, r.x + 34, r.y + 15, 13, "#dceaf8", "left", 600);
+    text(skillStatus(k), r.x + 34, r.y + 28, 11.5, "rgba(207,233,255,0.65)", "left", 500);
+    ctx.restore();
+  });
+}
+
+function drawHUD() {
+  if (state.phase === "ready" || state.phase === "shop") return;
+
+  text("SCORE", 32, 48, 18, "rgba(207,233,255,0.6)", "left", 700);
+  text(String(state.round.score), 32, 92, 46, "#ffffff", "left", 800);
+  text("BEST " + state.best, 32, 122, 18, "rgba(207,233,255,0.55)", "left", 600);
+
+  if (state.round.combo > 0) {
+    const m = comboMult();
+    ctx.save();
+    ctx.globalAlpha = 0.75 + Math.sin(state.time * 5) * 0.25;
+    text("x" + m + " COMBO", 32, 158, 24, "#ffdf6b", "left", 800);
+    ctx.restore();
+  }
+
+  const t = Math.max(0, Math.ceil(state.round.timeLeft));
+  text("TIME", CONFIG.VW - 32, 48, 18, "rgba(207,233,255,0.6)", "right", 700);
+  text(String(t), CONFIG.VW - 32, 92, 46, t <= 10 ? "#ff7a7a" : "#ffffff", "right", 800);
+  // Top centre: clear of the score, the clock and the reel panel in every phase.
+  text((audio.muted ? "M unmute" : "M mute") + "   ·   H how to play   ·   L logbook",
+       CONFIG.VW / 2, 44, 17, "rgba(207,233,255,0.45)", "center", 600);
+
+  drawSkillChips();
+
+  const prompt = PROMPTS[state.phase];
+  if (prompt) {
+    font(24, 600);
+    const w = ctx.measureText(prompt).width + 44;
+    ctx.fillStyle = "rgba(4, 14, 26, 0.55)";
+    roundRect((CONFIG.VW - w) / 2, CONFIG.VH - 74, w, 44, 22); ctx.fill();
+    text(prompt, CONFIG.VW / 2, CONFIG.VH - 44, 24, "#dceaf8", "center", 600);
+  }
+}
+
+function drawBanner() {
+  if (state.phase !== "resolving" || !state.banner) return;
+  const b = state.banner;
+  const t = clamp(b.t / 0.25, 0, 1);
+  const w = 600, h = 150, x = (CONFIG.VW - w) / 2, y = 120 - (1 - t) * 30;
+
+  ctx.save();
+  ctx.globalAlpha = t;
+  ctx.fillStyle = b.landed ? "rgba(14, 46, 34, 0.92)" : "rgba(48, 18, 22, 0.92)";
+  roundRect(x, y, w, h, 18); ctx.fill();
+  ctx.strokeStyle = b.landed ? "#7ce8a4" : "#ff8080"; ctx.lineWidth = 2;
+  roundRect(x, y, w, h, 18); ctx.stroke();
+
+  text(b.title, x + 30, y + 56, 38, b.landed ? "#9df3bd" : "#ff9d9d", "left", 800);
+  text(b.sub, x + 30, y + 100, 21, "rgba(230,240,250,0.85)", "left", 500);
+
+  if (b.species) {
+    drawCreature({ x: x + w - 92, y: y + h / 2, dir: -1, species: b.species,
+                   bodyPhase: state.time * 10, finPhase: state.time * 14, puff: 0 },
+                 b.landed ? 1 : 0.5, Math.min(104, b.species.length));
+  }
+  ctx.restore();
+}

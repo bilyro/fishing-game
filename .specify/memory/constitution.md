@@ -3,11 +3,22 @@
 ## Core Principles
 
 ### I. Zero-Install, Single Artifact
-The game MUST run by opening one HTML file directly from disk (`file://`) in any
-modern browser. No build step, no bundler, no package manager, no dev server, no
-network requests at runtime. All CSS, JavaScript, and art assets are inlined or
-generated procedurally in-page. If a change would require a build tool to run the
-game, the change is rejected.
+The game MUST run by opening `index.html` directly from disk (`file://`) in any
+modern browser, with its `js/` folder sitting alongside it. No build step, no
+bundler, no package manager, no dev server, no network requests at runtime. CSS
+and art assets are inlined or generated procedurally in-page. JavaScript lives in
+plain, dependency-ordered files under `js/`, loaded only via `<script src="js/...">`
+tags — never `fetch`, `import`, `type="module"`, or a data-URI — because every
+major browser permits relative `file://` script loading (unlike `fetch`/XHR),
+so double-clicking the file is still enough to play. If a change would require a
+build tool to run the game, or would need the page served over `http(s)://` to
+load at all, the change is rejected.
+
+**Amendment (v1.2.0)**: "single artifact" means one directory checked out
+together, not literally one file. The inline script was split into plain
+global-scope files under `js/` for readability (Principle V) as the file grew —
+this adds no build step, no module system, and no network dependency, so the
+zero-install guarantee is unchanged. CSS stays inlined in `index.html`.
 
 ### II. No External Dependencies
 No third-party libraries, frameworks, CDNs, web fonts, or binary asset files.
@@ -61,14 +72,15 @@ problem to justify them.
 - Persistence: `localStorage` only, with all reads/writes wrapped in try/catch so
   the game still runs when storage is blocked (private browsing, `file://` policy).
 - Target: current Chrome, Safari, Firefox, Edge. No IE, no polyfills.
-- Performance budget: steady 60fps on a 5-year-old laptop; total file under 200 KB.
-  (At v1.1.0: 149 KB, of which ~7 KB is inlined CC0 scenery path data.)
+- Performance budget: steady 60fps on a 5-year-old laptop; combined size of
+  `index.html` + `js/*.js` under 200 KB.
 
 ## Development Workflow
 
 - Every feature starts as a spec in `specs/<NNN-slug>/spec.md`, then a plan, then
   tasks, before any game code is written.
-- The playable artifact lives at the repository root as `index.html`.
+- The playable artifact lives at the repository root as `index.html`, with its
+  logic split across plain files in `js/`, loaded in dependency order.
 - Verification is manual and explicit: each task states the observable in-browser
   behavior that proves it works. Automated tests are optional for this project and
   MUST NOT introduce a toolchain that violates Principle I.
@@ -84,4 +96,4 @@ require editing this file, bumping the version below, and noting the change in t
 affected plan. Reviews verify: single-file rule, no dependencies, no console errors,
 delta-time simulation.
 
-**Version**: 1.1.0 | **Ratified**: 2026-08-04 | **Last Amended**: 2026-08-04
+**Version**: 1.2.0 | **Ratified**: 2026-08-04 | **Last Amended**: 2026-08-05

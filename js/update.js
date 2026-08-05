@@ -1,0 +1,699 @@
+"use strict";
+
+/* ------------------------------- UPDATE --------------------------------- */
+
+function startRound() {
+  const r = state.round;
+  r.timeLeft = CONFIG.ROUND_SECONDS;
+  r.score = 0; r.catches = []; r.endPending = false; r.started = true; r.combo = 0;
+  state.newRecord = false;
+  state.hook.x = 640; state.hook.y = CONFIG.WATER_TOP - 40;
+  state.hook.targetX = 640; state.hook.targetY = CONFIG.DEFAULT_DEPTH;
+  state.hook.fish = null; state.hook.cooldown = 0; state.hook.jigT = 0;
+  state.reel = null; state.banner = null; state.ink = 0;
+  state.popups.length = 0; state.pulses.length = 0;
+  state.cast.power = 0; state.cast.dir = 1;
+  resetSkillState();
+  stockLake();
+  setPhase("aiming");
+}
+
+function endRound() {
+  // Everything you scored this round becomes spendable coins.
+  state.earned = state.round.score;
+  state.coins += state.earned;
+  if (state.round.score > state.best) {
+    state.best = state.round.score;
+    state.newRecord = true;
+  }
+  state.stats.rounds++;
+  state.stats.bestRound = Math.max(state.stats.bestRound, state.round.score);
+  state.session.rounds++;
+  checkAchievements();
+  persist();
+  state.hook.fish = null;
+  state.reel = null;
+  setPhase("over");
+}
+
+function resetSkillState() {
+  const e = state.effects;
+  e.grip = 0;                                     // seconds of post-save grace left
+  e.saves = skillLevel("grip");                   // Iron Grip saves left this round
+  e.chumIn = skillLevel("chum") ? CHUM_EVERY[skillLevel("chum") - 1] : 0;
+  state.skillFlash = {};
+}
+
+/* Chum Slick, on its own timer. Only counts down while the lure is actually
+   fishing, so it cannot tick away while you are aiming or mid-fight. */
+function tickAutoChum(dt) {
+  const lv = skillLevel("chum");
+  if (!lv || state.phase !== "waiting") return;
+  state.effects.chumIn -= dt;
+  if (state.effects.chumIn > 0) return;
+  state.effects.chumIn = CHUM_EVERY[lv - 1];
+  state.skillFlash.chum = 0.9;
+
+  const h = state.hook;
+  state.pulses.push({ x: h.x, y: h.y, t: 0, big: true });
+  addBubbles(h.x, h.y, 16);
+  for (const f of state.fish) {
+    if (Math.hypot(h.x - f.x, h.y - f.y) > CHUM_RADIUS) continue;
+    f.mood = "interested";              // chum never spooks anything
+    f.interestT = 0;
+    f.spookT = 0;
+    f.burst = f.cruise * 1.2;
+  }
+  sfxJig();
+}
+
+/* Trophy Sense, applied to whatever has just taken the lure. */
+function applyTrophySense(f) {
+  const lv = skillLevel("trophy");
+  if (!lv) return;
+  const s = f.species;
+  if (s.junk) return;
+  const pulled = f.kg + (s.weight[1] - f.kg) * (0.12 * lv);
+  if (pulled <= f.kg) return;
+  f.kg = Math.round(pulled * 100) / 100;
+  f.sizeT = sizeFactor(f);
+  state.skillFlash.trophy = 0.9;
+}
+
+/* Iron Grip, checked the instant the line would go. Returns true if it saved. */
+function tryIronGrip() {
+  if (state.effects.saves <= 0) return false;
+  state.effects.saves--;
+  state.effects.grip = GRIP_SECONDS;
+  state.reel.strain = GRIP_RESET;
+  state.reel.flash = 0.6;
+  state.skillFlash.grip = 1.2;
+  addPopup(CONFIG.VW / 2, 250, "LINE HELD!", "#9df3bd");
+  sfxLunge();
+  return true;
+}
+
+/* Power Haul: momentum from an unbroken run inside the zone, 0 when you slip out. */
+function haulBonus(reel) {
+  const lv = skillLevel("haul");
+  if (!lv) return 1;
+  return 1 + Math.min(reel.inZoneT / HAUL_RAMP, 1) * 0.15 * lv;
+}
+
+/* `banked` distinguishes arriving from a finished round (where the coins just
+   earned are worth calling out) from browsing in before one. */
+function openShop(banked) {
+  if (!banked) state.earned = 0;
+  state.shopSel = 0;
+  setPhase("shop");
+}
+
+function buySkill(id) {
+  const cost = skillCost(id);
+  if (cost === null || state.coins < cost) { sfxWhiff(); return false; }
+  state.coins -= cost;
+  state.skills[id] = skillLevel(id) + 1;
+  // A skill bought between rounds should be live in the next one.
+  if (id === "grip") state.effects.saves = skillLevel("grip");
+  if (id === "chum" && state.effects.chumIn <= 0) {
+    state.effects.chumIn = CHUM_EVERY[skillLevel("chum") - 1];
+  }
+  persist();
+  sfxLand();
+  return true;
+}
+
+function buyUpgrade(id) {
+  const cost = upgradeCost(id);
+  if (cost === null || state.coins < cost) { sfxWhiff(); return false; }
+  state.coins -= cost;
+  state.upgrades[id] = lvl(id) + 1;
+  persist();
+  sfxLand();
+  return true;
+}
+
+function launchCast() {
+  const h = state.hook;
+  h.fromX = CONFIG.ROD_X;
+  h.targetX = lerp(CONFIG.CAST_MIN_X, CONFIG.CAST_MAX_X, state.cast.power);
+  h.targetY = CONFIG.DEFAULT_DEPTH;
+  h.castT = 0;
+  h.y = CONFIG.ROD_Y;
+  h.x = CONFIG.ROD_X;
+  sfxCast();
+  setPhase("casting");
+}
+
+function jig() {
+  const h = state.hook;
+  if (h.cooldown > 0) return;
+  h.cooldown = CONFIG.JIG_COOLDOWN;
+  h.jigT = 0.32;
+  sfxJig();
+  state.pulses.push({ x: h.x, y: h.y, t: 0 });
+  addBubbles(h.x, h.y, 4);
+
+  for (const f of state.fish) {
+    if (f.mood === "spooked") continue;
+    const d = Math.hypot(h.x - f.x, h.y - f.y);
+    if (d > CONFIG.JIG_RADIUS) continue;
+    if (f.mood === "interested") {
+      // Over-jigging a curious fish can scare it off — that's the risk.
+      if (rng() < CONFIG.JIG_SPOOK_CHANCE) {
+        f.mood = "spooked"; f.spookT = CONFIG.SPOOK_SECONDS;
+        f.dir = (f.x < h.x) ? -1 : 1;
+        sfxSpook();
+      }
+    } else {
+      f.mood = "interested";
+      f.interestT = 0;
+      f.dir = (h.x >= f.x) ? 1 : -1;
+    }
+  }
+}
+
+function resolveCatch(species, landed, title, sub, points, kg) {
+  state.banner = { title, sub, species, landed, t: 0, kg: kg };
+  if (landed) {
+    state.round.score += points;
+    state.round.catches.push({
+      speciesId: species.id, name: species.name, points: points, landed: true, kg: kg || 0
+    });
+    if (kg > state.heaviest) { state.heaviest = kg; state.heaviestName = species.name; }
+
+    // ---- the logbook ----
+    const st = state.stats;
+    const rec = speciesStat(species.id);
+    rec.count++;
+    rec.kg += kg || 0;
+    if ((kg || 0) > rec.heaviest) rec.heaviest = kg || 0;
+    st.catches++;
+    st.totalKg += kg || 0;
+    st.totalPoints += points;
+    if ((kg || 0) > st.heaviest) { st.heaviest = kg || 0; st.heaviestName = species.name; }
+    if (species.junk) st.junk++;
+    const span = species.weight[1] - species.weight[0];
+    if (!species.junk && span > 0 && kg >= species.weight[0] + span * 0.82) st.trophies++;
+
+    if (points > 0) {
+      state.round.combo++;
+      st.bestCombo = Math.max(st.bestCombo, comboMult());
+      addPopup(state.hook.x, CONFIG.WATER_TOP + 40, "+" + points, "#ffe08a");
+    } else {
+      state.round.combo = 0;
+    }
+    state.session.catches++;
+    state.session.points += points;
+    state.session.kg += kg || 0;
+
+    addSplash(state.hook.x, CONFIG.WATER_TOP, 18, 190);
+    sfxLand();
+    checkAchievements();
+    persist();                     // banked the moment it happens, not at round end
+  }
+  state.hook.fish = null;
+  state.reel = null;
+  setPhase("resolving");
+}
+
+function loseFish(species, title, sub, snapSound) {
+  state.banner = { title, sub, species, landed: false, t: 0 };
+  if (species) {
+    state.round.catches.push({ speciesId: species.id, name: species.name, points: 0, landed: false });
+    state.round.combo = 0;
+    state.stats.lost++;
+    checkAchievements();
+    persist();
+  }
+  if (snapSound) sfxSnap(); else sfxWhiff();
+  addSplash(state.hook.x, CONFIG.WATER_TOP, 8, 110);
+  state.hook.fish = null;
+  state.reel = null;
+  setPhase("resolving");
+}
+
+function startReel(fish) {
+  const s = fish.species;
+  const t = fish.sizeT || 0;                       // heavier = harder, per individual
+  const zw = gear.zoneWidth(s.zoneWidth * (1 - 0.10 * t));
+  const zs = s.zoneSpeed * (1 + 0.06 * t);
+  state.reel = {
+    marker: 0.18, vel: 0,
+    zone: 0.5, zoneDir: rng() < 0.5 ? -1 : 1,
+    zoneWidth: zw, baseWidth: zw,
+    zoneSpeed: zs, baseSpeed: zs,
+    pull: gear.pull(s.pull * (1 - 0.15 * t)), grip: gear.grip(s.grip * (1 + 0.15 * t)),
+    progress: 0, strain: 0, inZoneT: 0,
+    lungeIn: s.lungeEvery, lungeT: 0, flash: 0
+  };
+  setPhase("reeling");
+}
+
+/* Each creature fights differently — this is the trait that fires on a lunge. */
+function creatureTrait(r, s) {
+  r.flash = 0.5;
+  switch (s.trait) {
+    case "lunge":                                   // marlin: zone bolts across
+      r.zone = clamp(r.zone + (rng() < 0.5 ? -0.18 : 0.18), 0.08, 0.92);
+      r.zoneSpeed = r.baseSpeed * 1.35; r.lungeT = 0.9; sfxLunge(); break;
+    case "inflate":                                 // puffer: zone balloons, then shrinks
+      r.zoneWidth = r.baseWidth * 1.7; r.lungeT = 0.8; sfxLunge(); break;
+    case "ink":                                     // squid: screen goes dark
+      state.ink = 1; r.zoneSpeed = r.baseSpeed * 1.2; r.lungeT = 1.0; sfxLunge(); break;
+    case "dark":                                    // angler: zone shrinks and speeds up
+      r.zoneWidth = r.baseWidth * 0.80; r.zoneSpeed = r.baseSpeed * 1.20;
+      r.lungeT = 1.1; sfxLunge(); break;
+    case "pinch":                                   // crab: sudden strain spike
+      r.strain = Math.min(1, r.strain + 0.16); r.lungeT = 0.4; sfxLunge(); break;
+    case "thrash":                                  // eel: whips the zone about
+      r.zoneDir *= -1;
+      r.zone = clamp(r.zone + (rng() < 0.5 ? -0.12 : 0.12), 0.08, 0.92);
+      r.zoneSpeed = r.baseSpeed * 1.4; r.lungeT = 0.6; sfxLunge(); break;
+    case "glide":                                   // ray: one long unbroken run
+      r.zoneSpeed = r.baseSpeed * 1.45; r.lungeT = 1.3; sfxLunge(); break;
+    default:
+      r.zoneDir *= -1; r.lungeT = 0.35; break;
+  }
+}
+
+// Shortest signed angular difference from a to b, in (-π, π].
+function angleDelta(a, b) {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+/* Nothing in the lake teleports or snaps direction. Every creature holds a
+   heading, steers it toward whatever it currently wants, and swims forward
+   along it — so turns arc, bodies bank, and tails beat faster when they hurry. */
+function steer(f, dt, towardX, towardY, turnRate) {
+  const want = Math.atan2(towardY - f.y, towardX - f.x);
+  f.angle += clamp(angleDelta(f.angle, want), -turnRate * dt, turnRate * dt);
+  if (f.angle > Math.PI) f.angle -= Math.PI * 2;
+  if (f.angle < -Math.PI) f.angle += Math.PI * 2;
+  f.dir = Math.cos(f.angle) < 0 ? -1 : 1;
+}
+
+/* Real fish hold a near-level attitude and change depth on a shallow slope —
+   they do not point straight down and dive. Clamp the heading's pitch away from
+   vertical, measured from whichever horizontal it is nearest. */
+function clampPitch(f, maxPitch) {
+  const facingLeft = Math.cos(f.angle) < 0;
+  const base = facingLeft ? Math.PI : 0;
+  const pitch = clamp(angleDelta(base, f.angle), -maxPitch, maxPitch);
+  f.angle = base + pitch;
+  if (f.angle > Math.PI) f.angle -= Math.PI * 2;
+  if (f.angle < -Math.PI) f.angle += Math.PI * 2;
+  f.dir = Math.cos(f.angle) < 0 ? -1 : 1;
+}
+
+function newWaypoint(f) {
+  const s = f.species;
+  const xMin = s.range[0] * CONFIG.VW, xMax = s.range[1] * CONFIG.VW;
+  // Prefer to keep going roughly the way it faces, so wandering reads as purpose.
+  const ahead = f.x + Math.cos(f.angle) * rand(180, 460);
+  f.wanderX = clamp(ahead + rand(-160, 160), xMin, xMax);
+  const bandY = rand(s.depth[0], s.depth[1]);
+  f.wanderY = clamp(lerp(f.y, bandY, 0.55) + rand(-30, 30),
+                    CONFIG.WATER_TOP + 40, CONFIG.VH - 24);
+  f.wanderT = rand(1.4, 4.0);
+  if (rng() < 0.18) f.burst = Math.max(f.burst, f.cruise * rand(0.8, 1.6));   // idle dart
+}
+
+function updateFish(dt) {
+  const h = state.hook;
+  const lureLive = (state.phase === "waiting" || state.phase === "sinking");
+
+  for (let i = state.fish.length - 1; i >= 0; i--) {
+    const f = state.fish[i];
+    const s = f.species;
+
+    f.burst = Math.max(0, f.burst - f.cruise * 1.6 * dt);
+    f.speed = f.cruise + f.burst;
+    f.jet = Math.max(0, f.jet - dt * 2.2);
+
+    // Tail beat and fin flutter scale with how hard the creature is working.
+    const effort = f.speed / (s.speed || 1);
+    f.bodyPhase += dt * (3.0 + effort * 5.0);
+    f.finPhase  += dt * (5.0 + effort * 4.0);
+    f.blinkT -= dt;
+    if (f.blinkT <= -0.12) { f.blink -= dt; if (f.blink <= 0) { f.blinkT = 0.12; f.blink = rand(2.5, 8); } }
+    f.puff = lerp(f.puff, (s.shape === "puffer" && (f.mood === "spooked" || f.interestT > 0.1)) ? 1 : 0,
+                  Math.min(1, dt * 5));
+
+    let turn = 2.2, drive = 1;
+
+    if (f.mood === "spooked") {
+      f.spookT -= dt;
+      // Bolt away from the lure, flat out.
+      const awayX = f.x + (f.x - h.x), awayY = f.y + (f.y - h.y) * 0.4;
+      steer(f, dt, awayX, awayY, 3.4);
+      clampPitch(f, 0.8);
+      drive = 2.0;
+      if (f.spookT <= 0) { f.mood = "roam"; newWaypoint(f); }
+
+    } else if (f.mood === "interested" && lureLive) {
+      const d = Math.hypot(h.x - f.x, h.y - f.y) || 1;
+      // Curious approach: slower and more deliberate the closer it gets, with a
+      // burst of nerve each time the lure twitches.
+      steer(f, dt, h.x, h.y, 2.6);
+      clampPitch(f, 1.05);              // ~60° — committed to the lure
+      drive = (0.55 + (h.jigT > 0 ? 0.75 : 0)) * (d < 90 ? 0.7 : 1);
+      f.interestT += dt;
+
+      if (d < CONFIG.STRIKE_DISTANCE && f.interestT >= gear.interestDelay()) {
+        if (rng() < gear.bitePower(s.bitePower)) {
+          applyTrophySense(f);                 // passive: it comes in heavier
+          h.fish = f;
+          state.fish.splice(i, 1);
+          state.bite.timer = gear.reactWindow();
+          addSplash(h.x, h.y, 6, 70);
+          addBubbles(h.x, h.y, 6);
+          sfxBite();
+          setPhase("biting");
+          continue;
+        }
+        f.mood = "roam"; f.interestT = 0; f.burst = f.cruise * 0.9;  // shied off
+        newWaypoint(f);
+      }
+      if (f.interestT > 6) { f.mood = "roam"; newWaypoint(f); }      // lost interest
+
+    } else {
+      f.mood = "roam";
+      f.interestT = 0;
+
+      f.wanderT -= dt;
+      if (f.wanderT <= 0 || Math.hypot(f.wanderX - f.x, f.wanderY - f.y) < 40) newWaypoint(f);
+
+      let tx = f.wanderX, ty = f.wanderY;
+
+      // Sardines shoal: pull gently toward same-species neighbours, but keep a
+      // personal-space push so they never stack into one blob.
+      if (s.id === "sardine") {
+        let cx = 0, cy = 0, n = 0, sx = 0, sy = 0;
+        for (const o of state.fish) {
+          if (o === f || o.species.id !== s.id || o.mood !== "roam") continue;
+          const dx = o.x - f.x, dy = o.y - f.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 > 260 * 260) continue;
+          cx += o.x; cy += o.y; n++;
+          if (d2 < 62 * 62) { const d = Math.sqrt(d2) || 1; sx -= dx / d * 70; sy -= dy / d * 70; }
+        }
+        if (n > 0) { tx = lerp(tx, cx / n + sx, 0.55); ty = lerp(ty, cy / n + sy, 0.55); }
+      }
+
+      steer(f, dt, tx, ty, turn);
+      clampPitch(f, 0.45);              // ~26° — a relaxed cruise
+      drive = 0.85;
+
+      if (state.phase === "waiting" && Math.hypot(h.x - f.x, h.y - f.y) < gear.biteRadius()) {
+        f.mood = "interested"; f.interestT = 0;
+      }
+    }
+
+    // Crabs scuttle sideways along the bed; squid travel in pulse-jet surges.
+    if (s.shape === "crab") {
+      clampPitch(f, 0.06);
+      f.y = lerp(f.y, clamp(f.y, s.depth[0], s.depth[1]), Math.min(1, dt * 4));
+      drive *= 0.9 + Math.abs(Math.sin(f.bodyPhase * 1.6)) * 0.5;
+    } else if (s.shape === "squid") {
+      if (f.jet <= 0 && rng() < dt * 1.6) f.jet = 1;
+      drive *= 0.45 + f.jet * 1.6;
+    } else if (s.shape === "jelly") {
+      clampPitch(f, 0.9);                                  // jellies drift up and down freely
+      drive *= 0.35 + Math.max(0, Math.sin(f.bodyPhase * 1.3)) * 1.3;   // pulse, glide, pulse
+    } else if (s.shape === "ray") {
+      drive *= 0.75 + Math.abs(Math.sin(f.bodyPhase * 0.9)) * 0.6;      // wing beats
+    } else if (s.shape === "eel") {
+      drive *= 0.8 + Math.abs(Math.sin(f.bodyPhase)) * 0.5;
+    } else if (s.shape === "shark") {
+      drive *= 0.95 + Math.sin(f.bodyPhase) * 0.08;        // relentless, barely varying
+    }
+
+    const v = f.speed * drive;
+    f.x += Math.cos(f.angle) * v * dt;
+    f.y += Math.sin(f.angle) * v * dt;
+
+    // Keep everything inside the water and inside its own band.
+    f.y = clamp(f.y, CONFIG.WATER_TOP + 22, CONFIG.VH - 18);
+
+    const margin = s.length + 80;
+    const xMin = s.range[0] * CONFIG.VW - margin, xMax = s.range[1] * CONFIG.VW + margin;
+    if (f.x < xMin || f.x > xMax) {
+      if (f.mood === "spooked" || rng() < 0.5) {
+        state.fish[i] = spawnFish(true);
+      } else {
+        f.x = clamp(f.x, xMin + 4, xMax - 4);
+        newWaypoint(f);
+        f.angle = Math.atan2(f.wanderY - f.y, f.wanderX - f.x);   // turn back inward
+      }
+    }
+  }
+
+  while (state.fish.length < CONFIG.FISH_COUNT) state.fish.push(spawnFish(true));
+}
+
+function updateEffects(dt) {
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const p = state.particles[i];
+    p.life -= dt;
+    if (p.life <= 0) { state.particles.splice(i, 1); continue; }
+    p.vy += (p.float ? -30 : 420) * dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+  }
+  for (let i = state.popups.length - 1; i >= 0; i--) {
+    const u = state.popups[i];
+    u.t += dt; u.y -= 42 * dt;
+    if (u.t >= u.life) state.popups.splice(i, 1);
+  }
+  for (let i = state.pulses.length - 1; i >= 0; i--) {
+    state.pulses[i].t += dt;
+    if (state.pulses[i].t > 0.9) state.pulses.splice(i, 1);
+  }
+  tickAutoChum(dt);
+  state.ink = Math.max(0, state.ink - dt * 0.6);
+  for (const id in state.skillFlash) {
+    state.skillFlash[id] = Math.max(0, state.skillFlash[id] - dt);
+  }
+  // Achievement toasts run one at a time so a burst still reads.
+  if (state.unlockQueue.length) {
+    state.unlockQueue[0].t += dt;
+    if (state.unlockQueue[0].t > 3.4) state.unlockQueue.shift();
+  }
+}
+
+function tickTimer(dt) {
+  if (!state.round.started) return;
+  state.round.timeLeft -= dt;
+  if (state.round.timeLeft > 0) return;
+  state.round.timeLeft = 0;
+  // An in-progress fight is always allowed to finish (FR-009).
+  if (state.phase === "reeling" || state.phase === "resolving") state.round.endPending = true;
+  else endRound();
+}
+
+function update(dt) {
+  state.time += dt;
+  if (state.phase === "paused") { input.justPressed = false; input.justReleased = false; return; }
+
+  // Help freezes everything except the ambient clock, so reading it costs nothing.
+  if (state.helpOpen) {
+    if (consumePress()) state.helpOpen = false;
+    input.justPressed = false; input.justReleased = false;
+    return;
+  }
+
+  if (state.logOpen) {
+    if (consumePress()) state.logOpen = false;
+    input.justPressed = false; input.justReleased = false;
+    return;
+  }
+
+  // Held portrait: nothing advances, so no round time is lost to a rotation.
+  if (state.needsRotate) { input.justPressed = false; input.justReleased = false; return; }
+
+  updateFish(dt);
+  updateEffects(dt);
+
+  if (state.phase === "ready") {
+    if (consumePress()) {
+      if (input.hitTitleShop) { input.hitTitleShop = false; openShop(false); }
+      else startRound();
+    }
+    input.justPressed = false; input.justReleased = false;
+    return;
+  }
+
+  if (state.phase === "over") {
+    if (consumePress()) openShop(true);
+    input.justPressed = false; input.justReleased = false;
+    return;
+  }
+
+  if (state.phase === "shop") {
+    if (input.stepX || input.stepY) {
+      moveShopSel(input.stepX, input.stepY);
+      input.stepX = 0; input.stepY = 0;
+    }
+    if (consumePress()) {
+      if (state.shopSel === GO_INDEX()) startRound();
+      else if (state.shopSel >= UPGRADES.length) buySkill(SKILLS[state.shopSel - UPGRADES.length].id);
+      else buyUpgrade(UPGRADES[state.shopSel].id);
+    }
+    input.justPressed = false; input.justReleased = false;
+    return;
+  }
+
+  tickTimer(dt);
+  const h = state.hook;
+  h.cooldown = Math.max(0, h.cooldown - dt);
+  h.jigT = Math.max(0, h.jigT - dt);
+
+  switch (state.phase) {
+    case "aiming": {
+      // Power sweeps up and back down; release at the distance you want.
+      if (input.pressed) {
+        state.cast.power += state.cast.dir * CONFIG.CHARGE_SPEED * dt;
+        if (state.cast.power >= 1) { state.cast.power = 1; state.cast.dir = -1; }
+        if (state.cast.power <= 0) { state.cast.power = 0; state.cast.dir = 1; }
+      }
+      consumePress();
+      if (consumeRelease() && state.cast.power > 0.02) launchCast();
+      break;
+    }
+
+    case "casting": {
+      h.castT += dt;
+      const t = Math.min(1, h.castT / CONFIG.CAST_SECONDS);
+      h.x = lerp(h.fromX, h.targetX, t);
+      h.y = lerp(CONFIG.ROD_Y, CONFIG.WATER_TOP, t) - Math.sin(t * Math.PI) * 90;  // arc
+      if (t >= 1) {
+        h.x = h.targetX; h.y = CONFIG.WATER_TOP;
+        addSplash(h.x, CONFIG.WATER_TOP, 14, 150);
+        setPhase("sinking");
+      }
+      break;
+    }
+
+    case "sinking": {
+      h.y = Math.min(h.targetY, h.y + CONFIG.SINK_SPEED * dt);
+      consumePress(); consumeRelease();
+      if (h.y >= h.targetY - 0.5) setPhase("waiting");
+      break;
+    }
+
+    case "waiting": {
+      if (input.dy !== 0) {
+        h.targetY = clamp(h.targetY + input.dy * CONFIG.DEPTH_SPEED * dt,
+                          CONFIG.WATER_TOP + 60, CONFIG.VH - 26);
+      }
+      if (input.dx !== 0) {
+        h.targetX = clamp(h.targetX + input.dx * CONFIG.REEL_SPEED * dt,
+                          CONFIG.CAST_MIN_X - 120, CONFIG.CAST_MAX_X);
+      }
+      h.x = lerp(h.x, h.targetX, Math.min(1, dt * 6));
+      h.y = lerp(h.y, h.targetY - (h.jigT > 0 ? 26 * (h.jigT / 0.32) : 0), Math.min(1, dt * 8));
+
+      if (consumePress()) jig();
+      consumeRelease();
+
+      // Reeled all the way back to the dock — recast.
+      if (h.targetX <= CONFIG.CAST_MIN_X - 118) {
+        state.cast.power = 0; state.cast.dir = 1;
+        setPhase("aiming");
+      }
+      break;
+    }
+
+    case "biting": {
+      state.bite.timer -= dt;
+      h.y = h.targetY + Math.sin(state.time * 34) * 8;
+      consumeRelease();
+      if (consumePress()) { startReel(h.fish); break; }
+      if (state.bite.timer <= 0) {
+        const f = h.fish;
+        loseFish(f ? f.species : null, "It got away…", "Too slow on the strike", false);
+      }
+      break;
+    }
+
+    case "reeling": {
+      const r = state.reel;
+      const s = h.fish.species;
+
+      // Marker: held pulls up, released drops.
+      r.vel += (input.pressed ? CONFIG.REEL_LIFT : -CONFIG.REEL_GRAVITY) * dt;
+      r.vel *= Math.pow(CONFIG.REEL_DAMP, dt * 60);
+      r.marker += r.vel * dt;
+      if (r.marker < 0) { r.marker = 0; r.vel *= -0.25; }
+      if (r.marker > 1) { r.marker = 1; r.vel *= -0.25; }
+
+      // Special move on a timer, then settle back to the creature's baseline.
+      r.lungeIn -= dt;
+      if (r.lungeIn <= 0) { r.lungeIn = s.lungeEvery * rand(0.8, 1.25); creatureTrait(r, s); }
+      r.lungeT = Math.max(0, r.lungeT - dt);
+      r.flash = Math.max(0, r.flash - dt);
+      if (r.lungeT === 0) {
+        r.zoneWidth = lerp(r.zoneWidth, r.baseWidth, Math.min(1, dt * 3));
+        r.zoneSpeed = lerp(r.zoneSpeed, r.baseSpeed, Math.min(1, dt * 3));
+      }
+
+      // Zone: bounces, with a chance to reverse so it cannot be memorized.
+      r.zone += r.zoneDir * r.zoneSpeed * dt;
+      const half = r.zoneWidth / 2;
+      if (r.zone < half) { r.zone = half; r.zoneDir = 1; }
+      if (r.zone > 1 - half) { r.zone = 1 - half; r.zoneDir = -1; }
+      if (rng() < 0.6 * dt * (s.points >= 80 ? 2 : 1)) r.zoneDir *= -1;
+
+      // Fill speed, snap speed and recovery are all species-scaled: a sardine
+      // fills fast and barely strains, an angler crawls and punishes instantly.
+      const inZone = Math.abs(r.marker - r.zone) <= half;
+      state.effects.grip = Math.max(0, state.effects.grip - dt);
+      r.inZoneT = inZone ? r.inZoneT + dt : 0;       // Power Haul momentum, lost on a slip
+      if (inZone) {
+        r.progress = Math.min(1, r.progress + CONFIG.PROGRESS_RATE * r.pull * haulBonus(r) * dt);
+        r.strain = Math.max(0, r.strain - (CONFIG.STRAIN_RECOVER / r.grip) * dt);
+      } else if (state.effects.grip <= 0) {          // Iron Grip's grace period
+        r.strain = Math.min(1, r.strain + CONFIG.STRAIN_RATE * r.grip * dt);
+      }
+      h.y = lerp(h.targetY, CONFIG.WATER_TOP + 30, r.progress);
+
+      if (r.progress >= 1) {
+        const mult = comboMult();
+        const base = pointsFor(h.fish);
+        const pts = Math.round(base * (s.junk ? 1 : mult));
+        const heavy = h.fish.sizeT > 0.82 ? "  ★ a monster of its kind" : "";
+        resolveCatch(s, true,
+          s.junk ? "Junk!" : (h.fish.sizeT > 0.82 ? "Trophy catch!" : "Landed!"),
+          s.junk ? s.name + " — " + fmtKg(h.fish.kg) + " of nothing"
+                 : s.name + "  ·  " + fmtKg(h.fish.kg) + "  ·  +" + pts +
+                   (mult > 1 ? "  (x" + mult + " combo)" : "") + heavy,
+          pts, h.fish.kg);
+      } else if (r.strain >= 1 && !tryIronGrip()) {
+        loseFish(s, "Line snapped!",
+                 fmtKg(h.fish.kg) + " of " + s.name + " — too much strain", true);
+      }
+      consumePress(); consumeRelease();
+      break;
+    }
+
+    case "resolving": {
+      state.banner.t += dt;
+      h.y = lerp(h.y, CONFIG.WATER_TOP - 40, Math.min(1, dt * 5));
+      consumePress(); consumeRelease();
+      if (state.banner.t >= CONFIG.BANNER_SECONDS) {
+        state.banner = null;
+        if (state.round.endPending || state.round.timeLeft <= 0) endRound();
+        else { state.cast.power = 0; state.cast.dir = 1; setPhase("aiming"); }
+      }
+      break;
+    }
+  }
+
+  input.justPressed = false;    // never let a press survive into the next frame
+  input.justReleased = false;
+  input.stepX = 0; input.stepY = 0;
+}

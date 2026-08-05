@@ -1,0 +1,63 @@
+"use strict";
+
+/* ------------------------------- SPAWN ---------------------------------- */
+
+function spawnFish(offscreen) {
+  const s = pickSpecies();
+  const dir = rng() < 0.5 ? -1 : 1;
+  const xMin = s.range[0] * CONFIG.VW, xMax = s.range[1] * CONFIG.VW;
+  const x = offscreen ? (dir === 1 ? xMin - s.length - rand(20, 260)
+                                   : xMax + s.length + rand(20, 260))
+                      : rand(xMin, xMax);
+  const y = rand(s.depth[0], s.depth[1]);
+  const f = {
+    species: s,
+    kg: rollWeight(s),
+    sizeT: 0,
+    x: x, y: y,
+    angle: dir === 1 ? 0 : Math.PI,   // heading, radians — fish turn, never snap
+    dir: dir,                         // sign of cos(angle), kept for the art
+    speed: s.speed * rand(0.82, 1.18),
+    cruise: s.speed * rand(0.82, 1.18),
+    burst: 0,                         // extra speed from a dart or a startle
+    wanderX: x, wanderY: y,           // the point it is currently swimming toward
+    wanderT: rand(0.5, 3),            // seconds until it picks a new one
+    bodyPhase: rand(0, Math.PI * 2),  // travelling wave along the body
+    finPhase: rand(0, Math.PI * 2),
+    blink: rand(2, 7),                // seconds until the next eye blink
+    blinkT: 0,
+    jet: 0,                           // squid pulse-jet impulse
+    mood: "roam",                     // roam | interested | spooked
+    interestT: 0,
+    spookT: 0,
+    puff: 0                           // pufferfish inflation, 0..1
+  };
+  f.sizeT = sizeFactor(f);
+  f.cruise *= 1 - 0.22 * f.sizeT;    // heavy things are not quick
+  return f;
+}
+
+function stockLake() {
+  state.fish.length = 0;
+  for (let i = 0; i < CONFIG.FISH_COUNT; i++) state.fish.push(spawnFish(false));
+}
+
+function addSplash(x, y, count, power) {
+  for (let i = 0; i < count; i++) {
+    state.particles.push({
+      x: x, y: y, vx: rand(-power, power), vy: rand(-power * 1.4, -power * 0.3),
+      life: rand(0.35, 0.8), max: 0.8, r: rand(2, 5), color: "#cfeeff"
+    });
+  }
+}
+
+function addBubbles(x, y, count) {
+  for (let i = 0; i < count; i++) {
+    state.particles.push({
+      x: x + rand(-14, 14), y: y, vx: rand(-8, 8), vy: rand(-70, -30),
+      life: rand(0.5, 1.1), max: 1.1, r: rand(1.5, 4), color: "#bfe7ff", float: true
+    });
+  }
+}
+
+const addPopup = (x, y, text, color) => state.popups.push({ x, y, text, color, t: 0, life: 1.4 });
