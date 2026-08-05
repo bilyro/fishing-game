@@ -585,9 +585,12 @@ function drawShadow(f, alphaOverride, sizeOverride) {
   if (flat) ctx.scale(flip, 1); else { ctx.rotate(ang); ctx.scale(1, flip); }
   // In the water the shadow fades with depth; in a UI panel the caller passes its
   // own alpha, because panel coordinates have nothing to do with how deep it swims.
+  const baseAlpha = alphaOverride !== undefined ? alphaOverride : shadowAlpha(f.y);
+  // The Phantom reads as unmistakably bigger AND darker — not just another shadow.
+  const shAlpha = f.phantom ? Math.min(0.8, baseAlpha * 1.9) : baseAlpha;
   ctx.fillStyle = alphaOverride !== undefined
-    ? "rgba(190, 226, 255, " + alphaOverride + ")"
-    : "rgba(" + SHADOW_TINT + ", " + shadowAlpha(f.y).toFixed(3) + ")";
+    ? "rgba(190, 226, 255, " + shAlpha + ")"
+    : "rgba(" + SHADOW_TINT + ", " + shAlpha.toFixed(3) + ")";
   ctx.strokeStyle = ctx.fillStyle;
 
   const amp = H * 0.28;

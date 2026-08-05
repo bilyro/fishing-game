@@ -13,6 +13,7 @@ function startRound() {
   state.reel = null; state.banner = null; state.ink = 0;
   state.popups.length = 0; state.pulses.length = 0;
   state.cast.power = 0; state.cast.dir = 1;
+  state.phantomIn = rand(CONFIG.PHANTOM_MIN_GAP, CONFIG.PHANTOM_MAX_GAP);
   resetSkillState();
   stockLake();
   setPhase("aiming");
@@ -58,6 +59,7 @@ function tickAutoChum(dt) {
   state.pulses.push({ x: h.x, y: h.y, t: 0, big: true });
   addBubbles(h.x, h.y, 16);
   for (const f of state.fish) {
+    if (f.phantom) continue;            // never attracted, chum included
     if (Math.hypot(h.x - f.x, h.y - f.y) > CHUM_RADIUS) continue;
     f.mood = "interested";              // chum never spooks anything
     f.interestT = 0;
@@ -157,6 +159,19 @@ function jig() {
   for (const f of state.fish) {
     if (f.mood === "spooked") continue;
     const d = Math.hypot(h.x - f.x, h.y - f.y);
+
+    if (f.phantom) {
+      // Not attracted, not rolled against — that chance exists for creatures
+      // you're trying to draw in, and the phantom is never one of those.
+      if (d > CONFIG.PHANTOM_FLEE_RADIUS) continue;
+      f.mood = "spooked";
+      f.spookT = CONFIG.SPOOK_SECONDS * 2;
+      f.dir = (f.x < h.x) ? -1 : 1;
+      f.burst = f.cruise * 2.5;
+      sfxSpook();
+      continue;
+    }
+
     if (d > CONFIG.JIG_RADIUS) continue;
     if (f.mood === "interested") {
       // Over-jigging a curious fish can scare it off — that's the risk.
@@ -330,6 +345,11 @@ function updateFish(dt) {
     const f = state.fish[i];
     const s = f.species;
 
+    if (f.phantom) {
+      f.phantomLife -= dt;
+      if (f.phantomLife <= 0) { state.fish.splice(i, 1); continue; }
+    }
+
     f.burst = Math.max(0, f.burst - f.cruise * 1.6 * dt);
     f.speed = f.cruise + f.burst;
     f.jet = Math.max(0, f.jet - dt * 2.2);
@@ -408,7 +428,8 @@ function updateFish(dt) {
       clampPitch(f, 0.45);              // ~26° — a relaxed cruise
       drive = 0.85;
 
-      if (state.phase === "waiting" && Math.hypot(h.x - f.x, h.y - f.y) < gear.biteRadius()) {
+      if (!f.phantom && state.phase === "waiting" &&
+          Math.hypot(h.x - f.x, h.y - f.y) < gear.biteRadius()) {
         f.mood = "interested"; f.interestT = 0;
       }
     }
@@ -442,6 +463,7 @@ function updateFish(dt) {
     const margin = s.length + 80;
     const xMin = s.range[0] * CONFIG.VW - margin, xMax = s.range[1] * CONFIG.VW + margin;
     if (f.x < xMin || f.x > xMax) {
+      if (f.phantom) { state.fish.splice(i, 1); continue; }   // drifted through — gone
       if (f.mood === "spooked" || rng() < 0.5) {
         state.fish[i] = spawnFish(true);
       } else {
@@ -483,6 +505,18 @@ function updateEffects(dt) {
     state.unlockQueue[0].t += dt;
     if (state.unlockQueue[0].t > 3.4) state.unlockQueue.shift();
   }
+}
+
+/* The Phantom's own clock — a rare, oversized shadow with no bite, no stats,
+   and no logbook entry. Only ticks while a round is actually underway, same
+   as tickTimer, so it can never spawn while the shop or logbook is open. */
+function tickPhantom(dt) {
+  if (!state.round.started) return;
+  state.phantomIn -= dt;
+  if (state.phantomIn > 0) return;
+  state.phantomIn = rand(CONFIG.PHANTOM_MIN_GAP, CONFIG.PHANTOM_MAX_GAP);
+  if (state.fish.some(f => f.phantom)) return;   // only ever one at a time
+  state.fish.push(spawnPhantom());
 }
 
 function tickTimer(dt) {
@@ -548,6 +582,7 @@ function update(dt) {
   }
 
   tickTimer(dt);
+  tickPhantom(dt);
   const h = state.hook;
   h.cooldown = Math.max(0, h.cooldown - dt);
   h.jigT = Math.max(0, h.jigT - dt);

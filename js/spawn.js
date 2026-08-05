@@ -37,6 +37,40 @@ function spawnFish(offscreen) {
   return f;
 }
 
+/* The rare, uncatchable "big one" — see PHANTOM in js/config.js. Always enters
+   from offscreen like a distant migrant, never rolls a weight (nothing ever
+   weighs it), and carries its own lifetime so a missed one doesn't linger. */
+function spawnPhantom() {
+  const s = PHANTOM;
+  const dir = rng() < 0.5 ? -1 : 1;
+  const xMin = s.range[0] * CONFIG.VW, xMax = s.range[1] * CONFIG.VW;
+  const x = dir === 1 ? xMin - s.length - rand(20, 260) : xMax + s.length + rand(20, 260);
+  const y = rand(s.depth[0], s.depth[1]);
+  return {
+    species: s,
+    phantom: true,
+    phantomLife: CONFIG.PHANTOM_LIFETIME,
+    sizeT: 0,
+    x: x, y: y,
+    angle: dir === 1 ? 0 : Math.PI,
+    dir: dir,
+    speed: s.speed,
+    cruise: s.speed,
+    burst: 0,
+    wanderX: x, wanderY: y,
+    wanderT: rand(0.5, 3),
+    bodyPhase: rand(0, Math.PI * 2),
+    finPhase: rand(0, Math.PI * 2),
+    blink: rand(2, 7),
+    blinkT: 0,
+    jet: 0,
+    mood: "roam",
+    interestT: 0,
+    spookT: 0,
+    puff: 0
+  };
+}
+
 function stockLake() {
   state.fish.length = 0;
   for (let i = 0; i < CONFIG.FISH_COUNT; i++) state.fish.push(spawnFish(false));
