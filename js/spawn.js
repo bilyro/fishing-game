@@ -4,6 +4,7 @@
 
 function spawnFish(offscreen) {
   const s = pickSpecies();
+  const golden = !s.junk && rng() < CONFIG.GOLDEN_CHANCE;
   const dir = rng() < 0.5 ? -1 : 1;
   const xMin = s.range[0] * CONFIG.VW, xMax = s.range[1] * CONFIG.VW;
   const x = offscreen ? (dir === 1 ? xMin - s.length - rand(20, 260)
@@ -12,7 +13,8 @@ function spawnFish(offscreen) {
   const y = rand(s.depth[0], s.depth[1]);
   const f = {
     species: s,
-    kg: rollWeight(s),
+    kg: golden ? rollGoldenWeight(s) : rollWeight(s),
+    golden: golden,
     sizeT: 0,
     x: x, y: y,
     angle: dir === 1 ? 0 : Math.PI,   // heading, radians — fish turn, never snap

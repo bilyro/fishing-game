@@ -62,7 +62,10 @@ const CONFIG = {
   // Blind fishing: creatures under the surface are not drawn. All you get is the
   // disturbance they make when your lure interests them — you find out what you
   // hooked only once you start pulling it up. Set false to see the whole lake.
-  HIDE_FISH: true
+  HIDE_FISH: true,
+
+  GOLDEN_CHANCE: 0.035,    // odds any non-junk spawn rolls golden
+  GOLDEN_MULT: 2.2         // points multiplier for a golden catch
 };
 
 /* Nine catchable creatures. Each has its own silhouette, its own patch of the
@@ -187,6 +190,12 @@ const WEIGHT_BIAS = 1.7;          // >1 skews rolls toward the light end
 
 function rollWeight(s) {
   const kg = s.weight[0] + (s.weight[1] - s.weight[0]) * Math.pow(rng(), WEIGHT_BIAS);
+  return Math.round(kg * 100) / 100;
+}
+
+// Golden individuals roll the same way but skewed toward the heavy end instead.
+function rollGoldenWeight(s) {
+  const kg = s.weight[1] - (s.weight[1] - s.weight[0]) * Math.pow(rng(), WEIGHT_BIAS);
   return Math.round(kg * 100) / 100;
 }
 
@@ -321,14 +330,16 @@ const ACHIEVEMENTS = [
   { id:"geared",   name:"Well Equipped",   desc:"Max out any piece of gear.",
     test:() => UPGRADES.some(u => lvl(u.id) >= MAX_LEVEL) },
   { id:"tooled",   name:"Tooled Up",       desc:"Own all four skills.",
-    test:() => SKILLS.every(k => skillLevel(k.id) > 0) }
+    test:() => SKILLS.every(k => skillLevel(k.id) > 0) },
+  { id:"goldrush", name:"Gold Rush",       desc:"Land a golden catch.",
+    test:s => s.goldenCatches >= 1 }
 ];
 
 function blankStats() {
   return {
     rounds: 0, catches: 0, lost: 0, junk: 0, trophies: 0,
     totalKg: 0, totalPoints: 0, bestRound: 0, bestCombo: 0,
-    heaviest: 0, heaviestName: "",
+    heaviest: 0, heaviestName: "", goldenCatches: 0,
     species: {}                      // id -> { count, heaviest, kg }
   };
 }

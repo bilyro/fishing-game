@@ -173,8 +173,8 @@ function jig() {
   }
 }
 
-function resolveCatch(species, landed, title, sub, points, kg) {
-  state.banner = { title, sub, species, landed, t: 0, kg: kg };
+function resolveCatch(species, landed, title, sub, points, kg, golden) {
+  state.banner = { title, sub, species, landed, t: 0, kg: kg, golden: golden };
   if (landed) {
     state.round.score += points;
     state.round.catches.push({
@@ -193,6 +193,7 @@ function resolveCatch(species, landed, title, sub, points, kg) {
     st.totalPoints += points;
     if ((kg || 0) > st.heaviest) { st.heaviest = kg || 0; st.heaviestName = species.name; }
     if (species.junk) st.junk++;
+    if (golden) st.goldenCatches++;
     const span = species.weight[1] - species.weight[0];
     if (!species.junk && span > 0 && kg >= species.weight[0] + span * 0.82) st.trophies++;
 
@@ -663,15 +664,18 @@ function update(dt) {
 
       if (r.progress >= 1) {
         const mult = comboMult();
-        const base = pointsFor(h.fish);
+        const base = pointsFor(h.fish) * (h.fish.golden ? CONFIG.GOLDEN_MULT : 1);
         const pts = Math.round(base * (s.junk ? 1 : mult));
         const heavy = h.fish.sizeT > 0.82 ? "  ★ a monster of its kind" : "";
-        resolveCatch(s, true,
-          s.junk ? "Junk!" : (h.fish.sizeT > 0.82 ? "Trophy catch!" : "Landed!"),
+        const golden = h.fish.golden ? "  ✨ golden" : "";
+        const title = s.junk ? "Junk!"
+                    : h.fish.golden ? "✨ Golden catch!"
+                    : (h.fish.sizeT > 0.82 ? "Trophy catch!" : "Landed!");
+        resolveCatch(s, true, title,
           s.junk ? s.name + " — " + fmtKg(h.fish.kg) + " of nothing"
                  : s.name + "  ·  " + fmtKg(h.fish.kg) + "  ·  +" + pts +
-                   (mult > 1 ? "  (x" + mult + " combo)" : "") + heavy,
-          pts, h.fish.kg);
+                   (mult > 1 ? "  (x" + mult + " combo)" : "") + heavy + golden,
+          pts, h.fish.kg, h.fish.golden);
       } else if (r.strain >= 1 && !tryIronGrip()) {
         loseFish(s, "Line snapped!",
                  fmtKg(h.fish.kg) + " of " + s.name + " — too much strain", true);

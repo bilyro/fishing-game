@@ -73,9 +73,12 @@ function drawReelUI() {
   roundRect(panelX, barY - 76, panelW, barH + 122, 18); ctx.fill();
 
   const sp = state.hook.fish.species;
-  text(sp.name, panelX + panelW / 2, barY - 50, 21, "#cfe9ff", "center", 700);
+  const golden = state.hook.fish.golden;
+  text((golden ? "✨ " : "") + sp.name, panelX + panelW / 2, barY - 50,
+       21, golden ? "#ffdf6b" : "#cfe9ff", "center", 700);
   text(fmtKg(state.hook.fish.kg), panelX + panelW / 2, barY - 28, 20, "#ffffff", "center", 800);
-  text(sp.tier + "  ·  " + pointsFor(state.hook.fish) + " pts",
+  const pts = pointsFor(state.hook.fish) * (golden ? CONFIG.GOLDEN_MULT : 1);
+  text(sp.tier + "  ·  " + Math.round(pts) + " pts" + (golden ? "  (x" + CONFIG.GOLDEN_MULT + ")" : ""),
        panelX + panelW / 2, barY - 8, 17, TIER_COLOR[sp.tier], "center", 600);
 
   ctx.fillStyle = "rgba(3, 12, 24, 0.9)";
@@ -92,7 +95,8 @@ function drawReelUI() {
 
   drawCreature({
     x: barX + barW / 2, y: zoneY + zoneH / 2, dir: 1,
-    species: state.hook.fish.species, bodyPhase: state.time * 12, finPhase: state.time * 16, puff: 1
+    species: state.hook.fish.species, bodyPhase: state.time * 12, finPhase: state.time * 16, puff: 1,
+    golden: golden
   }, 0.95, Math.min(56, state.hook.fish.species.length * 0.6));
 
   const markY = barY + barH - r.marker * barH;
@@ -248,7 +252,8 @@ function drawBanner() {
 
   if (b.species) {
     drawCreature({ x: x + w - 92, y: y + h / 2, dir: -1, species: b.species,
-                   bodyPhase: state.time * 10, finPhase: state.time * 14, puff: 0 },
+                   bodyPhase: state.time * 10, finPhase: state.time * 14, puff: 0,
+                   golden: b.golden },
                  b.landed ? 1 : 0.5, Math.min(104, b.species.length));
   }
   ctx.restore();

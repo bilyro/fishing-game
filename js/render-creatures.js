@@ -72,6 +72,8 @@ function drawCreature(f, alpha, sizeOverride) {
   else { ctx.rotate(ang); ctx.scale(1, flip); }
   ctx.globalAlpha = alpha;
 
+  if (f.golden) drawGoldenGlow(L, body, alpha);
+
   switch (s.shape) {
     case "fish": {
       const amp = H * 0.30;
@@ -556,6 +558,44 @@ function drawCreature(f, alpha, sizeOverride) {
       break;
     }
   }
+
+  if (f.golden) drawGoldenSparkle(L, H, body, alpha);
+
+  ctx.restore();
+}
+
+/* Shared golden tell: a soft pulsing halo (cheap behind either the silhouette or
+   the fully-rendered creature) plus, once revealed, a couple of twinkling glints.
+   Warm enough to notice, subtle enough not to read as a number on the fish. */
+function drawGoldenGlow(L, phase, alpha) {
+  const pulse = 0.5 + Math.sin(state.time * 3 + phase) * 0.5;
+  const glowR = L * 0.95;
+  const grad = ctx.createRadialGradient(0, 0, L * 0.1, 0, 0, glowR);
+  grad.addColorStop(0, "rgba(255, 214, 90, " + (0.22 + pulse * 0.18).toFixed(3) + ")");
+  grad.addColorStop(1, "rgba(255, 214, 90, 0)");
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.arc(0, 0, glowR, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function goldenGlint(sx, sy, r) {
+  ctx.beginPath();
+  ctx.moveTo(sx, sy - r); ctx.lineTo(sx + r * 0.28, sy - r * 0.28);
+  ctx.lineTo(sx + r, sy); ctx.lineTo(sx + r * 0.28, sy + r * 0.28);
+  ctx.lineTo(sx, sy + r); ctx.lineTo(sx - r * 0.28, sy + r * 0.28);
+  ctx.lineTo(sx - r, sy); ctx.lineTo(sx - r * 0.28, sy - r * 0.28);
+  ctx.closePath(); ctx.fill();
+}
+
+function drawGoldenSparkle(L, H, phase, alpha) {
+  const tw = Math.sin(state.time * 5 + phase) * 0.5 + 0.5;
+  ctx.save();
+  ctx.globalAlpha = alpha * (0.35 + tw * 0.65);
+  ctx.fillStyle = "#fff3c4";
+  goldenGlint(L * 0.05, -H * 0.5, L * 0.05);
+  goldenGlint(-L * 0.15, H * 0.32, L * 0.035);
   ctx.restore();
 }
 
@@ -589,6 +629,8 @@ function drawShadow(f, alphaOverride, sizeOverride) {
     ? "rgba(190, 226, 255, " + alphaOverride + ")"
     : "rgba(" + SHADOW_TINT + ", " + shadowAlpha(f.y).toFixed(3) + ")";
   ctx.strokeStyle = ctx.fillStyle;
+
+  if (f.golden) drawGoldenGlow(L, body, 1);
 
   const amp = H * 0.28;
   const tailY = Math.sin(body) * amp;
@@ -849,7 +891,7 @@ function drawLineAndHook() {
     const shape = { x: h.x - 10, y: h.y + 22, dir: -1, angle: Math.PI,
                     species: h.fish.species, sizeT: h.fish.sizeT,
                     bodyPhase: state.time * 14, finPhase: state.time * 18,
-                    puff: h.fish.puff };
+                    puff: h.fish.puff, golden: h.fish.golden };
     if (!CONFIG.HIDE_FISH || state.phase === "reeling") drawCreature(shape, 1);
     else if (state.phase === "biting") drawShadow(shape);
   }
