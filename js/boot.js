@@ -144,6 +144,7 @@ state.achieved = save.achieved;
 state.session.n = save.sessions + 1;
 state.session.started = Date.now();
 state.session.lastPlayed = save.lastPlayed;
+pickSessionChallenges();
 persist();
 
 stockLake();
