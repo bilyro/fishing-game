@@ -44,7 +44,7 @@ function loadSave() {
     }
     if (d.stats) {                      // copy field by field; never trust the blob wholesale
       const S = save.stats, D = d.stats;
-      ["rounds","catches","lost","junk","trophies","totalKg","totalPoints",
+      ["rounds","catches","lost","junk","trophies","cleanCatches","totalKg","totalPoints",
        "bestRound","bestCombo","heaviest"].forEach(function (k) {
         if (Number.isFinite(D[k]) && D[k] > 0) S[k] = D[k];
       });

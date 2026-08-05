@@ -173,7 +173,7 @@ function jig() {
   }
 }
 
-function resolveCatch(species, landed, title, sub, points, kg) {
+function resolveCatch(species, landed, title, sub, points, kg, clean) {
   state.banner = { title, sub, species, landed, t: 0, kg: kg };
   if (landed) {
     state.round.score += points;
@@ -193,6 +193,7 @@ function resolveCatch(species, landed, title, sub, points, kg) {
     st.totalPoints += points;
     if ((kg || 0) > st.heaviest) { st.heaviest = kg || 0; st.heaviestName = species.name; }
     if (species.junk) st.junk++;
+    if (clean) st.cleanCatches++;
     const span = species.weight[1] - species.weight[0];
     if (!species.junk && span > 0 && kg >= species.weight[0] + span * 0.82) st.trophies++;
 
@@ -245,7 +246,8 @@ function startReel(fish) {
     zoneSpeed: zs, baseSpeed: zs,
     pull: gear.pull(s.pull * (1 - 0.15 * t)), grip: gear.grip(s.grip * (1 + 0.15 * t)),
     progress: 0, strain: 0, inZoneT: 0,
-    lungeIn: s.lungeEvery, lungeT: 0, flash: 0
+    lungeIn: s.lungeEvery, lungeT: 0, flash: 0,
+    neverStrained: true
   };
   setPhase("reeling");
 }
@@ -658,20 +660,22 @@ function update(dt) {
         r.strain = Math.max(0, r.strain - (CONFIG.STRAIN_RECOVER / r.grip) * dt);
       } else if (state.effects.grip <= 0) {          // Iron Grip's grace period
         r.strain = Math.min(1, r.strain + CONFIG.STRAIN_RATE * r.grip * dt);
+        if (r.strain > 0.01) r.neverStrained = false;
       }
       h.y = lerp(h.targetY, CONFIG.WATER_TOP + 30, r.progress);
 
       if (r.progress >= 1) {
         const mult = comboMult();
         const base = pointsFor(h.fish);
-        const pts = Math.round(base * (s.junk ? 1 : mult));
+        const clean = r.neverStrained && !s.junk;
+        const pts = Math.round(base * (s.junk ? 1 : mult) * (clean ? CONFIG.CLEAN_CATCH_MULT : 1));
         const heavy = h.fish.sizeT > 0.82 ? "  ★ a monster of its kind" : "";
         resolveCatch(s, true,
           s.junk ? "Junk!" : (h.fish.sizeT > 0.82 ? "Trophy catch!" : "Landed!"),
           s.junk ? s.name + " — " + fmtKg(h.fish.kg) + " of nothing"
                  : s.name + "  ·  " + fmtKg(h.fish.kg) + "  ·  +" + pts +
-                   (mult > 1 ? "  (x" + mult + " combo)" : "") + heavy,
-          pts, h.fish.kg);
+                   (mult > 1 ? "  (x" + mult + " combo)" : "") + (clean ? "  ✓ clean catch" : "") + heavy,
+          pts, h.fish.kg, clean);
       } else if (r.strain >= 1 && !tryIronGrip()) {
         loseFish(s, "Line snapped!",
                  fmtKg(h.fish.kg) + " of " + s.name + " — too much strain", true);
