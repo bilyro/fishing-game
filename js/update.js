@@ -174,6 +174,7 @@ function jig() {
       // Not attracted, not rolled against — that chance exists for creatures
       // you're trying to draw in, and the phantom is never one of those.
       if (d > CONFIG.PHANTOM_FLEE_RADIUS) continue;
+      if (f.mood !== "spooked") state.stats.phantomsSpooked++;
       f.mood = "spooked";
       f.spookT = CONFIG.SPOOK_SECONDS * 2;
       f.dir = (f.x < h.x) ? -1 : 1;
