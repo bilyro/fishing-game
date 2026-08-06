@@ -50,6 +50,7 @@ const state = {
   newRecord: false,
   helpOpen: false,               // H overlay — freezes the round while it is up
   logOpen: false,                // L overlay — the logbook, also freezes the round
+  logTab: "creatures",           // which logbook tab is showing — resets on every open
   stats: blankStats(),           // lifetime record of everything landed
   achieved: {},                  // achievement id -> true
   unlockQueue: [],               // achievements waiting to be toasted

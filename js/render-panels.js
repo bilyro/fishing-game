@@ -80,6 +80,14 @@ function titleShopRect() {
   return { x: cx - 124, y: 676, w: 248, h: 40 };
 }
 
+/* Same reasoning as titleShopRect(): one rect for the logbook tab bar, shared
+   by drawLogbookHeader() and the pointerdown hit test. */
+function logbookTabRect(tab) {
+  const w = 190, h = 34, gap = 14;
+  const x = tab === "achievements" ? 56 + w + gap : 56;
+  return { x: x, y: 98, w: w, h: h };
+}
+
 function drawTitle() {
   if (state.phase !== "ready") return;
   ctx.fillStyle = "rgba(3, 10, 20, 0.72)";

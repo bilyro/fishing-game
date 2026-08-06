@@ -1,24 +1,22 @@
 "use strict";
 
 /* ------------------------------ LOGBOOK --------------------------------- */
-/* Left column: every creature, how many you have landed and your personal best
-   weight for it. Right column: lifetime totals and the achievement grid. Species
-   you have never landed stay as a silhouette with a "?" — the logbook is itself
-   something to fill in.                                                       */
+/* Two full-screen tabs, switched with the tab bar under the header (state.logTab).
+   CREATURES: every species, how many you have landed and your personal best
+   weight for it — never-landed species stay as a silhouette with a "?", the
+   logbook is itself something to fill in. ACHIEVEMENTS: lifetime totals plus
+   the achievement grid, since both are about lifetime accomplishment.        */
 
-function drawLogbook() {
-  if (!state.logOpen) return;
+const LOGBOOK_BODY_TOP = 140, LOGBOOK_BODY_BOTTOM = 700;
+const LOGBOOK_LEFT = 56, LOGBOOK_RIGHT = CONFIG.VW - 56;
+
+function drawLogbookHeader() {
   const st = state.stats;
-
-  ctx.fillStyle = "#04090f";                 // opaque, same reason
-  ctx.fillRect(0, 0, CONFIG.VW, CONFIG.VH);
 
   text("LOGBOOK", 56, 62, 38, "#ffffff", "left", 800);
   text(st.catches + " landed  ·  " + st.lost + " lost  ·  " + st.rounds + " rounds fished",
        56, 88, 17, "rgba(207,233,255,0.7)", "left", 500);
 
-  // On the same baseline as the totals: below it the species panel starts at
-  // y = 104 and would paint straight over it.
   const ses = state.session;
   const sessionLine = "   ·   this session: " + ses.catches + " landed, " + ses.points + " pts";
   font(17, 500);
@@ -31,51 +29,93 @@ function drawLogbook() {
        CONFIG.VW - 56, 88, 15,
        storageOK ? "rgba(207,233,255,0.5)" : "#ff9d9d", "right", 600);
 
-  // ---- species table ----
-  const colX = 56, colW = 660;
-  ctx.fillStyle = "rgba(8, 22, 40, 0.85)";
-  roundRect(colX, 104, colW, 596, 16); ctx.fill();
-  ctx.strokeStyle = "rgba(190,233,255,0.22)"; ctx.lineWidth = 2;
-  roundRect(colX, 104, colW, 596, 16); ctx.stroke();
+  ["creatures", "achievements"].forEach(function (tab) {
+    const r = logbookTabRect(tab);
+    const active = state.logTab === tab;
+    ctx.fillStyle = active ? "rgba(255,223,107,0.14)" : "rgba(10,22,36,0.6)";
+    roundRect(r.x, r.y, r.w, r.h, 10); ctx.fill();
+    ctx.strokeStyle = active ? "#ffdf6b" : "rgba(190,233,255,0.22)";
+    ctx.lineWidth = active ? 3 : 1.5;
+    roundRect(r.x, r.y, r.w, r.h, 10); ctx.stroke();
+    text(tab === "creatures" ? "CREATURES" : "ACHIEVEMENTS", r.x + r.w / 2, r.y + r.h / 2 + 6,
+         16, active ? "#ffdf6b" : "rgba(207,233,255,0.55)", "center", active ? 800 : 600);
+  });
 
-  text("CAUGHT",   colX + 470, 130, 14, "rgba(207,233,255,0.55)", "center", 700);
-  text("HEAVIEST", colX + 580, 130, 14, "rgba(207,233,255,0.55)", "center", 700);
+  const pulse = 0.55 + Math.sin(state.time * 3) * 0.45;
+  ctx.save(); ctx.globalAlpha = pulse;
+  text("L or tap to close", CONFIG.VW - 56, 62, 19, "#ffffff", "right", 700);
+  ctx.restore();
+}
 
-  // Real creatures by value, junk last — the boot is not the headline act.
+/* Real creatures by value, junk last — the boot is not the headline act. Split
+   down the middle into two side-by-side columns so a growing roster adds rows
+   to both at once instead of stretching one long list. */
+function drawLogbookCreatures() {
+  const st = state.stats;
   const list = SPECIES.slice().sort(function (a, b) {
     if (a.junk !== b.junk) return a.junk ? 1 : -1;
     return a.points - b.points;
   });
-  // Row spacing shrinks to fit the roster within the panel — 34px was tuned for
-  // 16 species; the same formula keeps that exact spacing at 16 and only
-  // compresses once the roster grows past it, so old screenshots stay accurate.
-  const rowH = Math.min(34, (686 - 152) / Math.max(1, list.length - 1));
-  const iconCap = rowH * (46 / 34);
-  list.forEach(function (sp, i) {
-    const rec = st.species[sp.id] || { count: 0, heaviest: 0 };
-    const got = rec.count > 0;
-    const ry = 152 + i * rowH;
+  const half = Math.ceil(list.length / 2);
+  const groups = [list.slice(0, half), list.slice(half)];
 
-    const shape = { x: colX + 62, y: ry, dir: 1, species: sp, sizeT: 0.5,
-                    bodyPhase: state.time * 2 + i, finPhase: state.time * 3 + i, puff: 0 };
-    if (got) drawCreature(shape, 1, Math.min(iconCap, sp.length * 0.5));
-    // never landed — a shape you have yet to name
-    else drawShadow(shape, 0.22, Math.min(iconCap, sp.length * 0.5));
+  const gap = 28, colW = (LOGBOOK_RIGHT - LOGBOOK_LEFT - gap) / 2;
+  const cols = [LOGBOOK_LEFT, LOGBOOK_LEFT + colW + gap];
+  const rowsTop = LOGBOOK_BODY_TOP + 54, rowsBottom = LOGBOOK_BODY_BOTTOM - 6;
+  const maxRows = Math.max(groups[0].length, groups[1].length);
+  // 46px is the comfortable spacing this layout is designed for; it only
+  // starts compressing once a column needs more rows than that leaves room for.
+  const rowH = Math.min(46, (rowsBottom - rowsTop) / Math.max(1, maxRows - 1));
+  // Icons scale with the row spacing itself, capped just past it — at the ideal
+  // 46px this reads the same as before; once rows compress under a much bigger
+  // roster the icons shrink with them instead of bleeding into the next row.
+  const iconCap = rowH * 1.05;
 
-    text(got ? sp.name : "? ? ?", colX + 108, ry + 6, 17,
-         got ? "#ffffff" : "rgba(207,233,255,0.35)", "left", got ? 600 : 500);
-    text(got ? String(rec.count) : "—", colX + 470, ry + 6, 17,
-         got ? "#7ce8a4" : "rgba(207,233,255,0.3)", "center", 700);
-    text(got ? fmtKg(rec.heaviest) : "—", colX + 580, ry + 6, 16,
-         got ? "#ffdf6b" : "rgba(207,233,255,0.3)", "center", 600);
+  groups.forEach(function (group, gi) {
+    const colX = cols[gi];
+    ctx.fillStyle = "rgba(8, 22, 40, 0.85)";
+    roundRect(colX, LOGBOOK_BODY_TOP, colW, LOGBOOK_BODY_BOTTOM - LOGBOOK_BODY_TOP, 16); ctx.fill();
+    ctx.strokeStyle = "rgba(190,233,255,0.22)"; ctx.lineWidth = 2;
+    roundRect(colX, LOGBOOK_BODY_TOP, colW, LOGBOOK_BODY_BOTTOM - LOGBOOK_BODY_TOP, 16); ctx.stroke();
+
+    text("CAUGHT",   colX + 406, LOGBOOK_BODY_TOP + 30, 14, "rgba(207,233,255,0.55)", "center", 700);
+    text("HEAVIEST", colX + 500, LOGBOOK_BODY_TOP + 30, 14, "rgba(207,233,255,0.55)", "center", 700);
+
+    group.forEach(function (sp, i) {
+      const rec = st.species[sp.id] || { count: 0, heaviest: 0 };
+      const got = rec.count > 0;
+      const ry = rowsTop + i * rowH;
+
+      const shape = { x: colX + 54, y: ry, dir: 1, species: sp, sizeT: 0.5,
+                      bodyPhase: state.time * 2 + i, finPhase: state.time * 3 + i, puff: 0 };
+      if (got) drawCreature(shape, 1, Math.min(iconCap, sp.length * 0.5));
+      // never landed — a shape you have yet to name
+      else drawShadow(shape, 0.22, Math.min(iconCap, sp.length * 0.5));
+
+      text(got ? sp.name : "? ? ?", colX + 94, ry + 6, 17,
+           got ? "#ffffff" : "rgba(207,233,255,0.35)", "left", got ? 600 : 500);
+      text(got ? String(rec.count) : "—", colX + 406, ry + 6, 17,
+           got ? "#7ce8a4" : "rgba(207,233,255,0.3)", "center", 700);
+      text(got ? fmtKg(rec.heaviest) : "—", colX + 500, ry + 6, 16,
+           got ? "#ffdf6b" : "rgba(207,233,255,0.3)", "center", 600);
+    });
   });
+}
 
-  // ---- totals ----
-  const rx = 752, rw = CONFIG.VW - rx - 56;
+/* Personal records as a strip across the top, then the achievement grid
+   filling the rest of the tab at full width — both are lifetime accomplishment,
+   so they now share one screen instead of a cramped side panel each. */
+function drawLogbookAchievements(achievements) {
+  const st = state.stats;
+  const list = achievements || ACHIEVEMENTS;
+  const stripTop = LOGBOOK_BODY_TOP, stripH = 140;
+  const stripW = LOGBOOK_RIGHT - LOGBOOK_LEFT;
+
   ctx.fillStyle = "rgba(8, 22, 40, 0.85)";
-  roundRect(rx, 104, rw, 260, 16); ctx.fill();
+  roundRect(LOGBOOK_LEFT, stripTop, stripW, stripH, 16); ctx.fill();
   ctx.strokeStyle = "rgba(190,233,255,0.22)"; ctx.lineWidth = 2;
-  roundRect(rx, 104, rw, 260, 16); ctx.stroke();
+  roundRect(LOGBOOK_LEFT, stripTop, stripW, stripH, 16); ctx.stroke();
+  text("PERSONAL RECORDS", LOGBOOK_LEFT + 22, stripTop + 28, 16, "rgba(207,233,255,0.6)", "left", 700);
 
   const rows = [
     ["Heaviest ever", st.heaviest > 0 ? st.heaviestName + "  " + fmtKg(st.heaviest) : "—"],
@@ -87,24 +127,30 @@ function drawLogbook() {
     ["Longest fight", st.longestFight > 0 ? st.longestFightName + "  " + st.longestFight.toFixed(1) + "s" : "—"],
     ["Fastest clean catch", st.fastestClean > 0 ? st.fastestCleanName + "  " + st.fastestClean.toFixed(1) + "s" : "—"]
   ];
+  const gCols = 4, gGap = 16;
+  const cellW = (stripW - 44 - (gCols - 1) * gGap) / gCols;
+  const cellTop = stripTop + 44, cellH = (stripH - 44 - 12 - gGap) / 2;
   rows.forEach(function (r, i) {
-    text(r[0], rx + 22, 140 + i * 28, 16, "rgba(207,233,255,0.65)", "left", 500);
-    text(r[1], rx + rw - 22, 140 + i * 28, 16, "#ffffff", "right", 700);
+    const cx = LOGBOOK_LEFT + 22 + (i % gCols) * (cellW + gGap);
+    const cy = cellTop + Math.floor(i / gCols) * (cellH + gGap);
+    text(r[0], cx, cy + 14, 12, "rgba(207,233,255,0.55)", "left", 600);
+    text(r[1], cx, cy + 36, 18, "#ffffff", "left", 700);
   });
 
-  // ---- achievements ----
-  text("ACHIEVEMENTS  " + achievedCount() + " / " + ACHIEVEMENTS.length,
-       rx, 396, 20, "#ffffff", "left", 800);
+  const gridTop = stripTop + stripH + 34, gridBottom = LOGBOOK_BODY_BOTTOM;
+  text("ACHIEVEMENTS  " + list.filter(function (a) { return state.achieved[a.id]; }).length +
+       " / " + list.length, LOGBOOK_LEFT, gridTop - 14, 20, "#ffffff", "left", 800);
 
-  // Two columns, sized so the whole set fits above the panel's bottom edge.
-  const cols = 2, rowsN = Math.ceil(ACHIEVEMENTS.length / cols);
-  const top = 408, bottom = 700, gap = 6;
-  const ch = Math.min(56, (bottom - top - (rowsN - 1) * gap) / rowsN);
-  const cw = (rw - 12) / cols;
+  const cols = 3, rowsN = Math.ceil(list.length / cols), gap = 10;
+  const rowsTop = gridTop + 14;
+  // 60px is the comfortable card height this grid is designed for; only a
+  // roster far beyond today's 18 achievements would push it below that.
+  const ch = Math.min(60, (gridBottom - rowsTop - (rowsN - 1) * gap) / rowsN);
+  const cw = (stripW - (cols - 1) * 12) / cols;
 
-  ACHIEVEMENTS.forEach(function (a, i) {
-    const ax = rx + (i % cols) * (cw + 12);
-    const ay = top + Math.floor(i / cols) * (ch + gap);
+  list.forEach(function (a, i) {
+    const ax = LOGBOOK_LEFT + (i % cols) * (cw + 12);
+    const ay = rowsTop + Math.floor(i / cols) * (ch + gap);
     const got = !!state.achieved[a.id];
 
     ctx.fillStyle = got ? "rgba(124, 232, 164, 0.14)" : "rgba(10, 22, 36, 0.7)";
@@ -115,17 +161,29 @@ function drawLogbook() {
 
     ctx.save();
     ctx.globalAlpha = got ? 1 : 0.45;
-    text(got ? "★" : "☆", ax + 17, ay + ch / 2 + 5, 17,
+    text(got ? "★" : "☆", ax + 20, ay + ch / 2 + 5, 18,
          got ? "#ffdf6b" : "rgba(207,233,255,0.4)", "center", 800);
-    text(a.name, ax + 32, ay + 18, 14, got ? "#ffffff" : "rgba(207,233,255,0.6)", "left", 700);
-    text(a.desc, ax + 32, ay + 34, 11.5, "rgba(216,232,246,0.7)", "left", 500);
+    // Below a legible floor there is no room for both lines — show the name
+    // only rather than letting it collide with the description below it.
+    if (ch >= 40) {
+      text(a.name, ax + 38, ay + ch / 2 - 8, 15, got ? "#ffffff" : "rgba(207,233,255,0.6)", "left", 700);
+      text(a.desc, ax + 38, ay + ch / 2 + 11, 12, "rgba(216,232,246,0.7)", "left", 500);
+    } else {
+      text(a.name, ax + 38, ay + ch / 2 + 5, 14, got ? "#ffffff" : "rgba(207,233,255,0.6)", "left", 700);
+    }
     ctx.restore();
   });
+}
 
-  const pulse = 0.55 + Math.sin(state.time * 3) * 0.45;
-  ctx.save(); ctx.globalAlpha = pulse;
-  text("L or tap to close", CONFIG.VW - 56, 62, 19, "#ffffff", "right", 700);
-  ctx.restore();
+function drawLogbook() {
+  if (!state.logOpen) return;
+
+  ctx.fillStyle = "#04090f";                 // opaque, same reason
+  ctx.fillRect(0, 0, CONFIG.VW, CONFIG.VH);
+
+  drawLogbookHeader();
+  if (state.logTab === "achievements") drawLogbookAchievements();
+  else drawLogbookCreatures();
 }
 
 /* A short toast when something unlocks mid-round, so you never miss it. */
