@@ -52,6 +52,29 @@ function drawHowToPanel(x, y, w, titleText) {
   return h;
 }
 
+// Columns grow (up to 6) to keep the roster at ~4 rows as species are added,
+// so everything drawn below it in drawTitle() never has to be re-tuned by
+// hand again — it was fixed at 4 columns/4 rows once, and the Deep Channel's
+// 4 extra species pushed it to 5 rows, running the fixed text below straight
+// into the grid.
+function rosterCols() {
+  const n = SPECIES.filter(function (s) { return !s.junk; }).length;
+  return clamp(Math.ceil(n / 4), 4, 6);
+}
+
+function rosterStep(cols) {
+  return Math.min(118, 480 / (cols - 1));
+}
+
+// Same formula drawRoster() uses internally for its own caption line — kept
+// as one function so titleShopRect() and drawTitle() can position everything
+// below the grid relative to wherever it actually ended, at any species count.
+function rosterCaptionY(cy, rowGap) {
+  const n = SPECIES.filter(function (s) { return !s.junk; }).length;
+  const rows = Math.ceil(n / rosterCols());
+  return cy + (rows - 1) * rowGap + 92;
+}
+
 function drawRoster(cx, cy, perRow, step, rowGap) {
   const shown = SPECIES.filter(function (s) { return !s.junk; })
                        .sort(function (a, b) { return a.points - b.points; });
@@ -69,15 +92,15 @@ function drawRoster(cx, cy, perRow, step, rowGap) {
     text(s.tier, x, y + 50, 13, TIER_COLOR[s.tier], "center", 600);
     text(s.weight[0] + "–" + s.weight[1] + "kg", x, y + 65, 12, "rgba(207,233,255,0.5)", "center", 500);
   });
-  const rows = Math.ceil(shown.length / cols);
   text("heavier fish fight harder and pay more — weight is rolled per catch",
-       cx, cy + (rows - 1) * rg + 92, 17, "rgba(207,233,255,0.65)", "center", 500);
+       cx, rosterCaptionY(cy, rg), 17, "rgba(207,233,255,0.65)", "center", 500);
 }
 
 /* One rect, used by both the drawing and the tap test, so they cannot disagree. */
 function titleShopRect() {
   const cx = 46 + 660 + (CONFIG.VW - 46 - 660 - 46) / 2 + 8;
-  return { x: cx - 124, y: 676, w: 248, h: 40 };
+  const capY = rosterCaptionY(206, 88);
+  return { x: cx - 124, y: capY + 114, w: 248, h: 40 };
 }
 
 /* Same reasoning as titleShopRect(): one rect for the logbook tab bar, shared
@@ -101,21 +124,23 @@ function drawTitle() {
 
   const cx = 46 + panelW + (CONFIG.VW - 46 - panelW - 46) / 2 + 8;   // centre of the right column
   text("WHAT MIGHT BE DOWN THERE", cx, 172, 24, "#ffffff", "center", 800);
-  drawRoster(cx, 206, 4, 118, 88);
+  const rCols = rosterCols();
+  drawRoster(cx, 206, rCols, rosterStep(rCols), 88);
+  const capY = rosterCaptionY(206, 88);
 
   text("You cannot see them swimming — you find out what you hooked when you pull.",
-       cx, 588, 15, "rgba(207,233,255,0.62)", "center", 500);
+       cx, capY + 26, 15, "rgba(207,233,255,0.62)", "center", 500);
   text("Land catches back to back for a combo, up to x" + CONFIG.COMBO_MAX + ".",
-       cx, 612, 17, "#ffdf6b", "center", 600);
+       cx, capY + 50, 17, "#ffdf6b", "center", 600);
 
   if (state.best > 0) text("Best " + state.best +
     (state.heaviest > 0 ? "   ·   heaviest " + fmtKg(state.heaviest) : "") +
     (state.stats.bestCatchPoints > 0 ? "   ·   top catch " + state.stats.bestCatchPoints + " pts" : ""),
-    cx, 638, 16, "#ffdf6b", "center", 700);
+    cx, capY + 76, 16, "#ffdf6b", "center", 700);
 
   const pulse = 0.55 + Math.sin(state.time * 3) * 0.45;
   ctx.save(); ctx.globalAlpha = pulse;
-  text("Press SPACE or tap to start", cx, 664, 24, "#ffffff", "center", 800);
+  text("Press SPACE or tap to start", cx, capY + 102, 24, "#ffffff", "center", 800);
   ctx.restore();
 
   // Spend your coins before a round, not only after one.
