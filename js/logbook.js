@@ -46,16 +46,21 @@ function drawLogbook() {
     if (a.junk !== b.junk) return a.junk ? 1 : -1;
     return a.points - b.points;
   });
+  // Row spacing shrinks to fit the roster within the panel — 34px was tuned for
+  // 16 species; the same formula keeps that exact spacing at 16 and only
+  // compresses once the roster grows past it, so old screenshots stay accurate.
+  const rowH = Math.min(34, (686 - 152) / Math.max(1, list.length - 1));
+  const iconCap = rowH * (46 / 34);
   list.forEach(function (sp, i) {
     const rec = st.species[sp.id] || { count: 0, heaviest: 0 };
     const got = rec.count > 0;
-    const ry = 152 + i * 34;
+    const ry = 152 + i * rowH;
 
     const shape = { x: colX + 62, y: ry, dir: 1, species: sp, sizeT: 0.5,
                     bodyPhase: state.time * 2 + i, finPhase: state.time * 3 + i, puff: 0 };
-    if (got) drawCreature(shape, 1, Math.min(46, sp.length * 0.5));
+    if (got) drawCreature(shape, 1, Math.min(iconCap, sp.length * 0.5));
     // never landed — a shape you have yet to name
-    else drawShadow(shape, 0.22, Math.min(46, sp.length * 0.5));
+    else drawShadow(shape, 0.22, Math.min(iconCap, sp.length * 0.5));
 
     text(got ? sp.name : "? ? ?", colX + 108, ry + 6, 17,
          got ? "#ffffff" : "rgba(207,233,255,0.35)", "left", got ? 600 : 500);
