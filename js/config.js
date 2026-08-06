@@ -372,6 +372,8 @@ function blankStats() {
     rounds: 0, catches: 0, lost: 0, junk: 0, trophies: 0, cleanCatches: 0,
     totalKg: 0, totalPoints: 0, bestRound: 0, bestCombo: 0,
     heaviest: 0, heaviestName: "", goldenCatches: 0,
+    bestCatchPoints: 0, bestCatchName: "", longestFight: 0, longestFightName: "",
+    fastestClean: 0, fastestCleanName: "",
     species: {}                      // id -> { count, heaviest, kg }
   };
 }

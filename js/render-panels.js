@@ -101,8 +101,9 @@ function drawTitle() {
        cx, 612, 17, "#ffdf6b", "center", 600);
 
   if (state.best > 0) text("Best " + state.best +
-    (state.heaviest > 0 ? "   ·   heaviest " + fmtKg(state.heaviest) : ""),
-    cx, 638, 18, "#ffdf6b", "center", 700);
+    (state.heaviest > 0 ? "   ·   heaviest " + fmtKg(state.heaviest) : "") +
+    (state.stats.bestCatchPoints > 0 ? "   ·   top catch " + state.stats.bestCatchPoints + " pts" : ""),
+    cx, 638, 16, "#ffdf6b", "center", 700);
 
   const pulse = 0.55 + Math.sin(state.time * 3) * 0.45;
   ctx.save(); ctx.globalAlpha = pulse;

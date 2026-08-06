@@ -45,10 +45,14 @@ function loadSave() {
     if (d.stats) {                      // copy field by field; never trust the blob wholesale
       const S = save.stats, D = d.stats;
       ["rounds","catches","lost","junk","trophies","cleanCatches","totalKg","totalPoints",
-       "bestRound","bestCombo","heaviest","goldenCatches"].forEach(function (k) {
+       "bestRound","bestCombo","heaviest","goldenCatches",
+       "bestCatchPoints","longestFight","fastestClean"].forEach(function (k) {
         if (Number.isFinite(D[k]) && D[k] > 0) S[k] = D[k];
       });
       if (typeof D.heaviestName === "string") S.heaviestName = D.heaviestName.slice(0, 40);
+      if (typeof D.bestCatchName === "string") S.bestCatchName = D.bestCatchName.slice(0, 40);
+      if (typeof D.longestFightName === "string") S.longestFightName = D.longestFightName.slice(0, 40);
+      if (typeof D.fastestCleanName === "string") S.fastestCleanName = D.fastestCleanName.slice(0, 40);
       if (D.species) {
         for (const sp of SPECIES) {
           const r = D.species[sp.id];
