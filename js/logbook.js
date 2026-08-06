@@ -68,16 +68,19 @@ function drawLogbook() {
   // ---- totals ----
   const rx = 752, rw = CONFIG.VW - rx - 56;
   ctx.fillStyle = "rgba(8, 22, 40, 0.85)";
-  roundRect(rx, 104, rw, 176, 16); ctx.fill();
+  roundRect(rx, 104, rw, 260, 16); ctx.fill();
   ctx.strokeStyle = "rgba(190,233,255,0.22)"; ctx.lineWidth = 2;
-  roundRect(rx, 104, rw, 176, 16); ctx.stroke();
+  roundRect(rx, 104, rw, 260, 16); ctx.stroke();
 
   const rows = [
     ["Heaviest ever", st.heaviest > 0 ? st.heaviestName + "  " + fmtKg(st.heaviest) : "—"],
     ["Total weight landed", fmtKg(st.totalKg)],
     ["Best round", String(st.bestRound)],
     ["Best combo", "x" + (st.bestCombo || 1)],
-    ["Junk hauled up", String(st.junk)]
+    ["Junk hauled up", String(st.junk)],
+    ["Best single catch", st.bestCatchPoints > 0 ? st.bestCatchName + "  " + st.bestCatchPoints + " pts" : "—"],
+    ["Longest fight", st.longestFight > 0 ? st.longestFightName + "  " + st.longestFight.toFixed(1) + "s" : "—"],
+    ["Fastest clean catch", st.fastestClean > 0 ? st.fastestCleanName + "  " + st.fastestClean.toFixed(1) + "s" : "—"]
   ];
   rows.forEach(function (r, i) {
     text(r[0], rx + 22, 140 + i * 28, 16, "rgba(207,233,255,0.65)", "left", 500);
@@ -86,11 +89,11 @@ function drawLogbook() {
 
   // ---- achievements ----
   text("ACHIEVEMENTS  " + achievedCount() + " / " + ACHIEVEMENTS.length,
-       rx, 312, 20, "#ffffff", "left", 800);
+       rx, 396, 20, "#ffffff", "left", 800);
 
   // Two columns, sized so the whole set fits above the panel's bottom edge.
   const cols = 2, rowsN = Math.ceil(ACHIEVEMENTS.length / cols);
-  const top = 324, bottom = 700, gap = 6;
+  const top = 408, bottom = 700, gap = 6;
   const ch = Math.min(56, (bottom - top - (rowsN - 1) * gap) / rowsN);
   const cw = (rw - 12) / cols;
 
