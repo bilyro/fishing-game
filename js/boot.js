@@ -55,13 +55,22 @@ window.addEventListener("keydown", function (e) {
   else if (e.code === "KeyS" && state.phase === "ready" && !state.helpOpen && !state.logOpen) {
     e.preventDefault(); ensureAudio(); openShop(false);
   }
+  // The logbook has no lure to steer while it's open, so arrow keys flip its
+  // tab instead. Checked first, or the movement branch below would swallow it
+  // and also leave input.dx/stepX set for whenever the round resumes.
+  else if   ((e.code === "ArrowLeft" || e.code === "ArrowRight") && state.logOpen) {
+    e.preventDefault(); state.logTab = state.logTab === "creatures" ? "achievements" : "creatures";
+  }
   else if   (e.code === "ArrowUp"    || e.code === "KeyW") { e.preventDefault(); input.dy = -1; if (!e.repeat) input.stepY = -1; }
   else if   (e.code === "ArrowDown"  || e.code === "KeyS") { e.preventDefault(); input.dy =  1; if (!e.repeat) input.stepY =  1; }
   else if   (e.code === "ArrowLeft"  || e.code === "KeyA") { e.preventDefault(); input.dx = -1; if (!e.repeat) input.stepX = -1; }
   else if   (e.code === "ArrowRight" || e.code === "KeyD") { e.preventDefault(); input.dx =  1; if (!e.repeat) input.stepX =  1; }
   else if   (e.code === "KeyM") { audio.muted = !audio.muted; }
   else if   (e.code === "KeyH" || e.code === "Slash") { state.helpOpen = !state.helpOpen; state.logOpen = false; }
-  else if   (e.code === "KeyL") { state.logOpen = !state.logOpen; state.helpOpen = false; }
+  else if   (e.code === "KeyL") {
+    state.logOpen = !state.logOpen; state.helpOpen = false;
+    if (state.logOpen) state.logTab = "creatures";     // always open on the same tab
+  }
 });
 
 window.addEventListener("keyup", function (e) {
@@ -78,6 +87,13 @@ canvas.addEventListener("pointerdown", function (e) {
   tryLockLandscape();
   const v = toVirtual(e.clientX, e.clientY);
   input.px = v.x; input.py = v.y;
+  if (state.logOpen) {
+    const hit = ["creatures", "achievements"].find(function (tab) {
+      const r = logbookTabRect(tab);
+      return v.x >= r.x && v.x <= r.x + r.w && v.y >= r.y && v.y <= r.y + r.h;
+    });
+    if (hit) { state.logTab = hit; return; }   // tapping a tab switches it, not closes the logbook
+  }
   if (state.phase === "shop") {
     const card = shopCardAt(v.x, v.y);
     if (card >= 0) state.shopSel = card;      // click a card to select, press to take it
