@@ -149,7 +149,8 @@ function drawEffects() {
   }
 }
 
-const CHIP = { x: 30, y: 186, w: 176, h: 38, gap: 6 };
+// Sits below the challenge chips, in the same left column — see CHAL_CHIP.
+const CHIP = { x: 30, y: 278, w: 176, h: 38, gap: 6 };
 
 function chipRect(i) {
   return { x: CHIP.x, y: CHIP.y + i * (CHIP.h + CHIP.gap), w: CHIP.w, h: CHIP.h };
@@ -200,9 +201,12 @@ function drawSkillChips() {
   });
 }
 
-// Column sits beside the skill chips, at the same top y so it never grows
-// down into the steering pad (bottom-left) or the reel panel (top-right).
-const CHAL_CHIP = { x: 216, y: 186, w: 236, h: 38, gap: 6 };
+// Stacked above the skill chips in the same left column, not beside them —
+// x:216 used to sit inside the cast-preview arc's path (it lands anywhere
+// from CAST_MIN_X=400 rightward), which is why it read as misplaced during
+// aiming. The left column stays clear of that arc, the steering pad
+// (bottom-left) and the reel panel (right side) at any skill/challenge count.
+const CHAL_CHIP = { x: 30, y: 186, w: 176, h: 38, gap: 6 };
 
 function chalChipRect(i) {
   return { x: CHAL_CHIP.x, y: CHAL_CHIP.y + i * (CHAL_CHIP.h + CHAL_CHIP.gap), w: CHAL_CHIP.w, h: CHAL_CHIP.h };
