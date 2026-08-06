@@ -87,12 +87,22 @@ canvas.addEventListener("pointerdown", function (e) {
   tryLockLandscape();
   const v = toVirtual(e.clientX, e.clientY);
   input.px = v.x; input.py = v.y;
+  // Both overlays sit on top of whatever phase is underneath (often the title
+  // screen) and must swallow every click themselves — falling through used to
+  // let a miss also set input.hitTitleShop / hit the steering pad underneath,
+  // which then fired on some *later* click once the overlay had already closed.
   if (state.logOpen) {
     const hit = ["creatures", "achievements"].find(function (tab) {
       const r = logbookTabRect(tab);
       return v.x >= r.x && v.x <= r.x + r.w && v.y >= r.y && v.y <= r.y + r.h;
     });
-    if (hit) { state.logTab = hit; return; }   // tapping a tab switches it, not closes the logbook
+    if (hit) state.logTab = hit;               // tapping a tab switches it, not closes the logbook
+    else { input.pressed = true; input.justPressed = true; }
+    return;
+  }
+  if (state.helpOpen) {
+    input.pressed = true; input.justPressed = true;
+    return;
   }
   if (state.phase === "shop") {
     const card = shopCardAt(v.x, v.y);
