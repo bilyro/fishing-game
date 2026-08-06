@@ -78,6 +78,8 @@ const CONFIG = {
 
   CHALLENGE_REWARD: 40,    // coins paid the instant a session challenge completes
 
+  CHANNEL_COST: 400,       // one-time shop unlock price for the Deep Channel
+
   // Blind fishing: creatures under the surface are not drawn. All you get is the
   // disturbance they make when your lure interests them — you find out what you
   // hooked only once you start pulling it up. Set false to see the whole lake.
@@ -186,6 +188,33 @@ const SPECIES = [
     depth:[500, 680], range:[0.66, 1.0], bitePower:0.26,
     zoneWidth:0.175, zoneSpeed:0.225, pull:0.64, grip:1.20, lungeEvery:1.9,
     trait:"lunge", tier:"Monstrous", junk:false },
+
+  // The Deep Channel — a locked pocket of deep, far water past the White Shark's
+  // range. Invisible to pickSpecies() until state.unlocks.channel is bought in the
+  // shop (see util.js's pickSpecies()); a one-time reveal, not a consumable.
+  { id:"lantern_ghost", name:"Ghost Lanternfish", shape:"fish", rarity:4,
+    weight:[4, 18], ptsPerKg:20, length:70, color:"#3fe0d0", accent:"#0d5c56", speed:50,
+    depth:[660, 690], range:[0.90, 1.0], bitePower:0.55,
+    zoneWidth:0.220, zoneSpeed:0.190, pull:0.85, grip:1.05, lungeEvery:2.6,
+    trait:"none", tier:"Abyssal", junk:false, locked:true },
+
+  { id:"channel_squid", name:"Channel Squid", shape:"squid", rarity:3,
+    weight:[10, 40], ptsPerKg:12, length:80, color:"#8f4dff", accent:"#3a1a66", speed:60,
+    depth:[665, 695], range:[0.91, 1.0], bitePower:0.45,
+    zoneWidth:0.200, zoneSpeed:0.210, pull:0.78, grip:1.12, lungeEvery:2.3,
+    trait:"ink", tier:"Abyssal", junk:false, locked:true },
+
+  { id:"void_ray", name:"Void Ray", shape:"ray", rarity:2,
+    weight:[70, 240], ptsPerKg:1.8, length:140, color:"#4a2f7a", accent:"#c9a6ff", speed:70,
+    depth:[670, 700], range:[0.92, 1.0], bitePower:0.38,
+    zoneWidth:0.185, zoneSpeed:0.222, pull:0.70, grip:1.18, lungeEvery:2.1,
+    trait:"glide", tier:"Abyssal", junk:false, locked:true },
+
+  { id:"abyssal_leviathan", name:"Abyssal Leviathan", shape:"shark", rarity:0.8,
+    weight:[350, 1000], ptsPerKg:1.1, length:180, color:"#2a2f45", accent:"#7a3cff", speed:130,
+    depth:[680, 705], range:[0.95, 1.0], bitePower:0.22,
+    zoneWidth:0.165, zoneSpeed:0.230, pull:0.60, grip:1.22, lungeEvery:1.8,
+    trait:"lunge", tier:"Abyssal", junk:false, locked:true },
 
   // Junk comes up almost instantly — the punishment is the wasted cast, not the fight.
   { id:"boot", name:"Old Boot", shape:"boot", rarity:8,

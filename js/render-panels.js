@@ -129,9 +129,11 @@ const SHOP = {
   skillY: 462, skillW: 236, skillH: 118, skillCols: 4
 };
 
-// One flat list of selectable cards: 6 gear, then 4 skills, then GO FISHING.
-const CARD_COUNT = () => UPGRADES.length + SKILLS.length + 1;
-const GO_INDEX  = () => UPGRADES.length + SKILLS.length;
+// One flat list of selectable cards: 6 gear, then 4 skills, then the Deep
+// Channel unlock, then GO FISHING.
+const CARD_COUNT     = () => UPGRADES.length + SKILLS.length + 2;
+const CHANNEL_INDEX  = () => UPGRADES.length + SKILLS.length;
+const GO_INDEX       = () => UPGRADES.length + SKILLS.length + 1;
 
 // Rows, for arrow-key navigation across sections of different widths.
 function shopRows() {
@@ -140,14 +142,17 @@ function shopRows() {
     rows.push(Array.from({ length: Math.min(SHOP.gearCols, UPGRADES.length - i) }, (_, k) => i + k));
   }
   rows.push(SKILLS.map((_, i) => UPGRADES.length + i));
-  rows.push([GO_INDEX()]);
+  rows.push([CHANNEL_INDEX(), GO_INDEX()]);
   return rows;
 }
 
 function shopCardRect(i) {
-  if (i === GO_INDEX()) {
-    return { x: SHOP.gearX, y: 596,
-             w: SHOP.gearCols * SHOP.gearW + (SHOP.gearCols - 1) * SHOP.gapX, h: 64 };
+  // The old single full-width GO FISHING bar, split into two side-by-side cards.
+  if (i === CHANNEL_INDEX() || i === GO_INDEX()) {
+    const fullW = SHOP.gearCols * SHOP.gearW + (SHOP.gearCols - 1) * SHOP.gapX;
+    const halfW = (fullW - SHOP.gapX) / 2;
+    const x = i === CHANNEL_INDEX() ? SHOP.gearX : SHOP.gearX + halfW + SHOP.gapX;
+    return { x: x, y: 596, w: halfW, h: 64 };
   }
   if (i >= UPGRADES.length) {
     const k = i - UPGRADES.length;
@@ -391,9 +396,42 @@ function drawShop() {
   });
 
   // Explain whatever is selected, so a skill is never bought blind.
-  if (state.shopSel >= UPGRADES.length && state.shopSel < GO_INDEX()) {
+  if (state.shopSel >= UPGRADES.length && state.shopSel < CHANNEL_INDEX()) {
     const k = SKILLS[state.shopSel - UPGRADES.length];
     text(k.help, CONFIG.VW / 2, 690, 16, "rgba(224,238,250,0.9)", "center", 500);
+  }
+
+  // Deep Channel unlock
+  const ch = shopCardRect(CHANNEL_INDEX());
+  const chSel = state.shopSel === CHANNEL_INDEX();
+  const chUnlocked = state.unlocks.channel;
+  const chAfford = !chUnlocked && state.coins >= CONFIG.CHANNEL_COST;
+
+  ctx.fillStyle = chUnlocked ? "rgba(124, 232, 164, 0.12)"
+                 : (chAfford ? "rgba(10, 30, 52, 0.95)" : "rgba(10, 22, 36, 0.8)");
+  roundRect(ch.x, ch.y, ch.w, ch.h, 16); ctx.fill();
+  ctx.strokeStyle = chSel ? "#ffdf6b"
+                   : (chUnlocked ? "rgba(124,232,164,0.5)" : "rgba(190,233,255,0.28)");
+  ctx.lineWidth = chSel ? 3 : 2;
+  roundRect(ch.x, ch.y, ch.w, ch.h, 16); ctx.stroke();
+
+  const chDim = chUnlocked || chAfford ? 1 : 0.5;
+  ctx.save();
+  ctx.globalAlpha = chDim;
+  text("Deep Channel", ch.x + 20, ch.y + 26, 20, "#ffffff", "left", 800);
+  text("reveals four new creatures in the deepest water", ch.x + 20, ch.y + 47,
+       13, "rgba(216,232,246,0.8)", "left", 500);
+  ctx.restore();
+
+  if (chUnlocked) {
+    text("UNLOCKED", ch.x + ch.w - 16, ch.y + 40, 18, "#7ce8a4", "right", 800);
+  } else {
+    text("★ " + CONFIG.CHANNEL_COST, ch.x + ch.w - 16, ch.y + 40, 20,
+         chAfford ? "#ffdf6b" : "rgba(255,140,140,0.8)", "right", 800);
+    if (chSel) {
+      text(chAfford ? "SPACE to buy" : "not enough coins", ch.x + ch.w - 16, ch.y + 18,
+           13, chAfford ? "#ffdf6b" : "rgba(255,140,140,0.75)", "right", 600);
+    }
   }
 
   // GO FISHING

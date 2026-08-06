@@ -15,7 +15,7 @@ function blankSave() {
   for (const k of SKILLS) sk[k.id] = 0;
   return { version: SAVE_VERSION, best: 0, coins: 0, upgrades: up, skills: sk,
            heaviest: 0, heaviestName: "", stats: blankStats(), achieved: {},
-           sessions: 0, lastPlayed: 0 };
+           sessions: 0, lastPlayed: 0, unlocks: { channel: false } };
 }
 
 function loadSave() {
@@ -70,6 +70,7 @@ function loadSave() {
     }
     if (Number.isFinite(d.sessions) && d.sessions > 0) save.sessions = Math.floor(d.sessions);
     if (Number.isFinite(d.lastPlayed) && d.lastPlayed > 0) save.lastPlayed = d.lastPlayed;
+    if (d.unlocks && d.unlocks.channel) save.unlocks.channel = true;
   } catch (e) { storageOK = false; }   // unreadable or blocked — play on with a blank save
   return save;
 }
@@ -89,7 +90,8 @@ function persist() {
       skills: state.skills,
       heaviest: state.heaviest, heaviestName: state.heaviestName,
       stats: state.stats, achieved: state.achieved,
-      sessions: state.session.n, lastPlayed: Date.now()
+      sessions: state.session.n, lastPlayed: Date.now(),
+      unlocks: state.unlocks
     }));
   } catch (e) { storageOK = false; }
 }
