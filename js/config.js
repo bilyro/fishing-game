@@ -387,7 +387,21 @@ const ACHIEVEMENTS = [
   { id:"cleanhand", name:"Clean Hands",    desc:"Land 15 catches without the line ever straining.",
     test:s => s.cleanCatches >= 15 },
   { id:"goldrush", name:"Gold Rush",       desc:"Land a golden catch.",
-    test:s => s.goldenCatches >= 1 }
+    test:s => s.goldenCatches >= 1 },
+  { id:"midas",    name:"Midas Touch",     desc:"Land 10 golden catches.",
+    test:s => s.goldenCatches >= 10 },
+  { id:"surgeon",  name:"Surgeon's Hands", desc:"Land 50 catches without the line ever straining.",
+    test:s => s.cleanCatches >= 50 },
+  { id:"abyss",    name:"Into the Abyss",  desc:"Catch all four creatures of the Deep Channel.",
+    test:s => ["lantern_ghost","channel_squid","void_ray","abyssal_leviathan"].every(id => (s.species[id] || {}).count > 0) },
+  { id:"highroller", name:"High Roller",   desc:"Land a single catch worth 500 points or more.",
+    test:s => s.bestCatchPoints >= 500 },
+  { id:"marathon", name:"Marathon",        desc:"Survive a fight lasting 15 seconds or more.",
+    test:s => s.longestFight >= 15 },
+  { id:"ghoststory", name:"Ghost Story",   desc:"Spook the Phantom 5 times.",
+    test:s => s.phantomsSpooked >= 5 },
+  { id:"overachiever", name:"Overachiever", desc:"Complete 10 session challenges.",
+    test:s => s.challengesCompleted >= 10 }
 ];
 
 function blankStats() {
@@ -397,6 +411,7 @@ function blankStats() {
     heaviest: 0, heaviestName: "", goldenCatches: 0,
     bestCatchPoints: 0, bestCatchName: "", longestFight: 0, longestFightName: "",
     fastestClean: 0, fastestCleanName: "",
+    phantomsSpooked: 0, challengesCompleted: 0,
     species: {}                      // id -> { count, heaviest, kg }
   };
 }
@@ -470,6 +485,7 @@ function checkSessionChallenges() {
     if (!ok) continue;
     c.done = true;
     state.coins += CONFIG.CHALLENGE_REWARD;
+    state.stats.challengesCompleted++;
     persist();
     state.unlockQueue.push({
       kind: "challenge",

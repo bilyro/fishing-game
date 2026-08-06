@@ -46,7 +46,8 @@ function loadSave() {
       const S = save.stats, D = d.stats;
       ["rounds","catches","lost","junk","trophies","cleanCatches","totalKg","totalPoints",
        "bestRound","bestCombo","heaviest","goldenCatches",
-       "bestCatchPoints","longestFight","fastestClean"].forEach(function (k) {
+       "bestCatchPoints","longestFight","fastestClean",
+       "phantomsSpooked","challengesCompleted"].forEach(function (k) {
         if (Number.isFinite(D[k]) && D[k] > 0) S[k] = D[k];
       });
       if (typeof D.heaviestName === "string") S.heaviestName = D.heaviestName.slice(0, 40);
