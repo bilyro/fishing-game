@@ -136,6 +136,15 @@ function buyUpgrade(id) {
   return true;
 }
 
+function buyChannel() {
+  if (state.unlocks.channel || state.coins < CONFIG.CHANNEL_COST) { sfxWhiff(); return false; }
+  state.coins -= CONFIG.CHANNEL_COST;
+  state.unlocks.channel = true;
+  persist();
+  sfxLand();
+  return true;
+}
+
 function launchCast() {
   const h = state.hook;
   h.fromX = CONFIG.ROD_X;
@@ -583,7 +592,9 @@ function update(dt) {
     }
     if (consumePress()) {
       if (state.shopSel === GO_INDEX()) startRound();
-      else if (state.shopSel >= UPGRADES.length) buySkill(SKILLS[state.shopSel - UPGRADES.length].id);
+      else if (state.shopSel === CHANNEL_INDEX()) buyChannel();
+      else if (state.shopSel >= UPGRADES.length && state.shopSel < CHANNEL_INDEX())
+        buySkill(SKILLS[state.shopSel - UPGRADES.length].id);
       else buyUpgrade(UPGRADES[state.shopSel].id);
     }
     input.justPressed = false; input.justReleased = false;

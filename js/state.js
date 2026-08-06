@@ -44,6 +44,7 @@ const state = {
   heaviestName: "",
   coins: 0,
   upgrades: {},
+  unlocks: { channel: false },   // one-time shop unlocks, e.g. the Deep Channel
   earned: 0,                     // coins banked by the round just finished
   shopSel: 0,
   newRecord: false,

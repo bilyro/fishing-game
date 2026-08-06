@@ -138,6 +138,7 @@ state.heaviest = save.heaviest;
 state.heaviestName = save.heaviestName;
 state.stats = save.stats;
 state.achieved = save.achieved;
+state.unlocks = save.unlocks;
 
 // Opening the page starts a new session. Register it straight away, so even a
 // visit where nothing is caught is recorded and the save is known to be writable.

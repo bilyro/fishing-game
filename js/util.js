@@ -12,9 +12,10 @@ const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
 const lerp  = (a, b, t) => a + (b - a) * t;
 
 function pickSpecies() {
+  const pool = SPECIES.filter(s => !s.locked || state.unlocks.channel);
   let total = 0;
-  for (const s of SPECIES) total += s.rarity;
+  for (const s of pool) total += s.rarity;
   let roll = rng() * total;
-  for (const s of SPECIES) { roll -= s.rarity; if (roll <= 0) return s; }
-  return SPECIES[0];
+  for (const s of pool) { roll -= s.rarity; if (roll <= 0) return s; }
+  return pool[0];
 }

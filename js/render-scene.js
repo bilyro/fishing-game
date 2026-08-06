@@ -12,7 +12,8 @@ const TIER_COLOR = {
   Tricky: "#ffdf6b",
   Tough:  "#ffb454",
   Brutal: "#ff7a5f",
-  Monstrous: "#ff4d6d"
+  Monstrous: "#ff4d6d",
+  Abyssal: "#a64dff"
 };
 
 function font(size, weight) {
