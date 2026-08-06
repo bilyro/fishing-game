@@ -31,9 +31,7 @@ const PROFILE = {
   // Angler: almost all head, tapering to nothing.
   angler: t => Math.pow(Math.sin(Math.PI * Math.pow(t, 0.85)), 0.55) * (0.28 + 0.95 * Math.pow(t, 1.5)),
   // Shark: heavy through the shoulders, tapering to a pointed snout and a narrow tail.
-  shark:  t => Math.pow(Math.sin(Math.PI * t), 0.62) * (0.52 + 0.48 * Math.pow(t, 0.8)),
-  // Eel: a near-constant tube from end to end.
-  eel:    t => Math.pow(Math.sin(Math.PI * t), 0.22) * 0.34
+  shark:  t => Math.pow(Math.sin(Math.PI * t), 0.62) * (0.52 + 0.48 * Math.pow(t, 0.8))
 };
 
 function drawEye(x, y, r, blinking) {
@@ -412,51 +410,6 @@ function drawCreature(f, alpha, sizeOverride) {
       break;
     }
 
-    case "eel": {
-      // The whole body undulates, not just the tail — so the wave is untapered.
-      const amp = H * 0.9;
-      const waveAt = t => Math.sin(body - t * 7.2) * amp * (0.35 + 0.65 * (1 - t));
-      const N = 26;
-      ctx.fillStyle = s.color;
-      ctx.beginPath();
-      for (let i = 0; i <= N; i++) {
-        const t = i / N, x = (t - 0.5) * L, hh = PROFILE.eel(t) * H;
-        if (i === 0) ctx.moveTo(x, waveAt(t) - hh); else ctx.lineTo(x, waveAt(t) - hh);
-      }
-      for (let i = N; i >= 0; i--) {
-        const t = i / N, x = (t - 0.5) * L, hh = PROFILE.eel(t) * H;
-        ctx.lineTo(x, waveAt(t) + hh);
-      }
-      ctx.closePath(); ctx.fill();
-
-      ctx.fillStyle = s.accent;                          // dorsal ridge along the back
-      ctx.beginPath();
-      for (let i = 0; i <= N; i++) {
-        const t = i / N, x = (t - 0.5) * L, hh = PROFILE.eel(t) * H;
-        const r = hh + Math.sin(t * 18 + body) * H * 0.05 + H * 0.09;
-        if (i === 0) ctx.moveTo(x, waveAt(t) - r); else ctx.lineTo(x, waveAt(t) - r);
-      }
-      for (let i = N; i >= 0; i--) {
-        const t = i / N, x = (t - 0.5) * L, hh = PROFILE.eel(t) * H;
-        ctx.lineTo(x, waveAt(t) - hh);
-      }
-      ctx.closePath(); ctx.fill();
-
-      const headY = waveAt(1);                           // blunt head with an open jaw
-      ctx.fillStyle = s.color;
-      ctx.beginPath();
-      ctx.ellipse(L * 0.46, headY, L * 0.075, H * 0.42, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#2a1c1c";
-      const gape = 0.35 + Math.abs(Math.sin(body * 0.7)) * 0.5;
-      ctx.beginPath();
-      ctx.moveTo(L * 0.47, headY);
-      ctx.lineTo(L * 0.54, headY - H * 0.3 * gape);
-      ctx.lineTo(L * 0.54, headY + H * 0.3 * gape);
-      ctx.closePath(); ctx.fill();
-      drawEye(L * 0.44, headY - H * 0.16, Math.max(1.8, L * 0.020), blinking);
-      break;
-    }
 
     case "ray": {
       // Seen from slightly above: two wings beating out of phase with the body.
@@ -656,21 +609,6 @@ function drawShadow(f, alphaOverride, sizeOverride) {
         ctx.closePath(); ctx.fill();
       }
       swimPath(L, H, body, amp, prof); ctx.fill();
-      break;
-    }
-    case "eel": {
-      const waveAt = t => Math.sin(body - t * 7.2) * H * 0.9 * (0.35 + 0.65 * (1 - t));
-      const N = 22;
-      ctx.beginPath();
-      for (let i = 0; i <= N; i++) {
-        const t = i / N, x = (t - 0.5) * L, hh = PROFILE.eel(t) * H;
-        if (i === 0) ctx.moveTo(x, waveAt(t) - hh); else ctx.lineTo(x, waveAt(t) - hh);
-      }
-      for (let i = N; i >= 0; i--) {
-        const t = i / N, x = (t - 0.5) * L, hh = PROFILE.eel(t) * H;
-        ctx.lineTo(x, waveAt(t) + hh);
-      }
-      ctx.closePath(); ctx.fill();
       break;
     }
     case "puffer": {

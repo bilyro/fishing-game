@@ -141,12 +141,6 @@ const SPECIES = [
     zoneWidth:0.26, zoneSpeed:0.165, pull:1.00, grip:1.00, lungeEvery:3.0,
     trait:"inflate", tier:"Tricky", junk:false },
 
-  { id:"eel", name:"Moray Eel", shape:"eel", rarity:7,
-    weight:[3, 13], ptsPerKg:9, length:120, color:"#6f8f4a", accent:"#3d5526", speed:58,
-    depth:[560, 690], range:[0.24, 0.9], bitePower:0.60,
-    zoneWidth:0.245, zoneSpeed:0.180, pull:0.92, grip:1.05, lungeEvery:2.7,
-    trait:"thrash", tier:"Tricky", junk:false },
-
   { id:"squid", name:"Ink Squid", shape:"squid", rarity:7,
     weight:[1.5, 9], ptsPerKg:15, length:70, color:"#b675d6", accent:"#5d2f7a", speed:70,
     depth:[470, 620], range:[0.40, 1.0], bitePower:0.52,

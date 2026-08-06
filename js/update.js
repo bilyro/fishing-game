@@ -470,8 +470,6 @@ function updateFish(dt) {
       drive *= 0.35 + Math.max(0, Math.sin(f.bodyPhase * 1.3)) * 1.3;   // pulse, glide, pulse
     } else if (s.shape === "ray") {
       drive *= 0.75 + Math.abs(Math.sin(f.bodyPhase * 0.9)) * 0.6;      // wing beats
-    } else if (s.shape === "eel") {
-      drive *= 0.8 + Math.abs(Math.sin(f.bodyPhase)) * 0.5;
     } else if (s.shape === "shark") {
       drive *= 0.95 + Math.sin(f.bodyPhase) * 0.08;        // relentless, barely varying
     }

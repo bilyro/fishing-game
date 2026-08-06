@@ -54,7 +54,6 @@ a **trophy catch**.
 | Coral Clownfish | 0.15–0.9 kg | ~29 | shallow-mid | Fair | — |
 | Rainbow Trout | 0.8–5 kg | ~46 | shallow-mid | Fair | — |
 | Spiny Pufferfish | 0.9–4.2 kg | ~56 | mid | Tricky | inflates: zone balloons, then shrinks |
-| Moray Eel | 3–13 kg | ~72 | deep, inshore | Tricky | thrashes: whips the zone about |
 | Ink Squid | 1.5–9 kg | ~79 | mid-deep | Tough | inks: the screen goes dark |
 | Reef Shark | 12–45 kg | ~131 | mid-deep, out | Tough | lunges |
 | Blue Marlin | 35–120 kg | ~186 | deep, far out | Brutal | lunges |
@@ -70,7 +69,6 @@ heaviest individual, with **no** upgrades:
 | | light | heavy |
 |---|---|---|
 | Sardine, Trout | 100% | 100% |
-| Moray Eel | 100% | 96% |
 | Ink Squid | 100% | 77% |
 | Reef Shark | 86% | 44% |
 | Blue Marlin | 78% | 28% |
