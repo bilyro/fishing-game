@@ -1,8 +1,20 @@
-"use strict";
+import { CONFIG, UPGRADES, SKILLS, CHUM_EVERY, CHUM_RADIUS, GRIP_SECONDS, GRIP_RESET, pointsFor, fmtKg, sizeFactor } from "./config";
+import { gear, lvl, skillLevel, skillCost, upgradeCost, haulBonus } from "./gear";
+import { state, setPhase, comboMult } from "./state";
+import { sfxCast, sfxJig, sfxBite, sfxLand, sfxSnap, sfxWhiff, sfxSpook, sfxLunge } from "./audio";
+import { persist } from "./storage";
+import { checkAchievements, checkSessionChallenges, speciesStat } from "./achievements";
+import { input, consumePress, consumeRelease } from "./input";
+import { spawnFish, spawnPhantom, stockLake, addSplash, addBubbles, addPopup } from "./spawn";
+import { rand, clamp, lerp, rng } from "./util";
+import { CHANNEL_INDEX, GO_INDEX, moveShopSel } from "./shop-layout";
+import type { Fish, RoamingFish, Reel, Species, Mood } from "./types";
 
 /* ------------------------------- UPDATE --------------------------------- */
 
-function startRound() {
+const isMood = (m: Mood, target: Mood): boolean => m === target;
+
+export function startRound(): void {
   const r = state.round;
   r.timeLeft = CONFIG.ROUND_SECONDS;
   r.score = 0; r.catches = []; r.endPending = false; r.started = true; r.combo = 0;
@@ -19,7 +31,7 @@ function startRound() {
   setPhase("aiming");
 }
 
-function endRound() {
+function endRound(): void {
   // Everything you scored this round becomes spendable coins.
   state.earned = state.round.score;
   state.coins += state.earned;
@@ -38,22 +50,22 @@ function endRound() {
   setPhase("over");
 }
 
-function resetSkillState() {
+function resetSkillState(): void {
   const e = state.effects;
   e.grip = 0;                                     // seconds of post-save grace left
   e.saves = skillLevel("grip");                   // Iron Grip saves left this round
-  e.chumIn = skillLevel("chum") ? CHUM_EVERY[skillLevel("chum") - 1] : 0;
+  e.chumIn = skillLevel("chum") ? CHUM_EVERY[skillLevel("chum") - 1]! : 0;
   state.skillFlash = {};
 }
 
 /* Chum Slick, on its own timer. Only counts down while the lure is actually
    fishing, so it cannot tick away while you are aiming or mid-fight. */
-function tickAutoChum(dt) {
+function tickAutoChum(dt: number): void {
   const lv = skillLevel("chum");
   if (!lv || state.phase !== "waiting") return;
   state.effects.chumIn -= dt;
   if (state.effects.chumIn > 0) return;
-  state.effects.chumIn = CHUM_EVERY[lv - 1];
+  state.effects.chumIn = CHUM_EVERY[lv - 1]!;
   state.skillFlash.chum = 0.9;
 
   const h = state.hook;
@@ -71,7 +83,7 @@ function tickAutoChum(dt) {
 }
 
 /* Trophy Sense, applied to whatever has just taken the lure. */
-function applyTrophySense(f) {
+function applyTrophySense(f: RoamingFish): void {
   const lv = skillLevel("trophy");
   if (!lv) return;
   const s = f.species;
@@ -84,34 +96,27 @@ function applyTrophySense(f) {
 }
 
 /* Iron Grip, checked the instant the line would go. Returns true if it saved. */
-function tryIronGrip() {
+function tryIronGrip(): boolean {
   if (state.effects.saves <= 0) return false;
   state.effects.saves--;
   state.effects.grip = GRIP_SECONDS;
-  state.reel.strain = GRIP_RESET;
-  state.reel.flash = 0.6;
+  state.reel!.strain = GRIP_RESET;
+  state.reel!.flash = 0.6;
   state.skillFlash.grip = 1.2;
   addPopup(CONFIG.VW / 2, 250, "LINE HELD!", "#9df3bd");
   sfxLunge();
   return true;
 }
 
-/* Power Haul: momentum from an unbroken run inside the zone, 0 when you slip out. */
-function haulBonus(reel) {
-  const lv = skillLevel("haul");
-  if (!lv) return 1;
-  return 1 + Math.min(reel.inZoneT / HAUL_RAMP, 1) * 0.15 * lv;
-}
-
 /* `banked` distinguishes arriving from a finished round (where the coins just
    earned are worth calling out) from browsing in before one. */
-function openShop(banked) {
+export function openShop(banked: boolean): void {
   if (!banked) state.earned = 0;
   state.shopSel = 0;
   setPhase("shop");
 }
 
-function buySkill(id) {
+export function buySkill(id: string): boolean {
   const cost = skillCost(id);
   if (cost === null || state.coins < cost) { sfxWhiff(); return false; }
   state.coins -= cost;
@@ -119,14 +124,14 @@ function buySkill(id) {
   // A skill bought between rounds should be live in the next one.
   if (id === "grip") state.effects.saves = skillLevel("grip");
   if (id === "chum" && state.effects.chumIn <= 0) {
-    state.effects.chumIn = CHUM_EVERY[skillLevel("chum") - 1];
+    state.effects.chumIn = CHUM_EVERY[skillLevel("chum") - 1]!;
   }
   persist();
   sfxLand();
   return true;
 }
 
-function buyUpgrade(id) {
+export function buyUpgrade(id: string): boolean {
   const cost = upgradeCost(id);
   if (cost === null || state.coins < cost) { sfxWhiff(); return false; }
   state.coins -= cost;
@@ -136,7 +141,7 @@ function buyUpgrade(id) {
   return true;
 }
 
-function buyChannel() {
+export function buyChannel(): boolean {
   if (state.unlocks.channel || state.coins < CONFIG.CHANNEL_COST) { sfxWhiff(); return false; }
   state.coins -= CONFIG.CHANNEL_COST;
   state.unlocks.channel = true;
@@ -145,7 +150,7 @@ function buyChannel() {
   return true;
 }
 
-function launchCast() {
+function launchCast(): void {
   const h = state.hook;
   h.fromX = CONFIG.ROD_X;
   h.targetX = lerp(CONFIG.CAST_MIN_X, CONFIG.CAST_MAX_X, state.cast.power);
@@ -157,7 +162,7 @@ function launchCast() {
   setPhase("casting");
 }
 
-function jig() {
+function jig(): void {
   const h = state.hook;
   if (h.cooldown > 0) return;
   h.cooldown = CONFIG.JIG_COOLDOWN;
@@ -174,7 +179,15 @@ function jig() {
       // Not attracted, not rolled against — that chance exists for creatures
       // you're trying to draw in, and the phantom is never one of those.
       if (d > CONFIG.PHANTOM_FLEE_RADIUS) continue;
-      if (f.mood !== "spooked") state.stats.phantomsSpooked++;
+      // TypeScript can prove this is always true here (the loop already
+      // `continue`d away from any fish whose mood was "spooked", above) — a
+      // pre-existing redundant guard, not something introduced by this port.
+      // Kept exactly as-is rather than "cleaned up" during a structural
+      // migration; see the migration report for this finding. Routed through
+      // a function call because TS keeps its narrower control-flow type for
+      // `f.mood` even under an explicitly wider local variable annotation —
+      // a fresh parameter binding is what actually resets it.
+      if (!isMood(f.mood, "spooked")) state.stats.phantomsSpooked++;
       f.mood = "spooked";
       f.spookT = CONFIG.SPOOK_SECONDS * 2;
       f.dir = (f.x < h.x) ? -1 : 1;
@@ -199,7 +212,10 @@ function jig() {
   }
 }
 
-function resolveCatch(species, landed, title, sub, points, kg, clean, golden, fightSeconds) {
+export function resolveCatch(
+  species: Species, landed: boolean, title: string, sub: string,
+  points: number, kg: number, clean: boolean, golden: boolean, fightSeconds: number
+): void {
   state.banner = { title, sub, species, landed, t: 0, kg: kg, golden: golden };
   if (landed) {
     state.round.score += points;
@@ -254,7 +270,7 @@ function resolveCatch(species, landed, title, sub, points, kg, clean, golden, fi
   setPhase("resolving");
 }
 
-function loseFish(species, title, sub, snapSound) {
+export function loseFish(species: Species | null, title: string, sub: string, snapSound: boolean): void {
   state.banner = { title, sub, species, landed: false, t: 0 };
   if (species) {
     state.round.catches.push({ speciesId: species.id, name: species.name, points: 0, landed: false });
@@ -271,7 +287,7 @@ function loseFish(species, title, sub, snapSound) {
   setPhase("resolving");
 }
 
-function startReel(fish) {
+function startReel(fish: RoamingFish): void {
   const s = fish.species;
   const t = fish.sizeT || 0;                       // heavier = harder, per individual
   const zw = gear.zoneWidth(s.zoneWidth * (1 - 0.10 * t));
@@ -290,7 +306,7 @@ function startReel(fish) {
 }
 
 /* Each creature fights differently — this is the trait that fires on a lunge. */
-function creatureTrait(r, s) {
+function creatureTrait(r: Reel, s: Species): void {
   r.flash = 0.5;
   switch (s.trait) {
     case "lunge":                                   // marlin: zone bolts across
@@ -317,7 +333,7 @@ function creatureTrait(r, s) {
 }
 
 // Shortest signed angular difference from a to b, in (-π, π].
-function angleDelta(a, b) {
+function angleDelta(a: number, b: number): number {
   let d = (b - a) % (Math.PI * 2);
   if (d > Math.PI) d -= Math.PI * 2;
   if (d < -Math.PI) d += Math.PI * 2;
@@ -327,7 +343,7 @@ function angleDelta(a, b) {
 /* Nothing in the lake teleports or snaps direction. Every creature holds a
    heading, steers it toward whatever it currently wants, and swims forward
    along it — so turns arc, bodies bank, and tails beat faster when they hurry. */
-function steer(f, dt, towardX, towardY, turnRate) {
+function steer(f: Fish, dt: number, towardX: number, towardY: number, turnRate: number): void {
   const want = Math.atan2(towardY - f.y, towardX - f.x);
   f.angle += clamp(angleDelta(f.angle, want), -turnRate * dt, turnRate * dt);
   if (f.angle > Math.PI) f.angle -= Math.PI * 2;
@@ -338,7 +354,7 @@ function steer(f, dt, towardX, towardY, turnRate) {
 /* Real fish hold a near-level attitude and change depth on a shallow slope —
    they do not point straight down and dive. Clamp the heading's pitch away from
    vertical, measured from whichever horizontal it is nearest. */
-function clampPitch(f, maxPitch) {
+function clampPitch(f: Fish, maxPitch: number): void {
   const facingLeft = Math.cos(f.angle) < 0;
   const base = facingLeft ? Math.PI : 0;
   const pitch = clamp(angleDelta(base, f.angle), -maxPitch, maxPitch);
@@ -348,7 +364,7 @@ function clampPitch(f, maxPitch) {
   f.dir = Math.cos(f.angle) < 0 ? -1 : 1;
 }
 
-function newWaypoint(f) {
+function newWaypoint(f: Fish): void {
   const s = f.species;
   const xMin = s.range[0] * CONFIG.VW, xMax = s.range[1] * CONFIG.VW;
   // Prefer to keep going roughly the way it faces, so wandering reads as purpose.
@@ -361,12 +377,12 @@ function newWaypoint(f) {
   if (rng() < 0.18) f.burst = Math.max(f.burst, f.cruise * rand(0.8, 1.6));   // idle dart
 }
 
-function updateFish(dt) {
+function updateFish(dt: number): void {
   const h = state.hook;
   const lureLive = (state.phase === "waiting" || state.phase === "sinking");
 
   for (let i = state.fish.length - 1; i >= 0; i--) {
-    const f = state.fish[i];
+    const f = state.fish[i]!;
     const s = f.species;
 
     if (f.phantom) {
@@ -387,7 +403,7 @@ function updateFish(dt) {
     f.puff = lerp(f.puff, (s.shape === "puffer" && (f.mood === "spooked" || f.interestT > 0.1)) ? 1 : 0,
                   Math.min(1, dt * 5));
 
-    let turn = 2.2, drive = 1;
+    let drive = 1;
 
     if (f.mood === "spooked") {
       f.spookT -= dt;
@@ -408,9 +424,14 @@ function updateFish(dt) {
       f.interestT += dt;
 
       if (d < CONFIG.STRIKE_DISTANCE && f.interestT >= gear.interestDelay()) {
-        if (rng() < gear.bitePower(s.bitePower)) {
-          applyTrophySense(f);                 // passive: it comes in heavier
-          h.fish = f;
+        // Phantom fish never reach mood "interested" while the lure is live
+        // (jig()'s phantom branch only ever sets "spooked" — see spawnPhantom's
+        // comment), so `s` here is always a real Species and `f` a RoamingFish.
+        const realSpecies = s as Species;
+        if (rng() < gear.bitePower(realSpecies.bitePower)) {
+          const rf = f as RoamingFish;
+          applyTrophySense(rf);                 // passive: it comes in heavier
+          h.fish = rf;
           state.fish.splice(i, 1);
           state.bite.timer = gear.reactWindow();
           addSplash(h.x, h.y, 6, 70);
@@ -448,7 +469,7 @@ function updateFish(dt) {
         if (n > 0) { tx = lerp(tx, cx / n + sx, 0.55); ty = lerp(ty, cy / n + sy, 0.55); }
       }
 
-      steer(f, dt, tx, ty, turn);
+      steer(f, dt, tx, ty, 2.2);
       clampPitch(f, 0.45);              // ~26° — a relaxed cruise
       drive = 0.85;
 
@@ -499,9 +520,9 @@ function updateFish(dt) {
   while (state.fish.length < CONFIG.FISH_COUNT) state.fish.push(spawnFish(true));
 }
 
-function updateEffects(dt) {
+function updateEffects(dt: number): void {
   for (let i = state.particles.length - 1; i >= 0; i--) {
-    const p = state.particles[i];
+    const p = state.particles[i]!;
     p.life -= dt;
     if (p.life <= 0) { state.particles.splice(i, 1); continue; }
     p.vy += (p.float ? -30 : 420) * dt;
@@ -509,30 +530,30 @@ function updateEffects(dt) {
     p.y += p.vy * dt;
   }
   for (let i = state.popups.length - 1; i >= 0; i--) {
-    const u = state.popups[i];
+    const u = state.popups[i]!;
     u.t += dt; u.y -= 42 * dt;
     if (u.t >= u.life) state.popups.splice(i, 1);
   }
   for (let i = state.pulses.length - 1; i >= 0; i--) {
-    state.pulses[i].t += dt;
-    if (state.pulses[i].t > 0.9) state.pulses.splice(i, 1);
+    state.pulses[i]!.t += dt;
+    if (state.pulses[i]!.t > 0.9) state.pulses.splice(i, 1);
   }
   tickAutoChum(dt);
   state.ink = Math.max(0, state.ink - dt * 0.6);
   for (const id in state.skillFlash) {
-    state.skillFlash[id] = Math.max(0, state.skillFlash[id] - dt);
+    state.skillFlash[id] = Math.max(0, (state.skillFlash[id] || 0) - dt);
   }
   // Achievement toasts run one at a time so a burst still reads.
   if (state.unlockQueue.length) {
-    state.unlockQueue[0].t += dt;
-    if (state.unlockQueue[0].t > 3.4) state.unlockQueue.shift();
+    state.unlockQueue[0]!.t += dt;
+    if (state.unlockQueue[0]!.t > 3.4) state.unlockQueue.shift();
   }
 }
 
 /* The Phantom's own clock — a rare, oversized shadow with no bite, no stats,
    and no logbook entry. Only ticks while a round is actually underway, same
    as tickTimer, so it can never spawn while the shop or logbook is open. */
-function tickPhantom(dt) {
+function tickPhantom(dt: number): void {
   if (!state.round.started) return;
   state.phantomIn -= dt;
   if (state.phantomIn > 0) return;
@@ -541,7 +562,7 @@ function tickPhantom(dt) {
   state.fish.push(spawnPhantom());
 }
 
-function tickTimer(dt) {
+function tickTimer(dt: number): void {
   if (!state.round.started) return;
   state.round.timeLeft -= dt;
   if (state.round.timeLeft > 0) return;
@@ -551,7 +572,7 @@ function tickTimer(dt) {
   else endRound();
 }
 
-function update(dt) {
+export function update(dt: number): void {
   state.time += dt;
   if (state.phase === "paused") { input.justPressed = false; input.justReleased = false; return; }
 
@@ -598,8 +619,8 @@ function update(dt) {
       if (state.shopSel === GO_INDEX()) startRound();
       else if (state.shopSel === CHANNEL_INDEX()) buyChannel();
       else if (state.shopSel >= UPGRADES.length && state.shopSel < CHANNEL_INDEX())
-        buySkill(SKILLS[state.shopSel - UPGRADES.length].id);
-      else buyUpgrade(UPGRADES[state.shopSel].id);
+        buySkill(SKILLS[state.shopSel - UPGRADES.length]!.id);
+      else buyUpgrade(UPGRADES[state.shopSel]!.id);
     }
     input.justPressed = false; input.justReleased = false;
     return;
@@ -671,7 +692,7 @@ function update(dt) {
       state.bite.timer -= dt;
       h.y = h.targetY + Math.sin(state.time * 34) * 8;
       consumeRelease();
-      if (consumePress()) { startReel(h.fish); break; }
+      if (consumePress()) { startReel(h.fish!); break; }
       if (state.bite.timer <= 0) {
         const f = h.fish;
         loseFish(f ? f.species : null, "It got away…", "Too slow on the strike", false);
@@ -680,8 +701,9 @@ function update(dt) {
     }
 
     case "reeling": {
-      const r = state.reel;
-      const s = h.fish.species;
+      const r = state.reel!;
+      const fish = h.fish!;
+      const s = fish.species;
       r.fightTime += dt;
 
       // Marker: held pulls up, released drops.
@@ -725,31 +747,31 @@ function update(dt) {
       if (r.progress >= 1) {
         const mult = comboMult();
         const clean = r.neverStrained && !s.junk;
-        const base = pointsFor(h.fish) * (h.fish.golden ? CONFIG.GOLDEN_MULT : 1);
+        const base = pointsFor(fish) * (fish.golden ? CONFIG.GOLDEN_MULT : 1);
         const pts = Math.round(base * (s.junk ? 1 : mult) * (clean ? CONFIG.CLEAN_CATCH_MULT : 1));
-        const heavy = h.fish.sizeT > 0.82 ? "  ★ a monster of its kind" : "";
-        const golden = h.fish.golden ? "  ✨ golden" : "";
+        const heavy = fish.sizeT > 0.82 ? "  ★ a monster of its kind" : "";
+        const goldenTag = fish.golden ? "  ✨ golden" : "";
         const title = s.junk ? "Junk!"
-                    : h.fish.golden ? "✨ Golden catch!"
-                    : (h.fish.sizeT > 0.82 ? "Trophy catch!" : "Landed!");
+                    : fish.golden ? "✨ Golden catch!"
+                    : (fish.sizeT > 0.82 ? "Trophy catch!" : "Landed!");
         resolveCatch(s, true, title,
-          s.junk ? s.name + " — " + fmtKg(h.fish.kg) + " of nothing"
-                 : s.name + "  ·  " + fmtKg(h.fish.kg) + "  ·  +" + pts +
-                   (mult > 1 ? "  (x" + mult + " combo)" : "") + (clean ? "  ✓ clean catch" : "") + heavy + golden,
-          pts, h.fish.kg, clean, h.fish.golden, r.fightTime);
+          s.junk ? s.name + " — " + fmtKg(fish.kg) + " of nothing"
+                 : s.name + "  ·  " + fmtKg(fish.kg) + "  ·  +" + pts +
+                   (mult > 1 ? "  (x" + mult + " combo)" : "") + (clean ? "  ✓ clean catch" : "") + heavy + goldenTag,
+          pts, fish.kg, clean, fish.golden, r.fightTime);
       } else if (r.strain >= 1 && !tryIronGrip()) {
         loseFish(s, "Line snapped!",
-                 fmtKg(h.fish.kg) + " of " + s.name + " — too much strain", true);
+                 fmtKg(fish.kg) + " of " + s.name + " — too much strain", true);
       }
       consumePress(); consumeRelease();
       break;
     }
 
     case "resolving": {
-      state.banner.t += dt;
+      state.banner!.t += dt;
       h.y = lerp(h.y, CONFIG.WATER_TOP - 40, Math.min(1, dt * 5));
       consumePress(); consumeRelease();
-      if (state.banner.t >= CONFIG.BANNER_SECONDS) {
+      if (state.banner!.t >= CONFIG.BANNER_SECONDS) {
         state.banner = null;
         if (state.round.endPending || state.round.timeLeft <= 0) endRound();
         else { state.cast.power = 0; state.cast.dir = 1; setPhase("aiming"); }

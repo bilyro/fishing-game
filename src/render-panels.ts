@@ -1,4 +1,12 @@
-"use strict";
+import { ctx, font, text, roundRect, TIER_COLOR } from "./render-scene";
+import { drawCreature } from "./render-creatures";
+import { CONFIG, SPECIES, UPGRADES, SKILLS, MAX_LEVEL, SKILL_MAX_LEVEL, ACHIEVEMENTS, fmtKg } from "./config";
+import { state, PROMPTS } from "./state";
+import { lvl, upgradeCost, skillLevel, skillCost } from "./gear";
+import { achievedCount } from "./achievements";
+import { SHOP, CHANNEL_INDEX, GO_INDEX, shopCardRect } from "./shop-layout";
+import { clamp } from "./util";
+import type { GearIcon } from "./types";
 
 /* The four steps of a catch, in order, with the control that drives each one.
    This is the whole game — if a first-time player reads only this, they can play. */
@@ -15,13 +23,13 @@ const HOW_TO_PLAY = [
 
 const HELP_FOOT = "M mutes  ·  L opens your logbook  ·  H opens this help any time — the round pauses";
 
-function howToPanelHeight() {
+function howToPanelHeight(): number {
   let h = 82;
-  HOW_TO_PLAY.forEach(function (st) { h += 36 + st.body.split("\n").length * 21 + 16; });
+  HOW_TO_PLAY.forEach((st) => { h += 36 + st.body.split("\n").length * 21 + 16; });
   return h + 34;
 }
 
-function drawHowToPanel(x, y, w, titleText) {
+function drawHowToPanel(x: number, y: number, w: number, titleText: string): number {
   const h = howToPanelHeight();
   ctx.fillStyle = "rgba(6, 18, 34, 0.94)";
   roundRect(x, y, w, h, 20); ctx.fill();
@@ -31,7 +39,7 @@ function drawHowToPanel(x, y, w, titleText) {
   text(titleText, x + w / 2, y + 42, 28, "#ffffff", "center", 800);
 
   let ly = y + 82;
-  HOW_TO_PLAY.forEach(function (st) {
+  HOW_TO_PLAY.forEach((st) => {
     ctx.fillStyle = "rgba(120, 200, 255, 0.16)";
     ctx.beginPath(); ctx.arc(x + 44, ly + 4, 17, 0, Math.PI * 2); ctx.fill();
     text(st.n, x + 44, ly + 11, 20, "#8fd4ff", "center", 800);
@@ -42,7 +50,7 @@ function drawHowToPanel(x, y, w, titleText) {
          18, "#ffdf6b", "left", 600);
 
     const lines = st.body.split("\n");
-    lines.forEach(function (line, i) {
+    lines.forEach((line, i) => {
       text(line, x + 74, ly + 36 + i * 21, 17, "rgba(216,232,246,0.88)", "left", 500);
     });
     ly += 36 + lines.length * 21 + 16;
@@ -57,29 +65,28 @@ function drawHowToPanel(x, y, w, titleText) {
 // hand again — it was fixed at 4 columns/4 rows once, and the Deep Channel's
 // 4 extra species pushed it to 5 rows, running the fixed text below straight
 // into the grid.
-function rosterCols() {
-  const n = SPECIES.filter(function (s) { return !s.junk; }).length;
+function rosterCols(): number {
+  const n = SPECIES.filter((s) => !s.junk).length;
   return clamp(Math.ceil(n / 4), 4, 6);
 }
 
-function rosterStep(cols) {
+function rosterStep(cols: number): number {
   return Math.min(118, 480 / (cols - 1));
 }
 
 // Same formula drawRoster() uses internally for its own caption line — kept
 // as one function so titleShopRect() and drawTitle() can position everything
 // below the grid relative to wherever it actually ended, at any species count.
-function rosterCaptionY(cy, rowGap) {
-  const n = SPECIES.filter(function (s) { return !s.junk; }).length;
+function rosterCaptionY(cy: number, rowGap: number): number {
+  const n = SPECIES.filter((s) => !s.junk).length;
   const rows = Math.ceil(n / rosterCols());
   return cy + (rows - 1) * rowGap + 92;
 }
 
-function drawRoster(cx, cy, perRow, step, rowGap) {
-  const shown = SPECIES.filter(function (s) { return !s.junk; })
-                       .sort(function (a, b) { return a.points - b.points; });
+function drawRoster(cx: number, cy: number, perRow?: number, step?: number, rowGap?: number): void {
+  const shown = SPECIES.filter((s) => !s.junk).sort((a, b) => a.points - b.points);
   const cols = perRow || 7, sp = step || 92, rg = rowGap || 96;
-  shown.forEach(function (s, i) {
+  shown.forEach((s, i) => {
     const row = Math.floor(i / cols);
     const inRow = Math.min(cols, shown.length - row * cols);
     const idx = i % cols;
@@ -97,7 +104,7 @@ function drawRoster(cx, cy, perRow, step, rowGap) {
 }
 
 /* One rect, used by both the drawing and the tap test, so they cannot disagree. */
-function titleShopRect() {
+export function titleShopRect(): { x: number; y: number; w: number; h: number } {
   const cx = 46 + 660 + (CONFIG.VW - 46 - 660 - 46) / 2 + 8;
   const capY = rosterCaptionY(206, 88);
   return { x: cx - 124, y: capY + 114, w: 248, h: 40 };
@@ -105,13 +112,13 @@ function titleShopRect() {
 
 /* Same reasoning as titleShopRect(): one rect for the logbook tab bar, shared
    by drawLogbookHeader() and the pointerdown hit test. */
-function logbookTabRect(tab) {
+export function logbookTabRect(tab: string): { x: number; y: number; w: number; h: number } {
   const w = 190, h = 34, gap = 14;
   const x = tab === "achievements" ? 56 + w + gap : 56;
   return { x: x, y: 98, w: w, h: h };
 }
 
-function drawTitle() {
+export function drawTitle(): void {
   if (state.phase !== "ready") return;
   ctx.fillStyle = "rgba(3, 10, 20, 0.72)";
   ctx.fillRect(0, 0, CONFIG.VW, CONFIG.VH);
@@ -157,75 +164,8 @@ function drawTitle() {
 
 /* ------------------------------ THE SHOP -------------------------------- */
 
-const SHOP = {
-  gearX: 150, gearY: 178, gearW: 320, gearH: 118, gapX: 20, gapY: 16, gearCols: 3,
-  skillY: 462, skillW: 236, skillH: 118, skillCols: 4
-};
-
-// One flat list of selectable cards: 6 gear, then 4 skills, then the Deep
-// Channel unlock, then GO FISHING.
-const CARD_COUNT     = () => UPGRADES.length + SKILLS.length + 2;
-const CHANNEL_INDEX  = () => UPGRADES.length + SKILLS.length;
-const GO_INDEX       = () => UPGRADES.length + SKILLS.length + 1;
-
-// Rows, for arrow-key navigation across sections of different widths.
-function shopRows() {
-  const rows = [];
-  for (let i = 0; i < UPGRADES.length; i += SHOP.gearCols) {
-    rows.push(Array.from({ length: Math.min(SHOP.gearCols, UPGRADES.length - i) }, (_, k) => i + k));
-  }
-  rows.push(SKILLS.map((_, i) => UPGRADES.length + i));
-  rows.push([CHANNEL_INDEX(), GO_INDEX()]);
-  return rows;
-}
-
-function shopCardRect(i) {
-  // The old single full-width GO FISHING bar, split into two side-by-side cards.
-  if (i === CHANNEL_INDEX() || i === GO_INDEX()) {
-    const fullW = SHOP.gearCols * SHOP.gearW + (SHOP.gearCols - 1) * SHOP.gapX;
-    const halfW = (fullW - SHOP.gapX) / 2;
-    const x = i === CHANNEL_INDEX() ? SHOP.gearX : SHOP.gearX + halfW + SHOP.gapX;
-    return { x: x, y: 596, w: halfW, h: 64 };
-  }
-  if (i >= UPGRADES.length) {
-    const k = i - UPGRADES.length;
-    return { x: SHOP.gearX + k * (SHOP.skillW + SHOP.gapX), y: SHOP.skillY,
-             w: SHOP.skillW, h: SHOP.skillH };
-  }
-  return {
-    x: SHOP.gearX + (i % SHOP.gearCols) * (SHOP.gearW + SHOP.gapX),
-    y: SHOP.gearY + Math.floor(i / SHOP.gearCols) * (SHOP.gearH + SHOP.gapY),
-    w: SHOP.gearW, h: SHOP.gearH
-  };
-}
-
-function shopCardAt(vx, vy) {
-  for (let i = 0; i < CARD_COUNT(); i++) {
-    const r = shopCardRect(i);
-    if (vx >= r.x && vx <= r.x + r.w && vy >= r.y && vy <= r.y + r.h) return i;
-  }
-  return -1;
-}
-
-function moveShopSel(dx, dy) {
-  const rows = shopRows();
-  let ri = 0, ci = 0;
-  rows.forEach(function (row, r) {
-    const c = row.indexOf(state.shopSel);
-    if (c >= 0) { ri = r; ci = c; }
-  });
-  if (dx) ci = clamp(ci + dx, 0, rows[ri].length - 1);
-  if (dy) {
-    const nr = clamp(ri + dy, 0, rows.length - 1);
-    const frac = rows[ri].length > 1 ? ci / (rows[ri].length - 1) : 0;
-    ci = Math.round(frac * (rows[nr].length - 1));
-    ri = nr;
-  }
-  state.shopSel = rows[ri][ci];
-}
-
 // Small procedural icon per upgrade, drawn in the card's left gutter.
-function drawGearIcon(kind, cx, cy, r, color) {
+export function drawGearIcon(kind: GearIcon, cx: number, cy: number, r: number, color: string): void {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.strokeStyle = color; ctx.fillStyle = color;
@@ -322,7 +262,7 @@ function drawGearIcon(kind, cx, cy, r, color) {
   ctx.restore();
 }
 
-function drawShop() {
+export function drawShop(): void {
   if (state.phase !== "shop") return;
   ctx.fillStyle = "rgba(3, 10, 20, 0.86)";
   ctx.fillRect(0, 0, CONFIG.VW, CONFIG.VH);
@@ -342,7 +282,7 @@ function drawShop() {
   }
 
   text("GEAR — always on", SHOP.gearX, SHOP.gearY - 12, 19, "rgba(207,233,255,0.75)", "left", 700);
-  UPGRADES.forEach(function (u, i) {
+  UPGRADES.forEach((u, i) => {
     const r = shopCardRect(i);
     const lv = lvl(u.id);
     const cost = upgradeCost(u.id);
@@ -390,7 +330,7 @@ function drawShop() {
   text("SKILLS — passive, they act on their own", SHOP.gearX, SHOP.skillY - 12, 19,
        "rgba(207,233,255,0.75)", "left", 700);
 
-  SKILLS.forEach(function (k, i) {
+  SKILLS.forEach((k, i) => {
     const idx = UPGRADES.length + i;
     const r = shopCardRect(idx);
     const lv = skillLevel(k.id);
@@ -430,7 +370,7 @@ function drawShop() {
 
   // Explain whatever is selected, so a skill is never bought blind.
   if (state.shopSel >= UPGRADES.length && state.shopSel < CHANNEL_INDEX()) {
-    const k = SKILLS[state.shopSel - UPGRADES.length];
+    const k = SKILLS[state.shopSel - UPGRADES.length]!;
     text(k.help, CONFIG.VW / 2, 690, 16, "rgba(224,238,250,0.9)", "center", 500);
   }
 
@@ -484,21 +424,21 @@ function drawShop() {
        CONFIG.VW / 2, CONFIG.VH - 6, 17, "rgba(207,233,255,0.6)", "center", 500);
 }
 
-function drawHelp() {
+export function drawHelp(): void {
   if (!state.helpOpen) return;
   ctx.fillStyle = "#04090f";                 // opaque: a full reference screen, not a HUD
                                              // — at 0.86 the title type bled through
   ctx.fillRect(0, 0, CONFIG.VW, CONFIG.VH);
   const w = 720, h = howToPanelHeight();
   drawHowToPanel((CONFIG.VW - w) / 2, 40, w, "HOW TO PLAY");
-  const tiers = ["Easy", "Fair", "Tricky", "Tough", "Brutal", "Monstrous"];
+  const tiers = ["Easy", "Fair", "Tricky", "Tough", "Brutal", "Monstrous"] as const;
   text("Difficulty rises with value and with weight:", CONFIG.VW / 2, 40 + h + 40,
        17, "rgba(207,233,255,0.65)", "center", 500);
   font(18, 700);
   let tw = 0;
-  tiers.forEach(function (t) { tw += ctx.measureText(t).width + 26; });
+  tiers.forEach((t) => { tw += ctx.measureText(t).width + 26; });
   let tx = CONFIG.VW / 2 - tw / 2;
-  tiers.forEach(function (t) {
+  tiers.forEach((t) => {
     text(t, tx, 40 + h + 70, 18, TIER_COLOR[t], "left", 700);
     tx += ctx.measureText(t).width + 26;
   });

@@ -1,4 +1,9 @@
-"use strict";
+import { ctx, roundRect, text, ROD_TIP_DIR } from "./render-scene";
+import { CONFIG, CHUM_RADIUS } from "./config";
+import { state } from "./state";
+import { gear } from "./gear";
+import { clamp, lerp } from "./util";
+import type { CreatureDrawable } from "./types";
 
 /* --- creature art: one branch per silhouette, all drawn with plain shapes --- */
 
@@ -7,9 +12,9 @@
    steady and the back half does the swimming — which is what reads as "alive".
    `profile(t)` gives the half-height at each station, and is what makes a marlin
    a marlin and an angler an angler.                                            */
-function swimPath(L, H, phase, amp, profile) {
+function swimPath(L: number, H: number, phase: number, amp: number, profile: (t: number) => number): void {
   const N = 18;
-  const waveAt = t => Math.sin(phase - t * 3.6) * amp * Math.pow(1 - t, 1.7);
+  const waveAt = (t: number) => Math.sin(phase - t * 3.6) * amp * Math.pow(1 - t, 1.7);
   ctx.beginPath();
   for (let i = 0; i <= N; i++) {                       // upper edge, tail → nose
     const t = i / N, x = (t - 0.5) * L, y = waveAt(t), hh = profile(t) * H;
@@ -20,10 +25,9 @@ function swimPath(L, H, phase, amp, profile) {
     ctx.lineTo(x, y + hh);
   }
   ctx.closePath();
-  return waveAt;
 }
 
-const PROFILE = {
+const PROFILE: Record<"fish" | "marlin" | "angler" | "shark", (t: number) => number> = {
   // Standard fish: widest just behind the head, tapering to a narrow peduncle.
   fish:   t => Math.pow(Math.sin(Math.PI * Math.pow(t, 0.62)), 0.72) * (0.55 + 0.45 * t),
   // Marlin: long and slim, built for speed.
@@ -34,7 +38,7 @@ const PROFILE = {
   shark:  t => Math.pow(Math.sin(Math.PI * t), 0.62) * (0.52 + 0.48 * Math.pow(t, 0.8))
 };
 
-function drawEye(x, y, r, blinking) {
+function drawEye(x: number, y: number, r: number, blinking: boolean): void {
   if (blinking) {
     ctx.strokeStyle = "#10131a";
     ctx.lineWidth = Math.max(1.4, r * 0.5);
@@ -47,13 +51,13 @@ function drawEye(x, y, r, blinking) {
   ctx.beginPath(); ctx.arc(x + r * 0.22, y, r * 0.52, 0, Math.PI * 2); ctx.fill();
 }
 
-function drawCreature(f, alpha, sizeOverride) {
+export function drawCreature(f: CreatureDrawable, alpha: number, sizeOverride?: number): void {
   const s = f.species;
   const L = sizeOverride || s.length * (0.82 + 0.36 * (f.sizeT || 0));
   const H = L * 0.42;
   const body = f.bodyPhase !== undefined ? f.bodyPhase : (f.wobblePhase || 0);
   const fin  = f.finPhase !== undefined ? f.finPhase : body * 1.7;
-  const blinking = f.blinkT > 0;
+  const blinking = (f.blinkT || 0) > 0;
 
   // Heading-based orientation. The art is drawn nose-at-+x, so rotating by the
   // heading alone points it the right way; the vertical mirror is only there to
@@ -207,7 +211,7 @@ function drawCreature(f, alpha, sizeOverride) {
       }
 
       ctx.fillStyle = s.accent;                          // busy little pectorals
-      [-1, 1].forEach(function (sgn) {
+      [-1, 1].forEach((sgn) => {
         ctx.save();
         ctx.translate(r * 0.30, sgn * r * 0.52);
         ctx.rotate(sgn * (0.4 + Math.sin(fin * 1.6) * 0.5));
@@ -275,7 +279,7 @@ function drawCreature(f, alpha, sizeOverride) {
 
       ctx.fillStyle = s.accent;                          // claws open and close
       const snap = Math.abs(Math.sin(body * 1.1)) * 0.55;
-      [-1, 1].forEach(function (sgn) {
+      [-1, 1].forEach((sgn) => {
         ctx.save();
         ctx.translate(sgn * L * 0.44, -H * 0.12);
         ctx.rotate(sgn * (0.35 + snap));
@@ -285,7 +289,7 @@ function drawCreature(f, alpha, sizeOverride) {
         ctx.fillStyle = s.accent;
         ctx.restore();
       });
-      [-1, 1].forEach(function (sgn) {                   // eyes on stalks
+      [-1, 1].forEach((sgn) => {                   // eyes on stalks
         ctx.strokeStyle = s.accent; ctx.lineWidth = Math.max(2, L * 0.03);
         ctx.beginPath();
         ctx.moveTo(sgn * L * 0.11, -H * 0.18);
@@ -416,7 +420,7 @@ function drawCreature(f, alpha, sizeOverride) {
       const flap = Math.sin(body * 0.9);
       const span = H * 2.5;
       ctx.fillStyle = s.color;
-      [-1, 1].forEach(function (sgn) {
+      [-1, 1].forEach((sgn) => {
         ctx.beginPath();
         ctx.moveTo(L * 0.16, sgn * H * 0.10);
         ctx.quadraticCurveTo(-L * 0.02, sgn * span * 0.55 + flap * sgn * H * 0.55,
@@ -443,7 +447,7 @@ function drawCreature(f, alpha, sizeOverride) {
       ctx.quadraticCurveTo(-L * 0.52, flap * H * 0.30, -L * 0.74, flap * H * 0.55);
       ctx.stroke();
       ctx.fillStyle = s.accent;                          // cephalic lobes
-      [-1, 1].forEach(function (sgn) {
+      [-1, 1].forEach((sgn) => {
         ctx.beginPath();
         ctx.ellipse(L * 0.30, sgn * H * 0.20, L * 0.06, H * 0.10, sgn * 0.4, 0, Math.PI * 2);
         ctx.fill();
@@ -520,7 +524,7 @@ function drawCreature(f, alpha, sizeOverride) {
 /* Shared golden tell: a soft pulsing halo (cheap behind either the silhouette or
    the fully-rendered creature) plus, once revealed, a couple of twinkling glints.
    Warm enough to notice, subtle enough not to read as a number on the fish. */
-function drawGoldenGlow(L, phase, alpha) {
+function drawGoldenGlow(L: number, phase: number, alpha: number): void {
   const pulse = 0.5 + Math.sin(state.time * 3 + phase) * 0.5;
   const glowR = L * 0.95;
   const grad = ctx.createRadialGradient(0, 0, L * 0.1, 0, 0, glowR);
@@ -533,7 +537,7 @@ function drawGoldenGlow(L, phase, alpha) {
   ctx.restore();
 }
 
-function goldenGlint(sx, sy, r) {
+function goldenGlint(sx: number, sy: number, r: number): void {
   ctx.beginPath();
   ctx.moveTo(sx, sy - r); ctx.lineTo(sx + r * 0.28, sy - r * 0.28);
   ctx.lineTo(sx + r, sy); ctx.lineTo(sx + r * 0.28, sy + r * 0.28);
@@ -542,7 +546,7 @@ function goldenGlint(sx, sy, r) {
   ctx.closePath(); ctx.fill();
 }
 
-function drawGoldenSparkle(L, H, phase, alpha) {
+function drawGoldenSparkle(L: number, H: number, phase: number, alpha: number): void {
   const tw = Math.sin(state.time * 5 + phase) * 0.5 + 0.5;
   ctx.save();
   ctx.globalAlpha = alpha * (0.35 + tw * 0.65);
@@ -559,12 +563,12 @@ function drawGoldenSparkle(L, H, phase, alpha) {
    cannot name it until it is on the line. Fades with depth. */
 const SHADOW_TINT = "8, 20, 32";
 
-function shadowAlpha(y) {
+function shadowAlpha(y: number): number {
   const t = clamp((y - CONFIG.WATER_TOP) / (CONFIG.VH - CONFIG.WATER_TOP), 0, 1);
   return lerp(0.42, 0.17, t);
 }
 
-function drawShadow(f, alphaOverride, sizeOverride) {
+export function drawShadow(f: CreatureDrawable, alphaOverride?: number, sizeOverride?: number): void {
   const s = f.species;
   const L = sizeOverride || s.length * (0.82 + 0.36 * (f.sizeT || 0));
   const H = L * 0.42;
@@ -635,7 +639,7 @@ function drawShadow(f, alphaOverride, sizeOverride) {
     }
     case "ray": {
       const flapT = Math.sin(body * 0.9);
-      [-1, 1].forEach(function (sgn) {
+      [-1, 1].forEach((sgn) => {
         ctx.beginPath();
         ctx.moveTo(L * 0.16, sgn * H * 0.1);
         ctx.quadraticCurveTo(-L * 0.02, sgn * H * 1.35 + flapT * sgn * H * 0.5,
@@ -654,7 +658,7 @@ function drawShadow(f, alphaOverride, sizeOverride) {
         ctx.beginPath(); ctx.moveTo(lx, H * 0.18); ctx.lineTo(lx + L * 0.16 - ph * L * 0.08, H * 0.64); ctx.stroke();
       }
       ctx.beginPath(); ctx.ellipse(0, 0, L * 0.4, H * 0.52, 0, 0, Math.PI * 2); ctx.fill();
-      [-1, 1].forEach(function (sgn) {
+      [-1, 1].forEach((sgn) => {
         ctx.beginPath();
         ctx.ellipse(sgn * L * 0.46, -H * 0.12, L * 0.16, H * 0.22, 0, 0, Math.PI * 2);
         ctx.fill();
@@ -690,7 +694,7 @@ function drawShadow(f, alphaOverride, sizeOverride) {
   ctx.restore();
 }
 
-function drawFish() {
+export function drawFish(): void {
   for (const f of state.fish) {
     if (CONFIG.HIDE_FISH) {
       drawShadow(f);
@@ -739,7 +743,7 @@ function drawFish() {
   }
 }
 
-function drawLineAndHook() {
+export function drawLineAndHook(): void {
   const h = state.hook;
   const biting = state.phase === "biting";
   const inWater = (state.phase === "sinking" || state.phase === "waiting" || state.phase === "biting");
@@ -829,7 +833,7 @@ function drawLineAndHook() {
   // The catch is a shadow the instant it takes the lure — enough to judge its size
   // while you decide to strike — and is revealed in full only once you start pulling.
   if (h.fish) {
-    const shape = { x: h.x - 10, y: h.y + 22, dir: -1, angle: Math.PI,
+    const shape: CreatureDrawable = { x: h.x - 10, y: h.y + 22, dir: -1, angle: Math.PI,
                     species: h.fish.species, sizeT: h.fish.sizeT,
                     bodyPhase: state.time * 14, finPhase: state.time * 18,
                     puff: h.fish.puff, golden: h.fish.golden };

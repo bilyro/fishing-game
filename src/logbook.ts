@@ -1,4 +1,11 @@
-"use strict";
+import { ctx, canvas, view, text, font, roundRect, drawSky, drawWater, drawDock } from "./render-scene";
+import { drawFish, drawLineAndHook, drawCreature, drawShadow } from "./render-creatures";
+import { drawCastMeter, drawSteerPad, drawReelUI, drawHUD, drawBanner, drawEffects } from "./render-hud";
+import { drawTitle, drawShop, drawHelp, logbookTabRect } from "./render-panels";
+import { CONFIG, SPECIES, ACHIEVEMENTS, fmtWhen, fmtKg } from "./config";
+import { state } from "./state";
+import { storageOK } from "./storage";
+import type { Achievement } from "./types";
 
 /* ------------------------------ LOGBOOK --------------------------------- */
 /* Two full-screen tabs, switched with the tab bar under the header (state.logTab).
@@ -10,7 +17,7 @@
 const LOGBOOK_BODY_TOP = 140, LOGBOOK_BODY_BOTTOM = 700;
 const LOGBOOK_LEFT = 56, LOGBOOK_RIGHT = CONFIG.VW - 56;
 
-function drawLogbookHeader() {
+function drawLogbookHeader(): void {
   const st = state.stats;
 
   text("LOGBOOK", 56, 62, 38, "#ffffff", "left", 800);
@@ -29,7 +36,7 @@ function drawLogbookHeader() {
        CONFIG.VW - 56, 88, 15,
        storageOK ? "rgba(207,233,255,0.5)" : "#ff9d9d", "right", 600);
 
-  ["creatures", "achievements"].forEach(function (tab) {
+  (["creatures", "achievements"] as const).forEach((tab) => {
     const r = logbookTabRect(tab);
     const active = state.logTab === tab;
     ctx.fillStyle = active ? "rgba(255,223,107,0.14)" : "rgba(10,22,36,0.6)";
@@ -50,9 +57,9 @@ function drawLogbookHeader() {
 /* Real creatures by value, junk last — the boot is not the headline act. Split
    down the middle into two side-by-side columns so a growing roster adds rows
    to both at once instead of stretching one long list. */
-function drawLogbookCreatures() {
+function drawLogbookCreatures(): void {
   const st = state.stats;
-  const list = SPECIES.slice().sort(function (a, b) {
+  const list = SPECIES.slice().sort((a, b) => {
     if (a.junk !== b.junk) return a.junk ? 1 : -1;
     return a.points - b.points;
   });
@@ -62,7 +69,7 @@ function drawLogbookCreatures() {
   const gap = 28, colW = (LOGBOOK_RIGHT - LOGBOOK_LEFT - gap) / 2;
   const cols = [LOGBOOK_LEFT, LOGBOOK_LEFT + colW + gap];
   const rowsTop = LOGBOOK_BODY_TOP + 54, rowsBottom = LOGBOOK_BODY_BOTTOM - 6;
-  const maxRows = Math.max(groups[0].length, groups[1].length);
+  const maxRows = Math.max(groups[0]!.length, groups[1]!.length);
   // 46px is the comfortable spacing this layout is designed for; it only
   // starts compressing once a column needs more rows than that leaves room for.
   const rowH = Math.min(46, (rowsBottom - rowsTop) / Math.max(1, maxRows - 1));
@@ -71,8 +78,8 @@ function drawLogbookCreatures() {
   // roster the icons shrink with them instead of bleeding into the next row.
   const iconCap = rowH * 1.05;
 
-  groups.forEach(function (group, gi) {
-    const colX = cols[gi];
+  groups.forEach((group, gi) => {
+    const colX = cols[gi]!;
     ctx.fillStyle = "rgba(8, 22, 40, 0.85)";
     roundRect(colX, LOGBOOK_BODY_TOP, colW, LOGBOOK_BODY_BOTTOM - LOGBOOK_BODY_TOP, 16); ctx.fill();
     ctx.strokeStyle = "rgba(190,233,255,0.22)"; ctx.lineWidth = 2;
@@ -81,8 +88,8 @@ function drawLogbookCreatures() {
     text("CAUGHT",   colX + 406, LOGBOOK_BODY_TOP + 30, 14, "rgba(207,233,255,0.55)", "center", 700);
     text("HEAVIEST", colX + 500, LOGBOOK_BODY_TOP + 30, 14, "rgba(207,233,255,0.55)", "center", 700);
 
-    group.forEach(function (sp, i) {
-      const rec = st.species[sp.id] || { count: 0, heaviest: 0 };
+    group.forEach((sp, i) => {
+      const rec = st.species[sp.id] || { count: 0, heaviest: 0, kg: 0 };
       const got = rec.count > 0;
       const ry = rowsTop + i * rowH;
 
@@ -105,7 +112,7 @@ function drawLogbookCreatures() {
 /* Personal records as a strip across the top, then the achievement grid
    filling the rest of the tab at full width — both are lifetime accomplishment,
    so they now share one screen instead of a cramped side panel each. */
-function drawLogbookAchievements(achievements) {
+function drawLogbookAchievements(achievements?: Achievement[]): void {
   const st = state.stats;
   const list = achievements || ACHIEVEMENTS;
   const stripTop = LOGBOOK_BODY_TOP, stripH = 140;
@@ -117,7 +124,7 @@ function drawLogbookAchievements(achievements) {
   roundRect(LOGBOOK_LEFT, stripTop, stripW, stripH, 16); ctx.stroke();
   text("PERSONAL RECORDS", LOGBOOK_LEFT + 22, stripTop + 28, 16, "rgba(207,233,255,0.6)", "left", 700);
 
-  const rows = [
+  const rows: [string, string][] = [
     ["Heaviest ever", st.heaviest > 0 ? st.heaviestName + "  " + fmtKg(st.heaviest) : "—"],
     ["Total weight landed", fmtKg(st.totalKg)],
     ["Best round", String(st.bestRound)],
@@ -130,7 +137,7 @@ function drawLogbookAchievements(achievements) {
   const gCols = 4, gGap = 16;
   const cellW = (stripW - 44 - (gCols - 1) * gGap) / gCols;
   const cellTop = stripTop + 44, cellH = (stripH - 44 - 12 - gGap) / 2;
-  rows.forEach(function (r, i) {
+  rows.forEach((r, i) => {
     const cx = LOGBOOK_LEFT + 22 + (i % gCols) * (cellW + gGap);
     const cy = cellTop + Math.floor(i / gCols) * (cellH + gGap);
     text(r[0], cx, cy + 14, 12, "rgba(207,233,255,0.55)", "left", 600);
@@ -138,17 +145,17 @@ function drawLogbookAchievements(achievements) {
   });
 
   const gridTop = stripTop + stripH + 34, gridBottom = LOGBOOK_BODY_BOTTOM;
-  text("ACHIEVEMENTS  " + list.filter(function (a) { return state.achieved[a.id]; }).length +
+  text("ACHIEVEMENTS  " + list.filter((a) => state.achieved[a.id]).length +
        " / " + list.length, LOGBOOK_LEFT, gridTop - 14, 20, "#ffffff", "left", 800);
 
   const cols = 3, rowsN = Math.ceil(list.length / cols), gap = 10;
   const rowsTop = gridTop + 14;
   // 60px is the comfortable card height this grid is designed for; only a
-  // roster far beyond today's 18 achievements would push it below that.
+  // roster far beyond today's 25 achievements would push it below that.
   const ch = Math.min(60, (gridBottom - rowsTop - (rowsN - 1) * gap) / rowsN);
   const cw = (stripW - (cols - 1) * 12) / cols;
 
-  list.forEach(function (a, i) {
+  list.forEach((a, i) => {
     const ax = LOGBOOK_LEFT + (i % cols) * (cw + 12);
     const ay = rowsTop + Math.floor(i / cols) * (ch + gap);
     const got = !!state.achieved[a.id];
@@ -175,7 +182,7 @@ function drawLogbookAchievements(achievements) {
   });
 }
 
-function drawLogbook() {
+function drawLogbook(): void {
   if (!state.logOpen) return;
 
   ctx.fillStyle = "#04090f";                 // opaque, same reason
@@ -187,9 +194,9 @@ function drawLogbook() {
 }
 
 /* A short toast when something unlocks mid-round, so you never miss it. */
-function drawUnlockToast() {
+function drawUnlockToast(): void {
   if (!state.unlockQueue.length) return;
-  const u = state.unlockQueue[0];
+  const u = state.unlockQueue[0]!;
   const fade = Math.min(1, Math.min(u.t / 0.3, (3.4 - u.t) / 0.5));
   if (fade <= 0) return;
 
@@ -207,12 +214,12 @@ function drawUnlockToast() {
   ctx.restore();
 }
 
-function drawGameOver() {
+function drawGameOver(): void {
   if (state.phase !== "over") return;
   ctx.fillStyle = "rgba(3, 10, 20, 0.76)";
   ctx.fillRect(0, 0, CONFIG.VW, CONFIG.VH);
 
-  const landed = state.round.catches.filter(function (c) { return c.landed; });
+  const landed = state.round.catches.filter((c) => c.landed);
   let bestCatch = null;
   for (const c of landed) if (!bestCatch || c.points > bestCatch.points) bestCatch = c;
 
@@ -256,7 +263,7 @@ function drawGameOver() {
   ctx.restore();
 }
 
-function drawPaused() {
+function drawPaused(): void {
   if (state.phase !== "paused") return;
   ctx.fillStyle = "rgba(3, 10, 20, 0.7)";
   ctx.fillRect(0, 0, CONFIG.VW, CONFIG.VH);
@@ -268,7 +275,7 @@ function drawPaused() {
 /* Drawn in screen space, not the virtual 1280x720 space: in portrait the
    letterboxed game is only about a quarter of the display, so a prompt drawn
    inside it would be as small as the problem it is describing. */
-function drawRotatePrompt() {
+function drawRotatePrompt(): void {
   if (!state.needsRotate) return;
   const W = canvas.width, H = canvas.height;
   const u = Math.min(W, H) / 100;                 // one unit ≈ 1% of the short side
@@ -330,7 +337,7 @@ function drawRotatePrompt() {
   ctx.fillText("Your round is paused.", W / 2, H / 2 + u * 41);
 }
 
-function render() {
+export function render(): void {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = "#05080f";
   ctx.fillRect(0, 0, canvas.width, canvas.height);

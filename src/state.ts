@@ -1,10 +1,16 @@
-"use strict";
+import { CONFIG, blankStats } from "./config";
+import { initSeed, rand } from "./util";
+import type { GameState, Phase } from "./types";
 
 /* ------------------------------- STATE ---------------------------------- */
 // One object holds everything. render() reads it and never writes it.
 // setPhase() is the only function that assigns state.phase.
 
-const PROMPTS = {
+// Seeded before anything else in the module graph can call rng()/rand() —
+// this state object's own `phantomIn` field below is the first such call.
+initSeed(CONFIG.SEED);
+
+export const PROMPTS: Record<Phase, string> = {
   ready:     "Press SPACE or tap to start fishing",
   aiming:    "HOLD to charge your cast — RELEASE to send it",
   casting:   "Casting…",
@@ -18,7 +24,7 @@ const PROMPTS = {
   over:      "SPACE / tap to see the shop"
 };
 
-const state = {
+export const state: GameState = {
   phase: "ready",
   prevPhase: "ready",
   time: 0,                       // seconds since boot, drives ambient animation
@@ -72,19 +78,19 @@ const state = {
   phantomIn: rand(CONFIG.PHANTOM_MIN_GAP, CONFIG.PHANTOM_MAX_GAP)   // seconds to the next Phantom
 };
 
-function setPhase(next) {
+export function setPhase(next: Phase): void {
   if (state.phase === next) return;
   state.prevPhase = state.phase;
   state.phase = next;
 }
 
-const comboMult = () => Math.min(CONFIG.COMBO_MAX, 1 + state.round.combo * CONFIG.COMBO_STEP);
+export const comboMult = (): number => Math.min(CONFIG.COMBO_MAX, 1 + state.round.combo * CONFIG.COMBO_STEP);
 
 // 0..1 fraction of a full day/night cycle, independent of round/phase — drifts
 // across rounds rather than resetting with each one.
-const dayFrac = () => (state.time / CONFIG.DAY_SECONDS) % 1;
+export const dayFrac = (): number => (state.time / CONFIG.DAY_SECONDS) % 1;
 
 // Matches the darkest stretch of the drawSky()/drawWater() gradient (see
-// render-scene.js's dayNight() curve) — dusk sits at dayFrac 0 and 0.5, full
+// render-scene.ts's dayNight() curve) — dusk sits at dayFrac 0 and 0.5, full
 // night at 0.75, so this band is centred on 0.75.
-const isNight = () => { const t = dayFrac(); return t > 0.55 && t < 0.95; };
+export const isNight = (): boolean => { const t = dayFrac(); return t > 0.55 && t < 0.95; };
