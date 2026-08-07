@@ -2954,6 +2954,7 @@
       case "resolving": {
         state.banner.t += dt;
         h.y = lerp(h.y, CONFIG.WATER_TOP - 40, Math.min(1, dt * 5));
+        h.x = lerp(h.x, CONFIG.ROD_X, Math.min(1, dt * 5));
         consumePress();
         consumeRelease();
         if (state.banner.t >= CONFIG.BANNER_SECONDS) {
@@ -4851,11 +4852,28 @@
       text(prompt, CONFIG.VW / 2, CONFIG.VH - 44, 24, "#dceaf8", "center", 600);
     }
   }
+  function wrapToWidth(str, maxW) {
+    const words = str.split(" ");
+    const lines = [];
+    let cur = "";
+    for (const word of words) {
+      const test = cur ? cur + " " + word : word;
+      if (cur && ctx.measureText(test).width > maxW) {
+        lines.push(cur);
+        cur = word;
+      } else cur = test;
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
   function drawBanner() {
     if (state.phase !== "resolving" || !state.banner) return;
     const b = state.banner;
     const t = clamp(b.t / 0.25, 0, 1);
-    const w = 600, h = 150, x = (CONFIG.VW - w) / 2, y = 120 - (1 - t) * 30;
+    font(21, 500);
+    const subMaxW = 600 - 60 - (b.species ? 110 : 0);
+    const subLines = wrapToWidth(b.sub, subMaxW);
+    const w = 600, h = Math.max(150, 94 + subLines.length * 24), x = (CONFIG.VW - w) / 2, y = 120 - (1 - t) * 30;
     ctx.save();
     ctx.globalAlpha = t;
     ctx.fillStyle = b.landed ? "rgba(14, 46, 34, 0.92)" : "rgba(48, 18, 22, 0.92)";
@@ -4866,7 +4884,9 @@
     roundRect(x, y, w, h, 18);
     ctx.stroke();
     text(b.title, x + 30, y + 56, 38, b.landed ? "#9df3bd" : "#ff9d9d", "left", 800);
-    text(b.sub, x + 30, y + 100, 21, "rgba(230,240,250,0.85)", "left", 500);
+    subLines.forEach((line, i) => {
+      text(line, x + 30, y + 90 + i * 24, 21, "rgba(230,240,250,0.85)", "left", 500);
+    });
     if (b.species) {
       drawCreature(
         {

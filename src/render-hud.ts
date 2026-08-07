@@ -294,11 +294,33 @@ export function drawHUD(): void {
   }
 }
 
+/* The catch line packs in a lot of optional, conditionally-appended detail
+   (weight, combo tag, clean-catch tag, trophy tag, golden tag) — no fixed
+   length. Greedy word-wrap it to the box's text column rather than letting a
+   loaded catch run off the edge, the same fix as the FIGHT how-to-play step. */
+function wrapToWidth(str: string, maxW: number): string[] {
+  const words = str.split(" ");
+  const lines: string[] = [];
+  let cur = "";
+  for (const word of words) {
+    const test = cur ? cur + " " + word : word;
+    if (cur && ctx.measureText(test).width > maxW) { lines.push(cur); cur = word; }
+    else cur = test;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
 export function drawBanner(): void {
   if (state.phase !== "resolving" || !state.banner) return;
   const b = state.banner;
   const t = clamp(b.t / 0.25, 0, 1);
-  const w = 600, h = 150, x = (CONFIG.VW - w) / 2, y = 120 - (1 - t) * 30;
+
+  font(21, 500);
+  const subMaxW = 600 - 60 - (b.species ? 110 : 0);
+  const subLines = wrapToWidth(b.sub, subMaxW);
+
+  const w = 600, h = Math.max(150, 94 + subLines.length * 24), x = (CONFIG.VW - w) / 2, y = 120 - (1 - t) * 30;
 
   ctx.save();
   ctx.globalAlpha = t;
@@ -308,7 +330,9 @@ export function drawBanner(): void {
   roundRect(x, y, w, h, 18); ctx.stroke();
 
   text(b.title, x + 30, y + 56, 38, b.landed ? "#9df3bd" : "#ff9d9d", "left", 800);
-  text(b.sub, x + 30, y + 100, 21, "rgba(230,240,250,0.85)", "left", 500);
+  subLines.forEach((line, i) => {
+    text(line, x + 30, y + 90 + i * 24, 21, "rgba(230,240,250,0.85)", "left", 500);
+  });
 
   if (b.species) {
     drawCreature({ x: x + w - 92, y: y + h / 2, dir: -1, species: b.species,

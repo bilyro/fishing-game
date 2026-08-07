@@ -844,6 +844,7 @@ export function update(dt: number): void {
     case "resolving": {
       state.banner!.t += dt;
       h.y = lerp(h.y, CONFIG.WATER_TOP - 40, Math.min(1, dt * 5));
+      h.x = lerp(h.x, CONFIG.ROD_X, Math.min(1, dt * 5));
       consumePress(); consumeRelease();
       if (state.banner!.t >= CONFIG.BANNER_SECONDS) {
         state.banner = null;
