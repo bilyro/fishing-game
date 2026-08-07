@@ -1,6 +1,10 @@
 import { ctx, font, text, roundRect, TIER_COLOR } from "./render-scene";
 import { drawCreature } from "./render-creatures";
-import { CONFIG, SPECIES, UPGRADES, SKILLS, MAX_LEVEL, SKILL_MAX_LEVEL, ACHIEVEMENTS, fmtKg } from "./config";
+import {
+  CONFIG, SPECIES, UPGRADES, SKILLS, MAX_LEVEL, SKILL_MAX_LEVEL, ACHIEVEMENTS, fmtKg,
+  SHOP_SEL_GLOW_MIN, SHOP_SEL_GLOW_RANGE, SHOP_SEL_PULSE_SPEED,
+  TITLE_ENTER_DURATION, TITLE_DROP_PX
+} from "./config";
 import { state, PROMPTS } from "./state";
 import { lvl, upgradeCost, skillLevel, skillCost } from "./gear";
 import { achievedCount } from "./achievements";
@@ -120,6 +124,15 @@ export function logbookTabRect(tab: string): { x: number; y: number; w: number; 
 
 export function drawTitle(): void {
   if (state.phase !== "ready") return;
+  // Plays once per title-screen entry (state.titleEnterT is reset to 0 only
+  // by setPhase() when the phase becomes "ready" — see state.ts) rather than
+  // every frame while the title is up.
+  const enterE = clamp(state.titleEnterT / TITLE_ENTER_DURATION, 0, 1);
+  const enter = enterE * enterE * (3 - 2 * enterE);     // smoothstep, no overshoot
+  ctx.save();
+  ctx.globalAlpha = enter;
+  ctx.translate(0, (1 - enter) * -TITLE_DROP_PX);
+
   ctx.fillStyle = "rgba(3, 10, 20, 0.72)";
   ctx.fillRect(0, 0, CONFIG.VW, CONFIG.VH);
 
@@ -160,6 +173,7 @@ export function drawTitle(): void {
   text("TACKLE SHOP", b.x + 16, b.y + 25, 17, "#ffdf6b", "left", 800);
   text("★ " + state.coins, b.x + b.w - 34, b.y + 25, 15, "rgba(224,238,250,0.8)", "right", 700);
   text("S", b.x + b.w - 17, b.y + 25, 15, "rgba(255,223,107,0.6)", "center", 800);
+  ctx.restore();
 }
 
 /* ------------------------------ THE SHOP -------------------------------- */
@@ -262,6 +276,22 @@ export function drawGearIcon(kind: GearIcon, cx: number, cy: number, r: number, 
   ctx.restore();
 }
 
+/* A pulsing outer glow on whichever shop card is currently selected, so
+   selection reads as alive rather than a flat border swap. Drawn as an extra
+   pass around the card's existing rect — additive, does not touch the card's
+   own fill/stroke. */
+function drawSelGlow(r: { x: number; y: number; w: number; h: number }): void {
+  const pulse = 0.5 + Math.sin(state.time * SHOP_SEL_PULSE_SPEED) * 0.5;
+  ctx.save();
+  ctx.shadowColor = "#ffdf6b";
+  ctx.shadowBlur = SHOP_SEL_GLOW_MIN + pulse * SHOP_SEL_GLOW_RANGE;
+  ctx.strokeStyle = "rgba(255, 223, 107, " + (0.3 + pulse * 0.4).toFixed(2) + ")";
+  ctx.lineWidth = 2;
+  roundRect(r.x - 3, r.y - 3, r.w + 6, r.h + 6, 16);
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function drawShop(): void {
   if (state.phase !== "shop") return;
   ctx.fillStyle = "rgba(3, 10, 20, 0.86)";
@@ -297,6 +327,7 @@ export function drawShop(): void {
                           : (maxed ? "rgba(124,232,164,0.5)" : "rgba(190,233,255,0.22)");
     ctx.lineWidth = sel ? 3 : 2;
     roundRect(r.x, r.y, r.w, r.h, 14); ctx.stroke();
+    if (sel) drawSelGlow(r);
 
     const dim = afford || maxed ? 1 : 0.45;
     ctx.save();
@@ -346,6 +377,7 @@ export function drawShop(): void {
                           : (maxed ? "rgba(124,232,164,0.5)" : "rgba(160,190,255,0.28)");
     ctx.lineWidth = sel ? 3 : 2;
     roundRect(r.x, r.y, r.w, r.h, 14); ctx.stroke();
+    if (sel) drawSelGlow(r);
 
     ctx.save();
     ctx.globalAlpha = afford || maxed ? 1 : 0.45;
@@ -387,6 +419,7 @@ export function drawShop(): void {
                    : (chUnlocked ? "rgba(124,232,164,0.5)" : "rgba(190,233,255,0.28)");
   ctx.lineWidth = chSel ? 3 : 2;
   roundRect(ch.x, ch.y, ch.w, ch.h, 16); ctx.stroke();
+  if (chSel) drawSelGlow(ch);
 
   const chDim = chUnlocked || chAfford ? 1 : 0.5;
   ctx.save();
@@ -415,6 +448,7 @@ export function drawShop(): void {
   ctx.strokeStyle = goSel ? "#ffdf6b" : "rgba(190,233,255,0.28)";
   ctx.lineWidth = goSel ? 3 : 2;
   roundRect(g.x, g.y, g.w, g.h, 16); ctx.stroke();
+  if (goSel) drawSelGlow(g);
   const pulse = goSel ? 0.7 + Math.sin(state.time * 5) * 0.3 : 1;
   ctx.save(); ctx.globalAlpha = pulse;
   text("GO FISHING", g.x + g.w / 2, g.y + 43, 30, "#ffffff", "center", 800);

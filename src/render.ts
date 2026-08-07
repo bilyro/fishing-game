@@ -2,9 +2,10 @@ import { ctx, canvas, view, text, font, roundRect, drawSky, drawWater, drawDock 
 import { drawFish, drawLineAndHook, drawCreature, drawShadow } from "./render-creatures";
 import { drawCastMeter, drawSteerPad, drawReelUI, drawHUD, drawBanner, drawEffects } from "./render-hud";
 import { drawTitle, drawShop, drawHelp, logbookTabRect } from "./render-panels";
-import { CONFIG, SPECIES, ACHIEVEMENTS, fmtWhen, fmtKg } from "./config";
+import { CONFIG, SPECIES, ACHIEVEMENTS, fmtWhen, fmtKg, COIN_FLY_DURATION, COIN_FLY_COUNT } from "./config";
 import { state } from "./state";
 import { storageOK } from "./storage";
+import { clamp, lerp } from "./util";
 import type { Achievement } from "./types";
 
 /* -------------------------------- RENDER --------------------------------- */
@@ -261,8 +262,31 @@ function drawGameOver(): void {
     ctx.restore();
   }
 
+  // Coins count up rather than jump, with a few coin marks arcing from the
+  // score toward this line while they do — state.coinFlyT is reset to 0 by
+  // setPhase() the moment the phase becomes "over" (see state.ts).
+  const flyE = clamp(state.coinFlyT / COIN_FLY_DURATION, 0, 1);
+  const flyEase = flyE * flyE * (3 - 2 * flyE);
+  const shownCoins = Math.round(lerp(state.coins - state.earned, state.coins, flyEase));
+
   text("Coins banked", x + 44, y + 336, 22, "rgba(207,233,255,0.7)", "left", 500);
-  text("+" + state.earned + "  (★ " + state.coins + " total)", x + w - 44, y + 338, 24, "#ffdf6b", "right", 700);
+  text("+" + state.earned + "  (★ " + shownCoins + " total)", x + w - 44, y + 338, 24, "#ffdf6b", "right", 700);
+
+  if (flyE < 1) {
+    const fx = x + w - 44, fy = y + 134, tx = x + w - 44, ty = y + 338;
+    for (let i = 0; i < COIN_FLY_COUNT; i++) {
+      const stagger = i * (0.5 / COIN_FLY_COUNT);
+      const ti = clamp((flyE - stagger) / Math.max(0.001, 1 - stagger), 0, 1);
+      if (ti <= 0 || ti >= 1) continue;
+      const e = ti * ti * (3 - 2 * ti);
+      const cx = lerp(fx, tx, e) + Math.sin(e * Math.PI) * -60;   // a little arc, not a straight line
+      const cy = lerp(fy, ty, e);
+      ctx.save();
+      ctx.globalAlpha = Math.sin(ti * Math.PI);
+      text("★", cx, cy, 22, "#ffdf6b", "center", 800);
+      ctx.restore();
+    }
+  }
 
   const p2 = 0.55 + Math.sin(state.time * 3) * 0.45;
   ctx.save(); ctx.globalAlpha = p2;
@@ -350,6 +374,18 @@ export function render(): void {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.setTransform(view.scale, 0, 0, view.scale, view.offX, view.offY);
 
+  // Camera shake, rendering-time only: a tiny decaying offset set by a lunge
+  // in creatureTrait() (update.ts) and decayed there every frame. Deterministic
+  // in time rather than drawn from the seeded RNG, so it never perturbs the
+  // reproducible random stream game logic depends on. This never touches
+  // `view` or any world coordinate — input.ts's hit-testing reads those
+  // unshaken, so a shake mid-fight cannot affect what a click/tap resolves to.
+  ctx.save();
+  if (state.shakeMag > 0.02) {
+    ctx.translate(Math.sin(state.time * 53) * state.shakeMag,
+                  Math.cos(state.time * 47) * state.shakeMag);
+  }
+
   drawSky();
   drawWater();
   drawFish();
@@ -369,4 +405,5 @@ export function render(): void {
   drawLogbook();
   drawPaused();
   drawRotatePrompt();
+  ctx.restore();
 }

@@ -401,6 +401,34 @@ export const JELLY_DRIVE_BASE = 0.35, JELLY_DRIVE_AMP = 1.3, JELLY_DRIVE_FREQ = 
 export const RAY_DRIVE_BASE = 0.75, RAY_DRIVE_AMP = 0.6, RAY_DRIVE_FREQ = 0.9;
 export const SHARK_DRIVE_BASE = 0.95, SHARK_DRIVE_AMP = 0.08;
 
+/* ------------------------- UI & FEEDBACK ANIMATION TUNING ---------------- */
+// Punch-scale when the combo multiplier ticks up — see drawHUD(), render-hud.ts,
+// and the pop trigger in resolveCatch(), update.ts.
+export const COMBO_POP_SCALE = 1.55;      // how big the punch starts, relative to normal size
+export const COMBO_POP_DURATION = 0.35;   // seconds to settle back to normal size
+
+// Coins arcing from the score to the wallet total on the game-over screen,
+// with the total counting up rather than jumping — see drawGameOver(), render.ts.
+export const COIN_FLY_DURATION = 0.9;     // seconds for the flight and count-up together
+export const COIN_FLY_COUNT = 6;          // how many coin marks trail across
+
+// Glow-pulse on whichever shop card is currently selected — see drawSelGlow(),
+// render-panels.ts.
+export const SHOP_SEL_GLOW_MIN = 6;       // smallest shadow blur of the pulse, px
+export const SHOP_SEL_GLOW_RANGE = 10;    // how much the blur grows at the peak, px
+export const SHOP_SEL_PULSE_SPEED = 5.5;  // pulse rate, rad/sec
+
+// Title screen fade/drop-in, played once per title-screen entry — see
+// drawTitle(), render-panels.ts, and setPhase(), state.ts.
+export const TITLE_ENTER_DURATION = 0.5;  // seconds to fully fade/settle in
+export const TITLE_DROP_PX = 26;          // how far above rest it starts, virtual px
+
+// Screen shake on a lunge mid-fight — see creatureTrait()'s "lunge" case,
+// update.ts, and the top of render(), render.ts. Deliberately tiny and quick:
+// a fight moment, not a disorientation effect.
+export const SHAKE_LUNGE_MAG = 6;         // starting offset, virtual px
+export const SHAKE_DECAY = 30;            // px/sec the offset falls by
+
 /* ---------------------------- THE LOGBOOK ------------------------------- */
 /* Lifetime stats and achievements. Stats are the raw record — what you caught,
    how many, and how heavy. Achievements read those stats and nothing else, so
