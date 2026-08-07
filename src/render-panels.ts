@@ -18,7 +18,7 @@ const HOW_TO_PLAY = [
   { n: "3", head: "JIG",    key: "tap SPACE",
     body: "You cannot see what is down there. A twitch of the lure pulls nearby\ncreatures in — watch the water for a stirring ring and a “!”. Jig one that is\nalready coming, though, and you may spook it (“?”) and lose it." },
   { n: "4", head: "FIGHT",  key: "hold and release SPACE",
-    body: "Something bites — you have about a second to tap and set the hook. Only when\nyou start pulling do you see what you caught. Hold to raise the yellow marker,\nrelease to let it fall, and keep it in the moving green zone. CATCH fills while\nyou are on it, STRAIN while you are off it, and a full STRAIN bar snaps the line." }
+    body: "Something bites — tap fast to set the hook. Only then do you see what\nyou caught. Hold to raise the yellow marker, release to let it fall,\nand keep it in the moving green zone. CATCH fills while you're on it,\nSTRAIN while you're off it — a full STRAIN bar snaps the line." }
 ];
 
 const HELP_FOOT = "M mutes  ·  L opens your logbook  ·  H opens this help any time — the round pauses";
