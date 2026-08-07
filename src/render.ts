@@ -7,6 +7,13 @@ import { state } from "./state";
 import { storageOK } from "./storage";
 import type { Achievement } from "./types";
 
+/* -------------------------------- RENDER --------------------------------- */
+/* The render root: render() is what boot.ts's frame loop calls every tick, and
+   every full-screen overlay lives here too (the logbook, the unlock toast,
+   game-over, paused, the rotate prompt) — one place for "what draws on top
+   of everything else," rather than splitting overlays across their own files
+   the way the four render-*.ts files split up the in-round scene.           */
+
 /* ------------------------------ LOGBOOK --------------------------------- */
 /* Two full-screen tabs, switched with the tab bar under the header (state.logTab).
    CREATURES: every species, how many you have landed and your personal best

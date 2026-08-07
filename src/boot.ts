@@ -9,7 +9,7 @@ import { ensureAudio, audio } from "./audio";
 import { loadSave, persist } from "./storage";
 import { pickSessionChallenges } from "./achievements";
 import { stockLake } from "./spawn";
-import { render } from "./logbook";
+import { render } from "./render";
 import { clamp } from "./util";
 
 /* -------------------------------- BOOT ---------------------------------- */

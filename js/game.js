@@ -4523,7 +4523,7 @@
     ctx.restore();
   }
 
-  // src/logbook.ts
+  // src/render.ts
   var LOGBOOK_BODY_TOP = 140;
   var LOGBOOK_BODY_BOTTOM = 700;
   var LOGBOOK_LEFT = 56;
