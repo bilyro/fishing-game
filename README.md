@@ -169,9 +169,9 @@ Set `CONFIG.SEED` to any non-zero number to replay an identical lake.
 
 ## How it's built
 
-`index.html` plus a `js/` folder next to it, vanilla JavaScript, no dependencies,
-no build step. Canvas 2D for everything, Web Audio oscillators for the sound (no
-audio files), and every creature drawn procedurally.
+`index.html` plus one committed file, `js/game.js`. **Playing** needs nothing
+installed — that hasn't changed. Canvas 2D for everything, Web Audio oscillators
+for the sound (no audio files), and every creature drawn procedurally.
 
 The only third-party art is the scenery: seaweed and rocks from the
 [Kenney Fish Pack](https://kenney.nl/assets/fish-pack), and the angler himself
@@ -186,12 +186,23 @@ animates, none of which a sprite can do. A fixed
 works from a phone to a 4K monitor. Simulation runs on clamped delta time, so it
 behaves identically at 30fps and 144fps.
 
-The old single inline `<script>` is now plain files under `js/`, loaded by
-`index.html` in dependency order and sharing one global scope the way any set of
-classic (non-module) `<script>` tags on a page does — no bundler, no `import`:
+**Editing** the game is a different story: the source is TypeScript under
+`src/`, written as real ES modules (`import`/`export`, one file per concern —
+`config · scenery · util · audio · storage · state · gear · spawn · input ·
+update · achievements · shop-layout · render-scene · render-creatures ·
+render-hud · render-panels · logbook · boot`, plus `types.ts` for the shared
+type definitions everything else imports). `js/game.js` is *generated* from
+that source — never hand-edited — because browsers refuse to resolve ES module
+imports over `file://`, so the one file `index.html` actually loads has to be
+a single, plain, bundled script. To change the game:
 
-`config · scenery · util · audio · storage · state · spawn · input · update ·
-render-scene · render-creatures · render-hud · render-panels · logbook · boot`.
+```bash
+npm install      # once
+npm run build    # tsc --noEmit, then bundles src/ into js/game.js
+```
+
+Commit `js/game.js` alongside whatever you changed in `src/` — the two must
+never drift apart, since the committed bundle is what everyone else plays.
 
 Game state is one object. `render()` only reads it; `setPhase()` is the only thing
 that writes `state.phase`. The phases are:

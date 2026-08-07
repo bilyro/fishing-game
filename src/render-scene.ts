@@ -1,12 +1,16 @@
-"use strict";
+import { CONFIG } from "./config";
+import { state, dayFrac } from "./state";
+import { rand, rng, lerp } from "./util";
+import { SCENERY, ANGLER } from "./scenery";
+import type { Tier, View, SceneryItem } from "./types";
 
 /* ------------------------------- RENDER --------------------------------- */
 
-const canvas = document.getElementById("game");
-const ctx = canvas.getContext("2d");
-const view = { scale: 1, offX: 0, offY: 0 };
+export const canvas = document.getElementById("game") as HTMLCanvasElement;
+export const ctx = canvas.getContext("2d")!;
+export const view: View = { scale: 1, offX: 0, offY: 0 };
 
-const TIER_COLOR = {
+export const TIER_COLOR: Record<Tier, string> = {
   Easy:   "#7ce8a4",
   Fair:   "#b8e07c",
   Tricky: "#ffdf6b",
@@ -16,11 +20,14 @@ const TIER_COLOR = {
   Abyssal: "#a64dff"
 };
 
-function font(size, weight) {
+export function font(size: number, weight?: number): void {
   ctx.font = (weight || 600) + " " + size + 'px ui-sans-serif, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 }
 
-function text(str, x, y, size, color, align, weight) {
+export function text(
+  str: string, x: number, y: number, size: number, color: string,
+  align?: CanvasTextAlign, weight?: number
+): void {
   font(size, weight);
   ctx.fillStyle = color;
   ctx.textAlign = align || "left";
@@ -28,7 +35,7 @@ function text(str, x, y, size, color, align, weight) {
   ctx.fillText(str, x, y);
 }
 
-function roundRect(x, y, w, h, r) {
+export function roundRect(x: number, y: number, w: number, h: number, r: number): void {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -40,20 +47,18 @@ function roundRect(x, y, w, h, r) {
 
 /* Path2D objects are built once and reused every frame — rebuilding them per
    frame would parse the path strings 60 times a second for no reason. */
-const SCENERY_PATHS = {};
-function sceneryPaths(key) {
+const SCENERY_PATHS: Record<string, { fill: string; path: Path2D }[]> = {};
+function sceneryPaths(key: string): { fill: string; path: Path2D }[] {
   if (!SCENERY_PATHS[key]) {
-    SCENERY_PATHS[key] = SCENERY[key].layers.map(function (l) {
-      return { fill: l[0], path: new Path2D(l[1]) };
-    });
+    SCENERY_PATHS[key] = SCENERY[key]!.layers.map((l) => ({ fill: l[0], path: new Path2D(l[1]) }));
   }
-  return SCENERY_PATHS[key];
+  return SCENERY_PATHS[key]!;
 }
 
 /* Kenney's palette is bright surface art; down here everything is mixed toward
    the deep-water blue so the plants belong to this lake rather than sit on top
    of it. Deeper and further back = more mixing. */
-function sinkColour(hex, t) {
+function sinkColour(hex: string, t: number): string {
   const r = parseInt(hex.slice(1, 3), 16),
         g = parseInt(hex.slice(3, 5), 16),
         b = parseInt(hex.slice(5, 7), 16);
@@ -62,9 +67,9 @@ function sinkColour(hex, t) {
                   Math.round(lerp(b, 74, t)) + ")";
 }
 
-function drawScenery() {
+function drawScenery(): void {
   for (const s of state.scenery) {
-    const art = SCENERY[s.key];
+    const art = SCENERY[s.key]!;
     const paths = sceneryPaths(s.key);
     // Plants bend with the current from the base up; rocks sit still.
     const sway = s.plant ? Math.sin(state.time * 0.55 + s.phase) * s.bend : 0;
@@ -87,15 +92,15 @@ function drawScenery() {
 /* Placed once, from the seeded RNG, so a given SEED always grows the same lake.
    Plants are sorted back-to-front and the far ones are smaller, dimmer and more
    mixed into the water, which reads as distance. */
-function plantLakebed() {
+export function plantLakebed(): void {
   const plants = ["weedA", "weedB", "weedC", "weedD", "weedE", "grassA", "grassB"];
   const rocks = ["rockA", "rockB"];
-  const bedY = x => 700 + Math.sin(x * 0.01) * 10;   // follows the drawn lakebed
-  const out = [];
+  const bedY = (x: number) => 700 + Math.sin(x * 0.01) * 10;   // follows the drawn lakebed
+  const out: SceneryItem[] = [];
 
   for (let i = 0; i < 26; i++) {                     // background band
     const x = rand(-40, CONFIG.VW + 40);
-    out.push({ key: plants[Math.floor(rng() * plants.length)], plant: true,
+    out.push({ key: plants[Math.floor(rng() * plants.length)]!, plant: true,
                x: x, y: bedY(x) + rand(-2, 6), scale: rand(0.85, 1.5),
                alpha: rand(0.26, 0.42), sink: rand(0.60, 0.80),
                phase: rand(0, Math.PI * 2), bend: rand(0.03, 0.09),
@@ -103,27 +108,27 @@ function plantLakebed() {
   }
   for (let i = 0; i < 7; i++) {                      // rocks sit between the bands
     const x = rand(0, CONFIG.VW);
-    out.push({ key: rocks[Math.floor(rng() * rocks.length)], plant: false,
+    out.push({ key: rocks[Math.floor(rng() * rocks.length)]!, plant: false,
                x: x, y: bedY(x) + rand(0, 5), scale: rand(0.9, 2.1),
                alpha: rand(0.45, 0.68), sink: rand(0.34, 0.55),
                phase: 0, bend: 0, flip: rng() < 0.5, depth: 1 });
   }
   for (let i = 0; i < 16; i++) {                     // foreground band
     const x = rand(-40, CONFIG.VW + 40);
-    out.push({ key: plants[Math.floor(rng() * plants.length)], plant: true,
+    out.push({ key: plants[Math.floor(rng() * plants.length)]!, plant: true,
                x: x, y: bedY(x) + rand(0, 8), scale: rand(1.25, 2.3),
                alpha: rand(0.42, 0.62), sink: rand(0.34, 0.54),
                phase: rand(0, Math.PI * 2), bend: rand(0.04, 0.11),
                flip: rng() < 0.5, depth: 2 });
   }
 
-  out.sort(function (a, b) { return a.depth - b.depth; });
+  out.sort((a, b) => a.depth - b.depth);
   state.scenery = out;
 }
 
 /* Same lerp-and-round pattern as sinkColour above, generalised to two arbitrary
    #rrggbb colours instead of one fixed deep-water anchor. */
-function mixHex(hexA, hexB, t) {
+function mixHex(hexA: string, hexB: string, t: number): string {
   const ra = parseInt(hexA.slice(1, 3), 16), ga = parseInt(hexA.slice(3, 5), 16), ba = parseInt(hexA.slice(5, 7), 16);
   const rb = parseInt(hexB.slice(1, 3), 16), gb = parseInt(hexB.slice(3, 5), 16), bb = parseInt(hexB.slice(5, 7), 16);
   return "rgb(" + Math.round(lerp(ra, rb, t)) + "," + Math.round(lerp(ga, gb, t)) + "," + Math.round(lerp(ba, bb, t)) + ")";
@@ -131,7 +136,7 @@ function mixHex(hexA, hexB, t) {
 
 // Same idea as mixHex, but keeping the components apart so an alpha can be
 // tacked on — used for the sun/moon circle, which also fades its opacity.
-function mixHexAlpha(hexA, hexB, t, alphaA, alphaB) {
+function mixHexAlpha(hexA: string, hexB: string, t: number, alphaA: number, alphaB: number): string {
   const ra = parseInt(hexA.slice(1, 3), 16), ga = parseInt(hexA.slice(3, 5), 16), ba = parseInt(hexA.slice(5, 7), 16);
   const rb = parseInt(hexB.slice(1, 3), 16), gb = parseInt(hexB.slice(3, 5), 16), bb = parseInt(hexB.slice(5, 7), 16);
   return "rgba(" + Math.round(lerp(ra, rb, t)) + "," + Math.round(lerp(ga, gb, t)) + "," +
@@ -148,12 +153,12 @@ const SKY_NIGHT = { top: "#020611", mid: "#0a1830", bottom: "#16233f" };
 /* 1 = full day (dayFrac ≈ 0.25), 0 = full night (dayFrac ≈ 0.75), 0.5 = dusk/dawn
    (dayFrac 0 and 0.5) — a cosine so the whole cycle eases in and out smoothly
    rather than snapping between moods. */
-function dayNight() {
+function dayNight(): number {
   return (Math.cos((dayFrac() - 0.25) * Math.PI * 2) + 1) / 2;
 }
 
 /* Triangular blend through the three sky moods: night -> dusk -> day -> dusk -> night. */
-function skyBlend(dn) {
+function skyBlend(dn: number): { top: string; mid: string; bottom: string } {
   const from = dn < 0.5 ? SKY_NIGHT : SKY_DUSK;
   const to   = dn < 0.5 ? SKY_DUSK  : SKY_DAY;
   const t = dn < 0.5 ? dn * 2 : (dn - 0.5) * 2;
@@ -164,7 +169,7 @@ function skyBlend(dn) {
   };
 }
 
-function drawSky() {
+export function drawSky(): void {
   const dn = dayNight();
   const sky = skyBlend(dn);
 
@@ -199,7 +204,7 @@ function drawSky() {
   ctx.fill();
 }
 
-function drawWater() {
+export function drawWater(): void {
   // Same "deeper = more mixed toward the abyssal colour" logic the gradient
   // already uses, just with the night portion of the cycle mixing harder —
   // the whole water column cools and darkens together with the sky.
@@ -255,21 +260,22 @@ function drawWater() {
 /* Placed so the clip line (ANGLER.clipY) lands exactly on the dock deck, which
    makes the figure sit on the boards rather than float above them. handX/handY
    is where the rod leaves their grip. */
-const ANGLER_POSE = { x: 81, scale: 13, handX: 193, handY: 177 };
+const ANGLER_POSE = { x: 81, scale: 13, handX: 193, handY: 177, y: 0 };
 ANGLER_POSE.y = (CONFIG.WATER_TOP - 34) - ANGLER.clipY * ANGLER_POSE.scale;
 
 // The rod's own curve (drawn in drawDock) leaves the tip heading in this
-// direction. The fishing line (drawLineAndHook, render-creatures.js) departs
+// direction. The fishing line (drawLineAndHook, render-creatures.ts) departs
 // along the same tangent so the two curves read as one continuous line
 // instead of meeting at a kink.
-const ROD_TIP_DIR = (function () {
+export const ROD_TIP_DIR = (function () {
   const dx = CONFIG.ROD_X - 255, dy = 46;
   const len = Math.hypot(dx, dy);
   return { x: dx / len, y: dy / len };
 })();
-let ANGLER_PATHS = null;
 
-function drawAngler() {
+let ANGLER_PATHS: { body: Path2D; head: Path2D } | null = null;
+
+function drawAngler(): void {
   if (!ANGLER_PATHS) {
     ANGLER_PATHS = { body: new Path2D(ANGLER.body), head: new Path2D(ANGLER.head) };
   }
@@ -286,7 +292,7 @@ function drawAngler() {
   ctx.restore();
 }
 
-function drawDock() {
+export function drawDock(): void {
   // The angler goes down first and the deck is laid over the top, so the icon's
   // own pier and the angler's legs are hidden by the real dock — they read as
   // sitting on the edge instead of floating above a second, smaller pier.

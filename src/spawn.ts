@@ -1,8 +1,25 @@
-"use strict";
+import { CONFIG, SPECIES, PHANTOM, rollWeight, rollGoldenWeight, sizeFactor } from "./config";
+import { state } from "./state";
+import { rng, rand } from "./util";
+import type { RoamingFish, PhantomFish, Particle } from "./types";
 
 /* ------------------------------- SPAWN ---------------------------------- */
 
-function spawnFish(offscreen) {
+/* Weighted random pick from SPECIES, skipping anything Deep-Channel-locked
+   until state.unlocks.channel is bought. Lives here (not util.ts) because it
+   needs both SPECIES (config.ts) and live unlock state (state.ts) — util.ts
+   stays a dependency-free leaf so it can seed the RNG before either of those
+   modules runs its own top-level code. */
+export function pickSpecies() {
+  const pool = SPECIES.filter(s => !s.locked || state.unlocks.channel);
+  let total = 0;
+  for (const s of pool) total += s.rarity;
+  let roll = rng() * total;
+  for (const s of pool) { roll -= s.rarity; if (roll <= 0) return s; }
+  return pool[0]!;
+}
+
+export function spawnFish(offscreen: boolean): RoamingFish {
   const s = pickSpecies();
   const golden = !s.junk && rng() < CONFIG.GOLDEN_CHANCE;
   const dir = rng() < 0.5 ? -1 : 1;
@@ -11,7 +28,7 @@ function spawnFish(offscreen) {
                                    : xMax + s.length + rand(20, 260))
                       : rand(xMin, xMax);
   const y = rand(s.depth[0], s.depth[1]);
-  const f = {
+  const f: RoamingFish = {
     species: s,
     kg: golden ? rollGoldenWeight(s) : rollWeight(s),
     golden: golden,
@@ -39,10 +56,10 @@ function spawnFish(offscreen) {
   return f;
 }
 
-/* The rare, uncatchable "big one" — see PHANTOM in js/config.js. Always enters
+/* The rare, uncatchable "big one" — see PHANTOM in config.ts. Always enters
    from offscreen like a distant migrant, never rolls a weight (nothing ever
    weighs it), and carries its own lifetime so a missed one doesn't linger. */
-function spawnPhantom() {
+export function spawnPhantom(): PhantomFish {
   const s = PHANTOM;
   const dir = rng() < 0.5 ? -1 : 1;
   const xMin = s.range[0] * CONFIG.VW, xMax = s.range[1] * CONFIG.VW;
@@ -73,12 +90,12 @@ function spawnPhantom() {
   };
 }
 
-function stockLake() {
+export function stockLake(): void {
   state.fish.length = 0;
   for (let i = 0; i < CONFIG.FISH_COUNT; i++) state.fish.push(spawnFish(false));
 }
 
-function addSplash(x, y, count, power) {
+export function addSplash(x: number, y: number, count: number, power: number): void {
   for (let i = 0; i < count; i++) {
     state.particles.push({
       x: x, y: y, vx: rand(-power, power), vy: rand(-power * 1.4, -power * 0.3),
@@ -87,13 +104,15 @@ function addSplash(x, y, count, power) {
   }
 }
 
-function addBubbles(x, y, count) {
+export function addBubbles(x: number, y: number, count: number): void {
   for (let i = 0; i < count; i++) {
     state.particles.push({
       x: x + rand(-14, 14), y: y, vx: rand(-8, 8), vy: rand(-70, -30),
       life: rand(0.5, 1.1), max: 1.1, r: rand(1.5, 4), color: "#bfe7ff", float: true
-    });
+    } satisfies Particle);
   }
 }
 
-const addPopup = (x, y, text, color) => state.popups.push({ x, y, text, color, t: 0, life: 1.4 });
+export const addPopup = (x: number, y: number, text: string, color: string): void => {
+  state.popups.push({ x, y, text, color, t: 0, life: 1.4 });
+};

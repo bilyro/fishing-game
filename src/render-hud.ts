@@ -1,6 +1,15 @@
-"use strict";
+import { ctx, font, text, roundRect, TIER_COLOR } from "./render-scene";
+import { drawCreature } from "./render-creatures";
+import { drawGearIcon } from "./render-panels";
+import { CONFIG, SKILLS, pointsFor, fmtKg } from "./config";
+import { state, PROMPTS, comboMult } from "./state";
+import { skillLevel, haulBonus } from "./gear";
+import { input, PAD_BUTTONS, padRect } from "./input";
+import { audio } from "./audio";
+import { clamp, lerp } from "./util";
+import type { Skill } from "./types";
 
-function drawCastMeter() {
+export function drawCastMeter(): void {
   if (state.phase !== "aiming") return;
   const p = state.cast.power;
   const w = 460, h = 26, x = (CONFIG.VW - w) / 2, y = CONFIG.VH - 150;
@@ -31,7 +40,7 @@ function drawCastMeter() {
   ctx.restore();
 }
 
-function drawSteerPad() {
+export function drawSteerPad(): void {
   if (state.phase !== "waiting" && state.phase !== "sinking") return;
   const live = state.phase === "waiting";
   for (const b of PAD_BUTTONS) {
@@ -60,9 +69,10 @@ function drawSteerPad() {
   }
 }
 
-function drawReelUI() {
+export function drawReelUI(): void {
   if (state.phase !== "reeling" || !state.reel) return;
   const r = state.reel;
+  const fish = state.hook.fish!;
   const barW = 74, barH = 380;
   const barX = CONFIG.VW - 260, barY = 190;
   const pX = barX + barW + 26;          // catch-progress meter
@@ -72,12 +82,12 @@ function drawReelUI() {
   ctx.fillStyle = "rgba(6, 18, 32, 0.72)";
   roundRect(panelX, barY - 76, panelW, barH + 122, 18); ctx.fill();
 
-  const sp = state.hook.fish.species;
-  const golden = state.hook.fish.golden;
+  const sp = fish.species;
+  const golden = fish.golden;
   text((golden ? "✨ " : "") + sp.name, panelX + panelW / 2, barY - 50,
        21, golden ? "#ffdf6b" : "#cfe9ff", "center", 700);
-  text(fmtKg(state.hook.fish.kg), panelX + panelW / 2, barY - 28, 20, "#ffffff", "center", 800);
-  const pts = pointsFor(state.hook.fish) * (golden ? CONFIG.GOLDEN_MULT : 1);
+  text(fmtKg(fish.kg), panelX + panelW / 2, barY - 28, 20, "#ffffff", "center", 800);
+  const pts = pointsFor(fish) * (golden ? CONFIG.GOLDEN_MULT : 1);
   text(sp.tier + "  ·  " + Math.round(pts) + " pts" + (golden ? "  (x" + CONFIG.GOLDEN_MULT + ")" : ""),
        panelX + panelW / 2, barY - 8, 17, TIER_COLOR[sp.tier], "center", 600);
 
@@ -95,9 +105,9 @@ function drawReelUI() {
 
   drawCreature({
     x: barX + barW / 2, y: zoneY + zoneH / 2, dir: 1,
-    species: state.hook.fish.species, bodyPhase: state.time * 12, finPhase: state.time * 16, puff: 1,
+    species: sp, bodyPhase: state.time * 12, finPhase: state.time * 16, puff: 1,
     golden: golden
-  }, 0.95, Math.min(56, state.hook.fish.species.length * 0.6));
+  }, 0.95, Math.min(56, sp.length * 0.6));
 
   const markY = barY + barH - r.marker * barH;
   ctx.fillStyle = "#ffdf6b";
@@ -127,7 +137,7 @@ function drawReelUI() {
   }
 }
 
-function drawEffects() {
+export function drawEffects(): void {
   for (const p of state.particles) {
     ctx.globalAlpha = clamp(p.life / p.max, 0, 1) * 0.9;
     ctx.fillStyle = p.color;
@@ -152,14 +162,14 @@ function drawEffects() {
 // Sits below the challenge chips, in the same left column — see CHAL_CHIP.
 const CHIP = { x: 30, y: 278, w: 176, h: 38, gap: 6 };
 
-function chipRect(i) {
+function chipRect(i: number): { x: number; y: number; w: number; h: number } {
   return { x: CHIP.x, y: CHIP.y + i * (CHIP.h + CHIP.gap), w: CHIP.w, h: CHIP.h };
 }
 
 /* Read-only status for the passives you own — never clickable, never a prompt.
    It exists so you can see a skill working: the chum timer counting down, the
    saves you have left, momentum building on a clean run. */
-function skillStatus(k) {
+function skillStatus(k: Skill): string {
   const lv = skillLevel(k.id);
   switch (k.id) {
     case "chum":
@@ -179,8 +189,8 @@ function skillStatus(k) {
   return "";
 }
 
-function drawSkillChips() {
-  SKILLS.forEach(function (k, i) {
+export function drawSkillChips(): void {
+  SKILLS.forEach((k, i) => {
     if (skillLevel(k.id) <= 0) return;                 // not bought yet
     const r = chipRect(i);
     const flash = state.skillFlash[k.id] || 0;
@@ -208,15 +218,15 @@ function drawSkillChips() {
 // (bottom-left) and the reel panel (right side) at any skill/challenge count.
 const CHAL_CHIP = { x: 30, y: 186, w: 176, h: 38, gap: 6 };
 
-function chalChipRect(i) {
+function chalChipRect(i: number): { x: number; y: number; w: number; h: number } {
   return { x: CHAL_CHIP.x, y: CHAL_CHIP.y + i * (CHAL_CHIP.h + CHAL_CHIP.gap), w: CHAL_CHIP.w, h: CHAL_CHIP.h };
 }
 
 /* The two session challenges picked at page load — text plus a done/not-done
    look, read at a glance and never interacted with. */
-function drawChallengeChips() {
+export function drawChallengeChips(): void {
   const list = state.session.challenges || [];
-  list.forEach(function (c, i) {
+  list.forEach((c, i) => {
     const r = chalChipRect(i);
     ctx.save();
     ctx.globalAlpha = 0.9;
@@ -235,7 +245,7 @@ function drawChallengeChips() {
   });
 }
 
-function drawHUD() {
+export function drawHUD(): void {
   if (state.phase === "ready" || state.phase === "shop") return;
 
   text("SCORE", 32, 48, 18, "rgba(207,233,255,0.6)", "left", 700);
@@ -270,7 +280,7 @@ function drawHUD() {
   }
 }
 
-function drawBanner() {
+export function drawBanner(): void {
   if (state.phase !== "resolving" || !state.banner) return;
   const b = state.banner;
   const t = clamp(b.t / 0.25, 0, 1);

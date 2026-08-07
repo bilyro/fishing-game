@@ -1,8 +1,20 @@
-"use strict";
+import { canvas, view, plantLakebed } from "./render-scene";
+import { CONFIG } from "./config";
+import { state, setPhase } from "./state";
+import { input, PAD, padHit } from "./input";
+import { openShop, update } from "./update";
+import { titleShopRect, logbookTabRect } from "./render-panels";
+import { shopCardAt } from "./shop-layout";
+import { ensureAudio, audio } from "./audio";
+import { loadSave, persist } from "./storage";
+import { pickSessionChallenges } from "./achievements";
+import { stockLake } from "./spawn";
+import { render } from "./logbook";
+import { clamp } from "./util";
 
 /* -------------------------------- BOOT ---------------------------------- */
 
-function resize() {
+function resize(): void {
   const dpr = window.devicePixelRatio || 1;
   canvas.width  = Math.floor(Math.max(1, window.innerWidth) * dpr);
   canvas.height = Math.floor(Math.max(1, window.innerHeight) * dpr);
@@ -22,16 +34,26 @@ function resize() {
   state.needsRotate = window.innerHeight > window.innerWidth * 1.05;
 }
 
+// TypeScript's DOM lib doesn't model ScreenOrientation.lock() — it's still an
+// experimental API that not every browser implements — so this one call is
+// bridged through a narrow local type instead of `any`.
+interface LockableOrientation {
+  lock?: (orientation: string) => Promise<void>;
+}
+
 /* Best effort only: most browsers refuse to lock orientation outside fullscreen,
    so this must never throw or block anything. */
-function tryLockLandscape() {
+function tryLockLandscape(): void {
   try {
-    const o = window.screen && window.screen.orientation;
-    if (o && o.lock) { const r = o.lock("landscape"); if (r && r.catch) r.catch(function () {}); }
+    const o = window.screen && (window.screen.orientation as unknown as LockableOrientation | undefined);
+    if (o && o.lock) {
+      const r = o.lock("landscape");
+      if (r && r.catch) r.catch(() => {});
+    }
   } catch (e) { /* unsupported — the rotate prompt covers it */ }
 }
 
-function toVirtual(clientX, clientY) {
+function toVirtual(clientX: number, clientY: number): { x: number; y: number } {
   const rect = canvas.getBoundingClientRect();
   const dpr = window.devicePixelRatio || 1;
   return {
@@ -43,7 +65,7 @@ function toVirtual(clientX, clientY) {
 window.addEventListener("resize", resize);
 window.addEventListener("orientationchange", resize);
 
-window.addEventListener("keydown", function (e) {
+window.addEventListener("keydown", (e) => {
   if (e.code === "Space") {
     e.preventDefault();                      // never scroll the page
     ensureAudio();
@@ -73,7 +95,7 @@ window.addEventListener("keydown", function (e) {
   }
 });
 
-window.addEventListener("keyup", function (e) {
+window.addEventListener("keyup", (e) => {
   if (e.code === "Space") { input.pressed = false; input.justReleased = true; }
   else if (e.code === "ArrowUp"   || e.code === "KeyW" ||
            e.code === "ArrowDown" || e.code === "KeyS") input.dy = 0;
@@ -81,7 +103,7 @@ window.addEventListener("keyup", function (e) {
            e.code === "ArrowRight"|| e.code === "KeyD") input.dx = 0;
 });
 
-canvas.addEventListener("pointerdown", function (e) {
+canvas.addEventListener("pointerdown", (e) => {
   e.preventDefault();
   ensureAudio();
   tryLockLandscape();
@@ -92,7 +114,7 @@ canvas.addEventListener("pointerdown", function (e) {
   // let a miss also set input.hitTitleShop / hit the steering pad underneath,
   // which then fired on some *later* click once the overlay had already closed.
   if (state.logOpen) {
-    const hit = ["creatures", "achievements"].find(function (tab) {
+    const hit = (["creatures", "achievements"] as const).find((tab) => {
       const r = logbookTabRect(tab);
       return v.x >= r.x && v.x <= r.x + r.w && v.y >= r.y && v.y <= r.y + r.h;
     });
@@ -120,17 +142,17 @@ canvas.addEventListener("pointerdown", function (e) {
   input.justPressed = true;
 });
 
-window.addEventListener("pointerup", function () {
+window.addEventListener("pointerup", () => {
   if (input.btn) { input.dx = 0; input.dy = 0; input.btn = 0; return; }
   if (input.pressed) input.justReleased = true;
   input.pressed = false;
 });
 
-window.addEventListener("blur", function () {
+window.addEventListener("blur", () => {
   input.pressed = false; input.dx = 0; input.dy = 0; input.btn = 0;
 });
 
-document.addEventListener("visibilitychange", function () {
+document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     persist();                              // last chance on mobile, where unload is unreliable
     if (state.phase !== "ready" && state.phase !== "over" && state.phase !== "paused") setPhase("paused");
@@ -145,7 +167,7 @@ window.addEventListener("beforeunload", persist);
 window.addEventListener("pagehide", persist);
 
 let last = performance.now();
-function frame(now) {
+function frame(now: number): void {
   const dt = Math.min((now - last) / 1000, 0.05);   // clamped so a stall can't teleport anything
   last = now;
   update(dt);
