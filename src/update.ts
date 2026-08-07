@@ -1,4 +1,21 @@
-import { CONFIG, UPGRADES, SKILLS, CHUM_EVERY, CHUM_RADIUS, GRIP_SECONDS, GRIP_RESET, pointsFor, fmtKg, sizeFactor } from "./config";
+import {
+  CONFIG, UPGRADES, SKILLS, CHUM_EVERY, CHUM_RADIUS, GRIP_SECONDS, GRIP_RESET, pointsFor, fmtKg, sizeFactor,
+  TURN_RATE_SPOOKED, TURN_RATE_INTERESTED, TURN_RATE_ROAM,
+  PITCH_SPOOKED, PITCH_INTERESTED, PITCH_ROAM, PITCH_CRAB, PITCH_JELLY,
+  IDLE_DART_CHANCE, IDLE_DART_BURST_MIN, IDLE_DART_BURST_MAX,
+  LUNGE_ZONE_JUMP, LUNGE_ZONE_SPEED_MULT, LUNGE_T_LUNGE,
+  INFLATE_ZONE_WIDTH_MULT, LUNGE_T_INFLATE,
+  INK_ZONE_SPEED_MULT, LUNGE_T_INK,
+  DARK_ZONE_WIDTH_MULT, DARK_ZONE_SPEED_MULT, LUNGE_T_DARK,
+  PINCH_STRAIN_ADD, LUNGE_T_PINCH,
+  THRASH_ZONE_JUMP, THRASH_ZONE_SPEED_MULT, LUNGE_T_THRASH,
+  GLIDE_ZONE_SPEED_MULT, LUNGE_T_GLIDE, LUNGE_T_DEFAULT,
+  CRAB_DRIVE_BASE, CRAB_DRIVE_AMP, CRAB_DRIVE_FREQ,
+  SQUID_DRIVE_BASE, SQUID_JET_MULT,
+  JELLY_DRIVE_BASE, JELLY_DRIVE_AMP, JELLY_DRIVE_FREQ,
+  RAY_DRIVE_BASE, RAY_DRIVE_AMP, RAY_DRIVE_FREQ,
+  SHARK_DRIVE_BASE, SHARK_DRIVE_AMP
+} from "./config";
 import { gear, lvl, skillLevel, skillCost, upgradeCost, haulBonus } from "./gear";
 import { state, setPhase, comboMult } from "./state";
 import { sfxCast, sfxJig, sfxBite, sfxLand, sfxSnap, sfxWhiff, sfxSpook, sfxLunge } from "./audio";
@@ -310,25 +327,25 @@ function creatureTrait(r: Reel, s: Species): void {
   r.flash = 0.5;
   switch (s.trait) {
     case "lunge":                                   // marlin: zone bolts across
-      r.zone = clamp(r.zone + (rng() < 0.5 ? -0.18 : 0.18), 0.08, 0.92);
-      r.zoneSpeed = r.baseSpeed * 1.35; r.lungeT = 0.9; sfxLunge(); break;
+      r.zone = clamp(r.zone + (rng() < 0.5 ? -LUNGE_ZONE_JUMP : LUNGE_ZONE_JUMP), 0.08, 0.92);
+      r.zoneSpeed = r.baseSpeed * LUNGE_ZONE_SPEED_MULT; r.lungeT = LUNGE_T_LUNGE; sfxLunge(); break;
     case "inflate":                                 // puffer: zone balloons, then shrinks
-      r.zoneWidth = r.baseWidth * 1.7; r.lungeT = 0.8; sfxLunge(); break;
+      r.zoneWidth = r.baseWidth * INFLATE_ZONE_WIDTH_MULT; r.lungeT = LUNGE_T_INFLATE; sfxLunge(); break;
     case "ink":                                     // squid: screen goes dark
-      state.ink = 1; r.zoneSpeed = r.baseSpeed * 1.2; r.lungeT = 1.0; sfxLunge(); break;
+      state.ink = 1; r.zoneSpeed = r.baseSpeed * INK_ZONE_SPEED_MULT; r.lungeT = LUNGE_T_INK; sfxLunge(); break;
     case "dark":                                    // angler: zone shrinks and speeds up
-      r.zoneWidth = r.baseWidth * 0.80; r.zoneSpeed = r.baseSpeed * 1.20;
-      r.lungeT = 1.1; sfxLunge(); break;
+      r.zoneWidth = r.baseWidth * DARK_ZONE_WIDTH_MULT; r.zoneSpeed = r.baseSpeed * DARK_ZONE_SPEED_MULT;
+      r.lungeT = LUNGE_T_DARK; sfxLunge(); break;
     case "pinch":                                   // crab: sudden strain spike
-      r.strain = Math.min(1, r.strain + 0.16); r.lungeT = 0.4; sfxLunge(); break;
+      r.strain = Math.min(1, r.strain + PINCH_STRAIN_ADD); r.lungeT = LUNGE_T_PINCH; sfxLunge(); break;
     case "thrash":                                  // eel: whips the zone about
       r.zoneDir *= -1;
-      r.zone = clamp(r.zone + (rng() < 0.5 ? -0.12 : 0.12), 0.08, 0.92);
-      r.zoneSpeed = r.baseSpeed * 1.4; r.lungeT = 0.6; sfxLunge(); break;
+      r.zone = clamp(r.zone + (rng() < 0.5 ? -THRASH_ZONE_JUMP : THRASH_ZONE_JUMP), 0.08, 0.92);
+      r.zoneSpeed = r.baseSpeed * THRASH_ZONE_SPEED_MULT; r.lungeT = LUNGE_T_THRASH; sfxLunge(); break;
     case "glide":                                   // ray: one long unbroken run
-      r.zoneSpeed = r.baseSpeed * 1.45; r.lungeT = 1.3; sfxLunge(); break;
+      r.zoneSpeed = r.baseSpeed * GLIDE_ZONE_SPEED_MULT; r.lungeT = LUNGE_T_GLIDE; sfxLunge(); break;
     default:
-      r.zoneDir *= -1; r.lungeT = 0.35; break;
+      r.zoneDir *= -1; r.lungeT = LUNGE_T_DEFAULT; break;
   }
 }
 
@@ -374,7 +391,7 @@ function newWaypoint(f: Fish): void {
   f.wanderY = clamp(lerp(f.y, bandY, 0.55) + rand(-30, 30),
                     CONFIG.WATER_TOP + 40, CONFIG.VH - 24);
   f.wanderT = rand(1.4, 4.0);
-  if (rng() < 0.18) f.burst = Math.max(f.burst, f.cruise * rand(0.8, 1.6));   // idle dart
+  if (rng() < IDLE_DART_CHANCE) f.burst = Math.max(f.burst, f.cruise * rand(IDLE_DART_BURST_MIN, IDLE_DART_BURST_MAX));
 }
 
 function updateFish(dt: number): void {
@@ -409,8 +426,8 @@ function updateFish(dt: number): void {
       f.spookT -= dt;
       // Bolt away from the lure, flat out.
       const awayX = f.x + (f.x - h.x), awayY = f.y + (f.y - h.y) * 0.4;
-      steer(f, dt, awayX, awayY, 3.4);
-      clampPitch(f, 0.8);
+      steer(f, dt, awayX, awayY, TURN_RATE_SPOOKED);
+      clampPitch(f, PITCH_SPOOKED);
       drive = 2.0;
       if (f.spookT <= 0) { f.mood = "roam"; newWaypoint(f); }
 
@@ -418,8 +435,8 @@ function updateFish(dt: number): void {
       const d = Math.hypot(h.x - f.x, h.y - f.y) || 1;
       // Curious approach: slower and more deliberate the closer it gets, with a
       // burst of nerve each time the lure twitches.
-      steer(f, dt, h.x, h.y, 2.6);
-      clampPitch(f, 1.05);              // ~60° — committed to the lure
+      steer(f, dt, h.x, h.y, TURN_RATE_INTERESTED);
+      clampPitch(f, PITCH_INTERESTED);
       drive = (0.55 + (h.jigT > 0 ? 0.75 : 0)) * (d < 90 ? 0.7 : 1);
       f.interestT += dt;
 
@@ -469,8 +486,8 @@ function updateFish(dt: number): void {
         if (n > 0) { tx = lerp(tx, cx / n + sx, 0.55); ty = lerp(ty, cy / n + sy, 0.55); }
       }
 
-      steer(f, dt, tx, ty, 2.2);
-      clampPitch(f, 0.45);              // ~26° — a relaxed cruise
+      steer(f, dt, tx, ty, TURN_RATE_ROAM);
+      clampPitch(f, PITCH_ROAM);
       drive = 0.85;
 
       if (!f.phantom && state.phase === "waiting" &&
@@ -481,19 +498,19 @@ function updateFish(dt: number): void {
 
     // Crabs scuttle sideways along the bed; squid travel in pulse-jet surges.
     if (s.shape === "crab") {
-      clampPitch(f, 0.06);
+      clampPitch(f, PITCH_CRAB);
       f.y = lerp(f.y, clamp(f.y, s.depth[0], s.depth[1]), Math.min(1, dt * 4));
-      drive *= 0.9 + Math.abs(Math.sin(f.bodyPhase * 1.6)) * 0.5;
+      drive *= CRAB_DRIVE_BASE + Math.abs(Math.sin(f.bodyPhase * CRAB_DRIVE_FREQ)) * CRAB_DRIVE_AMP;
     } else if (s.shape === "squid") {
       if (f.jet <= 0 && rng() < dt * 1.6) f.jet = 1;
-      drive *= 0.45 + f.jet * 1.6;
+      drive *= SQUID_DRIVE_BASE + f.jet * SQUID_JET_MULT;
     } else if (s.shape === "jelly") {
-      clampPitch(f, 0.9);                                  // jellies drift up and down freely
-      drive *= 0.35 + Math.max(0, Math.sin(f.bodyPhase * 1.3)) * 1.3;   // pulse, glide, pulse
+      clampPitch(f, PITCH_JELLY);
+      drive *= JELLY_DRIVE_BASE + Math.max(0, Math.sin(f.bodyPhase * JELLY_DRIVE_FREQ)) * JELLY_DRIVE_AMP;   // pulse, glide, pulse
     } else if (s.shape === "ray") {
-      drive *= 0.75 + Math.abs(Math.sin(f.bodyPhase * 0.9)) * 0.6;      // wing beats
+      drive *= RAY_DRIVE_BASE + Math.abs(Math.sin(f.bodyPhase * RAY_DRIVE_FREQ)) * RAY_DRIVE_AMP;      // wing beats
     } else if (s.shape === "shark") {
-      drive *= 0.95 + Math.sin(f.bodyPhase) * 0.08;        // relentless, barely varying
+      drive *= SHARK_DRIVE_BASE + Math.sin(f.bodyPhase) * SHARK_DRIVE_AMP;        // relentless, barely varying
     }
 
     const v = f.speed * drive;

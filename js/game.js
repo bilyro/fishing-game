@@ -709,6 +709,48 @@
   var GRIP_SECONDS = 2;
   var GRIP_RESET = 0.55;
   var HAUL_RAMP = 2.5;
+  var TURN_RATE_SPOOKED = 3.4;
+  var TURN_RATE_INTERESTED = 2.6;
+  var TURN_RATE_ROAM = 2.2;
+  var PITCH_SPOOKED = 0.8;
+  var PITCH_INTERESTED = 1.05;
+  var PITCH_ROAM = 0.45;
+  var PITCH_CRAB = 0.06;
+  var PITCH_JELLY = 0.9;
+  var IDLE_DART_CHANCE = 0.18;
+  var IDLE_DART_BURST_MIN = 0.8;
+  var IDLE_DART_BURST_MAX = 1.6;
+  var LUNGE_ZONE_JUMP = 0.18;
+  var LUNGE_ZONE_SPEED_MULT = 1.35;
+  var LUNGE_T_LUNGE = 0.9;
+  var INFLATE_ZONE_WIDTH_MULT = 1.7;
+  var LUNGE_T_INFLATE = 0.8;
+  var INK_ZONE_SPEED_MULT = 1.2;
+  var LUNGE_T_INK = 1;
+  var DARK_ZONE_WIDTH_MULT = 0.8;
+  var DARK_ZONE_SPEED_MULT = 1.2;
+  var LUNGE_T_DARK = 1.1;
+  var PINCH_STRAIN_ADD = 0.16;
+  var LUNGE_T_PINCH = 0.4;
+  var THRASH_ZONE_JUMP = 0.12;
+  var THRASH_ZONE_SPEED_MULT = 1.4;
+  var LUNGE_T_THRASH = 0.6;
+  var GLIDE_ZONE_SPEED_MULT = 1.45;
+  var LUNGE_T_GLIDE = 1.3;
+  var LUNGE_T_DEFAULT = 0.35;
+  var CRAB_DRIVE_BASE = 0.9;
+  var CRAB_DRIVE_AMP = 0.5;
+  var CRAB_DRIVE_FREQ = 1.6;
+  var SQUID_DRIVE_BASE = 0.45;
+  var SQUID_JET_MULT = 1.6;
+  var JELLY_DRIVE_BASE = 0.35;
+  var JELLY_DRIVE_AMP = 1.3;
+  var JELLY_DRIVE_FREQ = 1.3;
+  var RAY_DRIVE_BASE = 0.75;
+  var RAY_DRIVE_AMP = 0.6;
+  var RAY_DRIVE_FREQ = 0.9;
+  var SHARK_DRIVE_BASE = 0.95;
+  var SHARK_DRIVE_AMP = 0.08;
   var ACHIEVEMENTS = [
     {
       id: "first",
@@ -2172,48 +2214,48 @@
     r.flash = 0.5;
     switch (s.trait) {
       case "lunge":
-        r.zone = clamp(r.zone + (rng() < 0.5 ? -0.18 : 0.18), 0.08, 0.92);
-        r.zoneSpeed = r.baseSpeed * 1.35;
-        r.lungeT = 0.9;
+        r.zone = clamp(r.zone + (rng() < 0.5 ? -LUNGE_ZONE_JUMP : LUNGE_ZONE_JUMP), 0.08, 0.92);
+        r.zoneSpeed = r.baseSpeed * LUNGE_ZONE_SPEED_MULT;
+        r.lungeT = LUNGE_T_LUNGE;
         sfxLunge();
         break;
       case "inflate":
-        r.zoneWidth = r.baseWidth * 1.7;
-        r.lungeT = 0.8;
+        r.zoneWidth = r.baseWidth * INFLATE_ZONE_WIDTH_MULT;
+        r.lungeT = LUNGE_T_INFLATE;
         sfxLunge();
         break;
       case "ink":
         state.ink = 1;
-        r.zoneSpeed = r.baseSpeed * 1.2;
-        r.lungeT = 1;
+        r.zoneSpeed = r.baseSpeed * INK_ZONE_SPEED_MULT;
+        r.lungeT = LUNGE_T_INK;
         sfxLunge();
         break;
       case "dark":
-        r.zoneWidth = r.baseWidth * 0.8;
-        r.zoneSpeed = r.baseSpeed * 1.2;
-        r.lungeT = 1.1;
+        r.zoneWidth = r.baseWidth * DARK_ZONE_WIDTH_MULT;
+        r.zoneSpeed = r.baseSpeed * DARK_ZONE_SPEED_MULT;
+        r.lungeT = LUNGE_T_DARK;
         sfxLunge();
         break;
       case "pinch":
-        r.strain = Math.min(1, r.strain + 0.16);
-        r.lungeT = 0.4;
+        r.strain = Math.min(1, r.strain + PINCH_STRAIN_ADD);
+        r.lungeT = LUNGE_T_PINCH;
         sfxLunge();
         break;
       case "thrash":
         r.zoneDir *= -1;
-        r.zone = clamp(r.zone + (rng() < 0.5 ? -0.12 : 0.12), 0.08, 0.92);
-        r.zoneSpeed = r.baseSpeed * 1.4;
-        r.lungeT = 0.6;
+        r.zone = clamp(r.zone + (rng() < 0.5 ? -THRASH_ZONE_JUMP : THRASH_ZONE_JUMP), 0.08, 0.92);
+        r.zoneSpeed = r.baseSpeed * THRASH_ZONE_SPEED_MULT;
+        r.lungeT = LUNGE_T_THRASH;
         sfxLunge();
         break;
       case "glide":
-        r.zoneSpeed = r.baseSpeed * 1.45;
-        r.lungeT = 1.3;
+        r.zoneSpeed = r.baseSpeed * GLIDE_ZONE_SPEED_MULT;
+        r.lungeT = LUNGE_T_GLIDE;
         sfxLunge();
         break;
       default:
         r.zoneDir *= -1;
-        r.lungeT = 0.35;
+        r.lungeT = LUNGE_T_DEFAULT;
         break;
     }
   }
@@ -2251,7 +2293,7 @@
       CONFIG.VH - 24
     );
     f.wanderT = rand(1.4, 4);
-    if (rng() < 0.18) f.burst = Math.max(f.burst, f.cruise * rand(0.8, 1.6));
+    if (rng() < IDLE_DART_CHANCE) f.burst = Math.max(f.burst, f.cruise * rand(IDLE_DART_BURST_MIN, IDLE_DART_BURST_MAX));
   }
   function updateFish(dt) {
     const h = state.hook;
@@ -2289,8 +2331,8 @@
       if (f.mood === "spooked") {
         f.spookT -= dt;
         const awayX = f.x + (f.x - h.x), awayY = f.y + (f.y - h.y) * 0.4;
-        steer(f, dt, awayX, awayY, 3.4);
-        clampPitch(f, 0.8);
+        steer(f, dt, awayX, awayY, TURN_RATE_SPOOKED);
+        clampPitch(f, PITCH_SPOOKED);
         drive = 2;
         if (f.spookT <= 0) {
           f.mood = "roam";
@@ -2298,8 +2340,8 @@
         }
       } else if (f.mood === "interested" && lureLive) {
         const d = Math.hypot(h.x - f.x, h.y - f.y) || 1;
-        steer(f, dt, h.x, h.y, 2.6);
-        clampPitch(f, 1.05);
+        steer(f, dt, h.x, h.y, TURN_RATE_INTERESTED);
+        clampPitch(f, PITCH_INTERESTED);
         drive = (0.55 + (h.jigT > 0 ? 0.75 : 0)) * (d < 90 ? 0.7 : 1);
         f.interestT += dt;
         if (d < CONFIG.STRIKE_DISTANCE && f.interestT >= gear.interestDelay()) {
@@ -2352,8 +2394,8 @@
             ty = lerp(ty, cy / n + sy, 0.55);
           }
         }
-        steer(f, dt, tx, ty, 2.2);
-        clampPitch(f, 0.45);
+        steer(f, dt, tx, ty, TURN_RATE_ROAM);
+        clampPitch(f, PITCH_ROAM);
         drive = 0.85;
         if (!f.phantom && state.phase === "waiting" && Math.hypot(h.x - f.x, h.y - f.y) < gear.biteRadius()) {
           f.mood = "interested";
@@ -2361,19 +2403,19 @@
         }
       }
       if (s.shape === "crab") {
-        clampPitch(f, 0.06);
+        clampPitch(f, PITCH_CRAB);
         f.y = lerp(f.y, clamp(f.y, s.depth[0], s.depth[1]), Math.min(1, dt * 4));
-        drive *= 0.9 + Math.abs(Math.sin(f.bodyPhase * 1.6)) * 0.5;
+        drive *= CRAB_DRIVE_BASE + Math.abs(Math.sin(f.bodyPhase * CRAB_DRIVE_FREQ)) * CRAB_DRIVE_AMP;
       } else if (s.shape === "squid") {
         if (f.jet <= 0 && rng() < dt * 1.6) f.jet = 1;
-        drive *= 0.45 + f.jet * 1.6;
+        drive *= SQUID_DRIVE_BASE + f.jet * SQUID_JET_MULT;
       } else if (s.shape === "jelly") {
-        clampPitch(f, 0.9);
-        drive *= 0.35 + Math.max(0, Math.sin(f.bodyPhase * 1.3)) * 1.3;
+        clampPitch(f, PITCH_JELLY);
+        drive *= JELLY_DRIVE_BASE + Math.max(0, Math.sin(f.bodyPhase * JELLY_DRIVE_FREQ)) * JELLY_DRIVE_AMP;
       } else if (s.shape === "ray") {
-        drive *= 0.75 + Math.abs(Math.sin(f.bodyPhase * 0.9)) * 0.6;
+        drive *= RAY_DRIVE_BASE + Math.abs(Math.sin(f.bodyPhase * RAY_DRIVE_FREQ)) * RAY_DRIVE_AMP;
       } else if (s.shape === "shark") {
-        drive *= 0.95 + Math.sin(f.bodyPhase) * 0.08;
+        drive *= SHARK_DRIVE_BASE + Math.sin(f.bodyPhase) * SHARK_DRIVE_AMP;
       }
       const v = f.speed * drive;
       f.x += Math.cos(f.angle) * v * dt;

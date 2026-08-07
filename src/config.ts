@@ -353,6 +353,54 @@ export const GRIP_SECONDS = 2.0;             // grace period after a save
 export const GRIP_RESET = 0.55;              // strain drops back to this when caught
 export const HAUL_RAMP = 2.5;                // seconds in the zone to reach full momentum
 
+/* ------------------------- FISH AI & COMBAT TUNING ----------------------- */
+// Turn rate (rad/s) and how far a heading may pitch off level, by behavior —
+// see steer()/clampPitch() call sites in updateFish(), update.ts.
+export const TURN_RATE_SPOOKED = 3.4;
+export const TURN_RATE_INTERESTED = 2.6;
+export const TURN_RATE_ROAM = 2.2;
+export const PITCH_SPOOKED = 0.8;
+export const PITCH_INTERESTED = 1.05;         // ~60° — committed to the lure
+export const PITCH_ROAM = 0.45;               // ~26° — a relaxed cruise
+export const PITCH_CRAB = 0.06;               // bottom-huggers barely pitch at all
+export const PITCH_JELLY = 0.9;               // jellies drift up and down freely
+
+// Chance per idle tick a roaming fish darts, and how big the burst is.
+export const IDLE_DART_CHANCE = 0.18;
+export const IDLE_DART_BURST_MIN = 0.8;
+export const IDLE_DART_BURST_MAX = 1.6;
+
+// Per-trait lunge tuning: how hard each species' special move hits when it
+// fires — see creatureTrait(), update.ts.
+export const LUNGE_ZONE_JUMP = 0.18;          // "lunge" trait: how far the zone jumps
+export const LUNGE_ZONE_SPEED_MULT = 1.35;
+export const LUNGE_T_LUNGE = 0.9;
+export const INFLATE_ZONE_WIDTH_MULT = 1.7;
+export const LUNGE_T_INFLATE = 0.8;
+export const INK_ZONE_SPEED_MULT = 1.2;
+export const LUNGE_T_INK = 1.0;
+export const DARK_ZONE_WIDTH_MULT = 0.80;
+export const DARK_ZONE_SPEED_MULT = 1.20;
+export const LUNGE_T_DARK = 1.1;
+export const PINCH_STRAIN_ADD = 0.16;
+export const LUNGE_T_PINCH = 0.4;
+export const THRASH_ZONE_JUMP = 0.12;
+export const THRASH_ZONE_SPEED_MULT = 1.4;
+export const LUNGE_T_THRASH = 0.6;
+export const GLIDE_ZONE_SPEED_MULT = 1.45;
+export const LUNGE_T_GLIDE = 1.3;
+export const LUNGE_T_DEFAULT = 0.35;
+
+// Per-shape swim rhythm: a base drive multiplier plus a sine amplitude/
+// frequency riding on top of it — see updateFish(), update.ts. Squid don't
+// swim on a sine wave at all — they jet, so they get a base and a jet
+// multiplier instead of an amplitude/frequency pair.
+export const CRAB_DRIVE_BASE = 0.9, CRAB_DRIVE_AMP = 0.5, CRAB_DRIVE_FREQ = 1.6;
+export const SQUID_DRIVE_BASE = 0.45, SQUID_JET_MULT = 1.6;
+export const JELLY_DRIVE_BASE = 0.35, JELLY_DRIVE_AMP = 1.3, JELLY_DRIVE_FREQ = 1.3;
+export const RAY_DRIVE_BASE = 0.75, RAY_DRIVE_AMP = 0.6, RAY_DRIVE_FREQ = 0.9;
+export const SHARK_DRIVE_BASE = 0.95, SHARK_DRIVE_AMP = 0.08;
+
 /* ---------------------------- THE LOGBOOK ------------------------------- */
 /* Lifetime stats and achievements. Stats are the raw record — what you caught,
    how many, and how heavy. Achievements read those stats and nothing else, so
