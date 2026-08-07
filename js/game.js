@@ -975,6 +975,30 @@
       test: (s) => s.rounds >= 2
     }
   ];
+  var STAR_COUNT = 46;
+  var STAR_MIN_R = 0.6;
+  var STAR_MAX_R = 1.7;
+  var STAR_TWINKLE_SPEED = 1.6;
+  var STAR_TWINKLE_DEPTH = 0.6;
+  var CLOUD_COUNT = 3;
+  var CLOUD_SPEED_MIN = 5;
+  var CLOUD_SPEED_MAX = 11;
+  var CLOUD_Y_MIN = 36;
+  var CLOUD_Y_MAX = 132;
+  var CLOUD_SCALE_MIN = 0.8;
+  var CLOUD_SCALE_MAX = 1.6;
+  var CLOUD_ALPHA = 0.3;
+  var CLOUD_TINT_MIX = 0.6;
+  var CAUSTIC_COUNT = 10;
+  var CAUSTIC_SPEED = 18;
+  var CAUSTIC_ALPHA = 0.16;
+  var CAUSTIC_NIGHT_DIM = 0.85;
+  var CAUSTIC_FLICKER_SPEED = 2.2;
+  var RIPPLE_RING_COUNT = 2;
+  var RIPPLE_GAP = 9;
+  var RIPPLE_START_R = 5;
+  var RIPPLE_EXPAND_SPEED = 42;
+  var RIPPLE_LIFE = 0.85;
 
   // src/state.ts
   initSeed(CONFIG.SEED);
@@ -1291,6 +1315,85 @@
       bottom: mixHex(from.bottom, to.bottom, t)
     };
   }
+  var STARS = [];
+  function placeStars() {
+    STARS = [];
+    for (let i = 0; i < STAR_COUNT; i++) {
+      STARS.push({
+        x: rand(0, CONFIG.VW),
+        y: rand(14, CONFIG.WATER_TOP - 46),
+        r: rand(STAR_MIN_R, STAR_MAX_R),
+        phase: rand(0, Math.PI * 2)
+      });
+    }
+  }
+  var CLOUDS = [];
+  function placeClouds() {
+    CLOUDS = [];
+    for (let i = 0; i < CLOUD_COUNT; i++) {
+      CLOUDS.push({
+        x: rand(0, CONFIG.VW),
+        y: rand(CLOUD_Y_MIN, CLOUD_Y_MAX),
+        scale: rand(CLOUD_SCALE_MIN, CLOUD_SCALE_MAX),
+        speed: rand(CLOUD_SPEED_MIN, CLOUD_SPEED_MAX)
+      });
+    }
+  }
+  var CAUSTICS = [];
+  function placeCaustics() {
+    CAUSTICS = [];
+    for (let i = 0; i < CAUSTIC_COUNT; i++) {
+      CAUSTICS.push({
+        x: rand(0, CONFIG.VW),
+        yOff: rand(-8, 4),
+        len: rand(28, 66),
+        phase: rand(0, Math.PI * 2),
+        speedMult: rand(0.6, 1.3)
+      });
+    }
+  }
+  function drawStars(dn) {
+    const alpha = clamp(1 - dn * 2, 0, 1);
+    if (alpha <= 2e-3) return;
+    ctx.save();
+    ctx.fillStyle = "#ffffff";
+    for (const s of STARS) {
+      const twinkle = 1 - STAR_TWINKLE_DEPTH * 0.5 * (1 + Math.sin(state.time * STAR_TWINKLE_SPEED + s.phase));
+      ctx.globalAlpha = alpha * clamp(twinkle, 0.12, 1);
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  var CLOUD_LOBES = [
+    { dx: 0, dy: 0, rx: 62, ry: 22 },
+    { dx: 44, dy: -8, rx: 40, ry: 17 },
+    { dx: -44, dy: -6, rx: 38, ry: 15 },
+    { dx: 12, dy: 8, rx: 46, ry: 15 }
+  ];
+  function drawClouds(dn, skyTop) {
+    ctx.save();
+    ctx.fillStyle = mixHex(skyTop, "#ffffff", CLOUD_TINT_MIX);
+    ctx.globalAlpha = CLOUD_ALPHA;
+    for (const c of CLOUDS) {
+      const x = (c.x + state.time * c.speed) % (CONFIG.VW + 260) - 130;
+      for (const lobe of CLOUD_LOBES) {
+        ctx.beginPath();
+        ctx.ellipse(
+          x + lobe.dx * c.scale,
+          c.y + lobe.dy * c.scale,
+          lobe.rx * c.scale,
+          lobe.ry * c.scale,
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
   function drawSky() {
     const dn = dayNight();
     const sky = skyBlend(dn);
@@ -1300,6 +1403,7 @@
     g.addColorStop(1, sky.bottom);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, CONFIG.VW, CONFIG.WATER_TOP);
+    drawStars(dn);
     const t = dayFrac();
     const half = t < 0.5 ? t / 0.5 : (t - 0.5) / 0.5;
     const bodyX = lerp(130, 1150, half);
@@ -1309,6 +1413,7 @@
     ctx.beginPath();
     ctx.arc(bodyX, bodyY, bodyR, 0, Math.PI * 2);
     ctx.fill();
+    drawClouds(dn, sky.top);
     ctx.fillStyle = "#16233f";
     ctx.beginPath();
     ctx.moveTo(0, CONFIG.WATER_TOP);
@@ -1320,6 +1425,32 @@
     ctx.lineTo(1280, CONFIG.WATER_TOP);
     ctx.closePath();
     ctx.fill();
+  }
+  function drawCaustics(nightT) {
+    const baseAlpha = CAUSTIC_ALPHA * (1 - nightT * CAUSTIC_NIGHT_DIM);
+    if (baseAlpha <= 3e-3) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, CONFIG.VH);
+    ctx.lineTo(0, 700);
+    for (let x = 0; x <= CONFIG.VW; x += 40) ctx.lineTo(x, 700 + Math.sin(x * 0.01) * 10);
+    ctx.lineTo(CONFIG.VW, CONFIG.VH);
+    ctx.closePath();
+    ctx.clip();
+    ctx.strokeStyle = "#d9f4ff";
+    ctx.lineCap = "round";
+    ctx.lineWidth = 3;
+    for (const c of CAUSTICS) {
+      const x = (c.x + state.time * CAUSTIC_SPEED * c.speedMult) % (CONFIG.VW + 80) - 40;
+      const bedY = 700 + Math.sin(x * 0.01) * 10 + c.yOff;
+      const flicker = 0.4 + 0.6 * Math.max(0, Math.sin(state.time * CAUSTIC_FLICKER_SPEED + c.phase));
+      ctx.globalAlpha = baseAlpha * flicker;
+      ctx.beginPath();
+      ctx.moveTo(x - c.len / 2, bedY);
+      ctx.lineTo(x + c.len / 2, bedY + 3);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
   function drawWater() {
     const nightT = 1 - dayNight();
@@ -1354,6 +1485,7 @@
     ctx.lineTo(CONFIG.VW, CONFIG.VH);
     ctx.closePath();
     ctx.fill();
+    drawCaustics(nightT);
     drawScenery();
     ctx.strokeStyle = "rgba(190, 233, 255, 0.55)";
     ctx.lineWidth = 3;
@@ -1832,6 +1964,21 @@
       });
     }
   }
+  function addRipple(x, y) {
+    for (let i = 0; i < RIPPLE_RING_COUNT; i++) {
+      state.particles.push({
+        x,
+        y,
+        vx: 0,
+        vy: 0,
+        life: RIPPLE_LIFE,
+        max: RIPPLE_LIFE,
+        r: RIPPLE_START_R + i * RIPPLE_GAP,
+        color: "rgba(214, 241, 255, 0.85)",
+        ring: true
+      });
+    }
+  }
   var addPopup = (x, y, text2, color) => {
     state.popups.push({ x, y, text: text2, color, t: 0, life: 1.4 });
   };
@@ -2157,6 +2304,7 @@
       state.session.speciesSeen[species.id] = true;
       if ((kg || 0) > state.session.heaviest) state.session.heaviest = kg || 0;
       addSplash(state.hook.x, CONFIG.WATER_TOP, 18, 190);
+      addRipple(state.hook.x, CONFIG.WATER_TOP);
       sfxLand();
       checkAchievements();
       checkSessionChallenges();
@@ -2179,6 +2327,7 @@
     if (snapSound) sfxSnap();
     else sfxWhiff();
     addSplash(state.hook.x, CONFIG.WATER_TOP, 8, 110);
+    addRipple(state.hook.x, CONFIG.WATER_TOP);
     state.hook.fish = null;
     state.reel = null;
     setPhase("resolving");
@@ -2447,6 +2596,10 @@
         state.particles.splice(i, 1);
         continue;
       }
+      if (p.ring) {
+        p.r += RIPPLE_EXPAND_SPEED * dt;
+        continue;
+      }
       p.vy += (p.float ? -30 : 420) * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -2578,6 +2731,7 @@
           h.x = h.targetX;
           h.y = CONFIG.WATER_TOP;
           addSplash(h.x, CONFIG.WATER_TOP, 14, 150);
+          addRipple(h.x, CONFIG.WATER_TOP);
           setPhase("sinking");
         }
         break;
@@ -4393,7 +4547,17 @@
   }
   function drawEffects() {
     for (const p of state.particles) {
-      ctx.globalAlpha = clamp(p.life / p.max, 0, 1) * 0.9;
+      const a = clamp(p.life / p.max, 0, 1);
+      if (p.ring) {
+        ctx.globalAlpha = a * 0.75;
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.stroke();
+        continue;
+      }
+      ctx.globalAlpha = a * 0.9;
       ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
@@ -5116,6 +5280,9 @@
     requestAnimationFrame(frame);
   }
   plantLakebed();
+  placeStars();
+  placeClouds();
+  placeCaustics();
   var save = loadSave();
   state.best = save.best;
   state.coins = save.coins;

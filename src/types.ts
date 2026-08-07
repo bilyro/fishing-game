@@ -432,6 +432,11 @@ export interface Particle {
   r: number;
   color: string;
   float?: boolean;
+  /** Surface ripple ring (addRipple(), spawn.ts) instead of a drifting dot:
+      stays put, grows `r` outward, and is stroked rather than filled — see
+      the ring branches in updateEffects() (update.ts) and drawEffects()
+      (render-hud.ts). */
+  ring?: boolean;
 }
 
 export interface Popup {

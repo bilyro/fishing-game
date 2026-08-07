@@ -516,3 +516,46 @@ export const CHALLENGES: Challenge[] = [
   { id:"rounds2",  text:"Play 2 full rounds",           target:2,
     test: s => s.rounds >= 2 }
 ];
+
+/* ------------------------- SKY & WATER ATMOSPHERE FX ---------------------- */
+// Stars, drifting clouds, the lakebed's caustic shimmer, and surface ripple
+// rings. All animated off state.time — see drawSky()/drawWater() and their
+// helpers in render-scene.ts, and the ring branch of Particle handling in
+// update.ts/render-hud.ts. Positions for stars/clouds/caustics are rolled
+// once (placeStars()/placeClouds()/placeCaustics(), render-scene.ts) from the
+// seeded RNG, same placed-once pattern as plantLakebed().
+
+// Stars — fade in with the night portion of dayNight(), never a hard cutoff.
+export const STAR_COUNT = 46;
+export const STAR_MIN_R = 0.6;
+export const STAR_MAX_R = 1.7;
+export const STAR_TWINKLE_SPEED = 1.6;    // rad/sec phase advance per star
+export const STAR_TWINKLE_DEPTH = 0.6;    // how far brightness swings around its base
+
+// Clouds — slow parallax drift, tinted from the current sky-blend colour so
+// they read as part of the mood rather than pasted on top of it.
+export const CLOUD_COUNT = 3;
+export const CLOUD_SPEED_MIN = 5;         // px/sec drift, virtual units
+export const CLOUD_SPEED_MAX = 11;
+export const CLOUD_Y_MIN = 36;
+export const CLOUD_Y_MAX = 132;
+export const CLOUD_SCALE_MIN = 0.8;
+export const CLOUD_SCALE_MAX = 1.6;
+export const CLOUD_ALPHA = 0.30;
+export const CLOUD_TINT_MIX = 0.6;        // how far toward white the sky-mood colour is mixed
+
+// Caustic shimmer — thin bright streaks drifting across the lakebed, clipped
+// to its shape, dimmed by nightT the same way the bed colour itself darkens.
+export const CAUSTIC_COUNT = 10;
+export const CAUSTIC_SPEED = 18;          // px/sec horizontal drift
+export const CAUSTIC_ALPHA = 0.16;        // peak opacity before night-dimming
+export const CAUSTIC_NIGHT_DIM = 0.85;    // fraction of alpha removed at full night
+export const CAUSTIC_FLICKER_SPEED = 2.2; // rad/sec shimmer flicker
+
+// Surface ripple rings — fired alongside addSplash() wherever something
+// breaks the surface (see spawn.ts's addRipple(), update.ts's call sites).
+export const RIPPLE_RING_COUNT = 2;       // concentric rings per splash
+export const RIPPLE_GAP = 9;              // starting radius offset between rings
+export const RIPPLE_START_R = 5;
+export const RIPPLE_EXPAND_SPEED = 42;    // px/sec radius growth
+export const RIPPLE_LIFE = 0.85;          // seconds a ring lives

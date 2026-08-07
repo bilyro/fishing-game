@@ -14,7 +14,8 @@ import {
   SQUID_DRIVE_BASE, SQUID_JET_MULT,
   JELLY_DRIVE_BASE, JELLY_DRIVE_AMP, JELLY_DRIVE_FREQ,
   RAY_DRIVE_BASE, RAY_DRIVE_AMP, RAY_DRIVE_FREQ,
-  SHARK_DRIVE_BASE, SHARK_DRIVE_AMP
+  SHARK_DRIVE_BASE, SHARK_DRIVE_AMP,
+  RIPPLE_EXPAND_SPEED
 } from "./config";
 import { gear, lvl, skillLevel, skillCost, upgradeCost, haulBonus } from "./gear";
 import { state, setPhase, comboMult } from "./state";
@@ -22,7 +23,7 @@ import { sfxCast, sfxJig, sfxBite, sfxLand, sfxSnap, sfxWhiff, sfxSpook, sfxLung
 import { persist } from "./storage";
 import { checkAchievements, checkSessionChallenges, speciesStat } from "./achievements";
 import { input, consumePress, consumeRelease } from "./input";
-import { spawnFish, spawnPhantom, stockLake, addSplash, addBubbles, addPopup } from "./spawn";
+import { spawnFish, spawnPhantom, stockLake, addSplash, addBubbles, addPopup, addRipple } from "./spawn";
 import { rand, clamp, lerp, rng } from "./util";
 import { CHANNEL_INDEX, GO_INDEX, moveShopSel } from "./shop-layout";
 import type { Fish, RoamingFish, Reel, Species, Mood } from "./types";
@@ -277,6 +278,7 @@ export function resolveCatch(
     if ((kg || 0) > state.session.heaviest) state.session.heaviest = kg || 0;
 
     addSplash(state.hook.x, CONFIG.WATER_TOP, 18, 190);
+    addRipple(state.hook.x, CONFIG.WATER_TOP);
     sfxLand();
     checkAchievements();
     checkSessionChallenges();
@@ -299,6 +301,7 @@ export function loseFish(species: Species | null, title: string, sub: string, sn
   }
   if (snapSound) sfxSnap(); else sfxWhiff();
   addSplash(state.hook.x, CONFIG.WATER_TOP, 8, 110);
+  addRipple(state.hook.x, CONFIG.WATER_TOP);
   state.hook.fish = null;
   state.reel = null;
   setPhase("resolving");
@@ -542,6 +545,7 @@ function updateEffects(dt: number): void {
     const p = state.particles[i]!;
     p.life -= dt;
     if (p.life <= 0) { state.particles.splice(i, 1); continue; }
+    if (p.ring) { p.r += RIPPLE_EXPAND_SPEED * dt; continue; }   // grows in place, never drifts
     p.vy += (p.float ? -30 : 420) * dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
@@ -670,6 +674,7 @@ export function update(dt: number): void {
       if (t >= 1) {
         h.x = h.targetX; h.y = CONFIG.WATER_TOP;
         addSplash(h.x, CONFIG.WATER_TOP, 14, 150);
+        addRipple(h.x, CONFIG.WATER_TOP);
         setPhase("sinking");
       }
       break;

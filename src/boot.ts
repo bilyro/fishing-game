@@ -1,4 +1,4 @@
-import { canvas, view, plantLakebed } from "./render-scene";
+import { canvas, view, plantLakebed, placeStars, placeClouds, placeCaustics } from "./render-scene";
 import { CONFIG } from "./config";
 import { state, setPhase } from "./state";
 import { input, PAD, padHit } from "./input";
@@ -176,6 +176,9 @@ function frame(now: number): void {
 }
 
 plantLakebed();
+placeStars();
+placeClouds();
+placeCaustics();
 
 const save = loadSave();
 state.best = save.best;

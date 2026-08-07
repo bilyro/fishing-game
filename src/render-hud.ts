@@ -139,7 +139,15 @@ export function drawReelUI(): void {
 
 export function drawEffects(): void {
   for (const p of state.particles) {
-    ctx.globalAlpha = clamp(p.life / p.max, 0, 1) * 0.9;
+    const a = clamp(p.life / p.max, 0, 1);
+    if (p.ring) {                                    // expanding surface ripple
+      ctx.globalAlpha = a * 0.75;
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.stroke();
+      continue;
+    }
+    ctx.globalAlpha = a * 0.9;
     ctx.fillStyle = p.color;
     ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
   }

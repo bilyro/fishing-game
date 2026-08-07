@@ -1,6 +1,12 @@
-import { CONFIG } from "./config";
+import {
+  CONFIG,
+  STAR_COUNT, STAR_MIN_R, STAR_MAX_R, STAR_TWINKLE_SPEED, STAR_TWINKLE_DEPTH,
+  CLOUD_COUNT, CLOUD_SPEED_MIN, CLOUD_SPEED_MAX, CLOUD_Y_MIN, CLOUD_Y_MAX,
+  CLOUD_SCALE_MIN, CLOUD_SCALE_MAX, CLOUD_ALPHA, CLOUD_TINT_MIX,
+  CAUSTIC_COUNT, CAUSTIC_SPEED, CAUSTIC_ALPHA, CAUSTIC_NIGHT_DIM, CAUSTIC_FLICKER_SPEED
+} from "./config";
 import { state, dayFrac } from "./state";
-import { rand, rng, lerp } from "./util";
+import { rand, rng, lerp, clamp } from "./util";
 import { SCENERY, ANGLER } from "./scenery";
 import type { Tier, View, SceneryItem } from "./types";
 
@@ -169,6 +175,99 @@ function skyBlend(dn: number): { top: string; mid: string; bottom: string } {
   };
 }
 
+/* Stars and clouds are rolled once from the seeded RNG — same placed-once
+   pattern as plantLakebed() below — so a given SEED always grows the same
+   sky. placeStars()/placeClouds() are called once at boot, right alongside
+   plantLakebed(). */
+interface Star { x: number; y: number; r: number; phase: number; }
+let STARS: Star[] = [];
+export function placeStars(): void {
+  STARS = [];
+  for (let i = 0; i < STAR_COUNT; i++) {
+    STARS.push({
+      x: rand(0, CONFIG.VW),
+      y: rand(14, CONFIG.WATER_TOP - 46),
+      r: rand(STAR_MIN_R, STAR_MAX_R),
+      phase: rand(0, Math.PI * 2)
+    });
+  }
+}
+
+interface Cloud { x: number; y: number; scale: number; speed: number; }
+let CLOUDS: Cloud[] = [];
+export function placeClouds(): void {
+  CLOUDS = [];
+  for (let i = 0; i < CLOUD_COUNT; i++) {
+    CLOUDS.push({
+      x: rand(0, CONFIG.VW),
+      y: rand(CLOUD_Y_MIN, CLOUD_Y_MAX),
+      scale: rand(CLOUD_SCALE_MIN, CLOUD_SCALE_MAX),
+      speed: rand(CLOUD_SPEED_MIN, CLOUD_SPEED_MAX)
+    });
+  }
+}
+
+/* Thin bright streaks that drift across the lakebed — see drawCaustics()
+   below, called from drawWater(). Rolled once the same way as stars/clouds. */
+interface Caustic { x: number; yOff: number; len: number; phase: number; speedMult: number; }
+let CAUSTICS: Caustic[] = [];
+export function placeCaustics(): void {
+  CAUSTICS = [];
+  for (let i = 0; i < CAUSTIC_COUNT; i++) {
+    CAUSTICS.push({
+      x: rand(0, CONFIG.VW),
+      yOff: rand(-8, 4),
+      len: rand(28, 66),
+      phase: rand(0, Math.PI * 2),
+      speedMult: rand(0.6, 1.3)
+    });
+  }
+}
+
+/* Twinkling points, faded in with the night portion of dayNight() — dn is 0
+   at full night, 0.5 at dusk/dawn, so this only ever shows through the night
+   half of the cycle and never snaps on/off. */
+function drawStars(dn: number): void {
+  const alpha = clamp(1 - dn * 2, 0, 1);
+  if (alpha <= 0.002) return;
+  ctx.save();
+  ctx.fillStyle = "#ffffff";
+  for (const s of STARS) {
+    const twinkle = 1 - STAR_TWINKLE_DEPTH * 0.5 * (1 + Math.sin(state.time * STAR_TWINKLE_SPEED + s.phase));
+    ctx.globalAlpha = alpha * clamp(twinkle, 0.12, 1);
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// Overlapping ellipses making up one soft cloud blob, relative to its centre.
+const CLOUD_LOBES = [
+  { dx: 0,   dy: 0,   rx: 62, ry: 22 },
+  { dx: 44,  dy: -8,  rx: 40, ry: 17 },
+  { dx: -44, dy: -6,  rx: 38, ry: 15 },
+  { dx: 12,  dy: 8,   rx: 46, ry: 15 }
+];
+
+/* Slow parallax drift, wrapped around CONFIG.VW so clouds loop forever.
+   Tinted from the sky's own current top colour, mixed toward white, so a
+   cloud always matches whatever mood — night, dusk, or day — is showing
+   rather than sitting on top of it in a fixed colour. */
+function drawClouds(dn: number, skyTop: string): void {
+  ctx.save();
+  ctx.fillStyle = mixHex(skyTop, "#ffffff", CLOUD_TINT_MIX);
+  ctx.globalAlpha = CLOUD_ALPHA;
+  for (const c of CLOUDS) {
+    const x = ((c.x + state.time * c.speed) % (CONFIG.VW + 260)) - 130;
+    for (const lobe of CLOUD_LOBES) {
+      ctx.beginPath();
+      ctx.ellipse(x + lobe.dx * c.scale, c.y + lobe.dy * c.scale,
+                  lobe.rx * c.scale, lobe.ry * c.scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 export function drawSky(): void {
   const dn = dayNight();
   const sky = skyBlend(dn);
@@ -179,6 +278,8 @@ export function drawSky(): void {
   g.addColorStop(1, sky.bottom);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, CONFIG.VW, CONFIG.WATER_TOP);
+
+  drawStars(dn);
 
   // One circle plays both roles: it sweeps left-to-right across the day half
   // of the cycle as the sun, then again across the night half as the moon,
@@ -191,6 +292,8 @@ export function drawSky(): void {
   ctx.fillStyle = mixHexAlpha("#e2ecff", "#ffd696", dn, 0.65, 0.9);   // pale moon -> warm sun
   ctx.beginPath(); ctx.arc(bodyX, bodyY, bodyR, 0, Math.PI * 2); ctx.fill();
 
+  drawClouds(dn, sky.top);
+
   ctx.fillStyle = "#16233f";
   ctx.beginPath();
   ctx.moveTo(0, CONFIG.WATER_TOP);
@@ -202,6 +305,40 @@ export function drawSky(): void {
   ctx.lineTo(1280, CONFIG.WATER_TOP);
   ctx.closePath();
   ctx.fill();
+}
+
+/* Light dancing on the lake floor: thin bright streaks drifting sideways,
+   clipped to the same lakebed shape drawWater() just filled so nothing spills
+   onto open water, and flickering with state.time. nightT dims it the same
+   way the bed colour itself darkens — full night nearly extinguishes it
+   rather than hard-cutting it off. */
+function drawCaustics(nightT: number): void {
+  const baseAlpha = CAUSTIC_ALPHA * (1 - nightT * CAUSTIC_NIGHT_DIM);
+  if (baseAlpha <= 0.003) return;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(0, CONFIG.VH);
+  ctx.lineTo(0, 700);
+  for (let x = 0; x <= CONFIG.VW; x += 40) ctx.lineTo(x, 700 + Math.sin(x * 0.01) * 10);
+  ctx.lineTo(CONFIG.VW, CONFIG.VH);
+  ctx.closePath();
+  ctx.clip();
+
+  ctx.strokeStyle = "#d9f4ff";
+  ctx.lineCap = "round";
+  ctx.lineWidth = 3;
+  for (const c of CAUSTICS) {
+    const x = ((c.x + state.time * CAUSTIC_SPEED * c.speedMult) % (CONFIG.VW + 80)) - 40;
+    const bedY = 700 + Math.sin(x * 0.01) * 10 + c.yOff;
+    const flicker = 0.4 + 0.6 * Math.max(0, Math.sin(state.time * CAUSTIC_FLICKER_SPEED + c.phase));
+    ctx.globalAlpha = baseAlpha * flicker;
+    ctx.beginPath();
+    ctx.moveTo(x - c.len / 2, bedY);
+    ctx.lineTo(x + c.len / 2, bedY + 3);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 export function drawWater(): void {
@@ -241,6 +378,7 @@ export function drawWater(): void {
   ctx.lineTo(CONFIG.VW, CONFIG.VH);
   ctx.closePath(); ctx.fill();
 
+  drawCaustics(nightT);
   drawScenery();
 
   // Animated surface

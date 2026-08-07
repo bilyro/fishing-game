@@ -1,4 +1,7 @@
-import { CONFIG, SPECIES, PHANTOM, rollWeight, rollGoldenWeight, sizeFactor } from "./config";
+import {
+  CONFIG, SPECIES, PHANTOM, rollWeight, rollGoldenWeight, sizeFactor,
+  RIPPLE_RING_COUNT, RIPPLE_GAP, RIPPLE_START_R, RIPPLE_LIFE
+} from "./config";
 import { state } from "./state";
 import { rng, rand } from "./util";
 import type { RoamingFish, PhantomFish, Particle } from "./types";
@@ -109,6 +112,22 @@ export function addBubbles(x: number, y: number, count: number): void {
     state.particles.push({
       x: x + rand(-14, 14), y: y, vx: rand(-8, 8), vy: rand(-70, -30),
       life: rand(0.5, 1.1), max: 1.1, r: rand(1.5, 4), color: "#bfe7ff", float: true
+    } satisfies Particle);
+  }
+}
+
+/* A few concentric rings, offset in starting radius so they read as one
+   expanding ripple rather than a single ring — grown and faded by the `ring`
+   branches in updateEffects() (update.ts) and drawEffects() (render-hud.ts).
+   Called wherever addSplash() already fires at the water's surface. */
+export function addRipple(x: number, y: number): void {
+  for (let i = 0; i < RIPPLE_RING_COUNT; i++) {
+    state.particles.push({
+      x: x, y: y, vx: 0, vy: 0,
+      life: RIPPLE_LIFE, max: RIPPLE_LIFE,
+      r: RIPPLE_START_R + i * RIPPLE_GAP,
+      color: "rgba(214, 241, 255, 0.85)",
+      ring: true
     } satisfies Particle);
   }
 }
