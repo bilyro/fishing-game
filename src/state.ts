@@ -75,13 +75,19 @@ export const state: GameState = {
   ink: 0,                        // screen-darkening from a squid, 0..1
   scenery: [],                   // lakebed plants and rocks, placed once at boot
   needsRotate: false,            // portrait: the game is unplayable, ask for a turn
-  phantomIn: rand(CONFIG.PHANTOM_MIN_GAP, CONFIG.PHANTOM_MAX_GAP)   // seconds to the next Phantom
+  phantomIn: rand(CONFIG.PHANTOM_MIN_GAP, CONFIG.PHANTOM_MAX_GAP),  // seconds to the next Phantom
+  titleEnterT: 0,                 // plays the title's fade/drop-in once, right from boot
+  coinFlyT: 999,                  // high so no fly/count-up renders before the first game-over
+  comboPopT: 999,                 // high so the combo readout renders flat until the first pop
+  shakeMag: 0                     // camera-shake offset, virtual px — decays every frame
 };
 
 export function setPhase(next: Phase): void {
   if (state.phase === next) return;
   state.prevPhase = state.phase;
   state.phase = next;
+  if (next === "ready") state.titleEnterT = 0;   // replay the entrance each time it reappears
+  if (next === "over") state.coinFlyT = 0;       // start the coin fly/count-up for this screen
 }
 
 export const comboMult = (): number => Math.min(CONFIG.COMBO_MAX, 1 + state.round.combo * CONFIG.COMBO_STEP);

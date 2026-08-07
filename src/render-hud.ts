@@ -1,7 +1,7 @@
 import { ctx, font, text, roundRect, TIER_COLOR } from "./render-scene";
 import { drawCreature } from "./render-creatures";
 import { drawGearIcon } from "./render-panels";
-import { CONFIG, SKILLS, pointsFor, fmtKg } from "./config";
+import { CONFIG, SKILLS, pointsFor, fmtKg, COMBO_POP_SCALE, COMBO_POP_DURATION } from "./config";
 import { state, PROMPTS, comboMult } from "./state";
 import { skillLevel, haulBonus } from "./gear";
 import { input, PAD_BUTTONS, padRect } from "./input";
@@ -262,9 +262,15 @@ export function drawHUD(): void {
 
   if (state.round.combo > 0) {
     const m = comboMult();
+    // Punch-scale: pops big the instant the multiplier ticks up, then eases
+    // back to normal size — see the trigger in resolveCatch(), update.ts.
+    const popE = clamp(state.comboPopT / COMBO_POP_DURATION, 0, 1);
+    const scale = lerp(COMBO_POP_SCALE, 1, popE);
     ctx.save();
     ctx.globalAlpha = 0.75 + Math.sin(state.time * 5) * 0.25;
-    text("x" + m + " COMBO", 32, 158, 24, "#ffdf6b", "left", 800);
+    ctx.translate(32, 158);
+    ctx.scale(scale, scale);
+    text("x" + m + " COMBO", 0, 0, 24, "#ffdf6b", "left", 800);
     ctx.restore();
   }
 

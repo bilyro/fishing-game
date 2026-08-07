@@ -520,6 +520,24 @@ export interface GameState {
   scenery: SceneryItem[];
   needsRotate: boolean;
   phantomIn: number;
+  /** Seconds since the title screen last became visible — drives its
+      one-time fade/drop-in. Reset to 0 by setPhase() whenever the phase
+      becomes "ready"; see drawTitle(), render-panels.ts. */
+  titleEnterT: number;
+  /** Seconds since the game-over coin award last started animating — drives
+      the coin-fly/count-up on the "Coins banked" line. Reset to 0 by
+      setPhase() whenever the phase becomes "over"; see drawGameOver(),
+      render.ts. */
+  coinFlyT: number;
+  /** Seconds since the combo multiplier last actually increased — drives its
+      punch-scale pop. Reset to 0 in resolveCatch(), update.ts, whenever the
+      multiplier ticks up; see drawHUD(), render-hud.ts. */
+  comboPopT: number;
+  /** Current camera-shake offset, in virtual px — set by a lunge in
+      creatureTrait(), update.ts, and decayed every frame. Read only at the
+      top of render(), render.ts, as a rendering-time translate; never affects
+      any coordinate used for hit-testing or game logic. */
+  shakeMag: number;
 }
 
 /* -------------------------------- SAVE DATA -------------------------------- */

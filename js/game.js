@@ -766,6 +766,17 @@
   var REEL_WRIGGLE_FIN_STRAIN_MULT = 18;
   var BITE_WRIGGLE_BODY_RATE = 14;
   var BITE_WRIGGLE_FIN_RATE = 18;
+  var COMBO_POP_SCALE = 1.55;
+  var COMBO_POP_DURATION = 0.35;
+  var COIN_FLY_DURATION = 0.9;
+  var COIN_FLY_COUNT = 6;
+  var SHOP_SEL_GLOW_MIN = 6;
+  var SHOP_SEL_GLOW_RANGE = 10;
+  var SHOP_SEL_PULSE_SPEED = 5.5;
+  var TITLE_ENTER_DURATION = 0.5;
+  var TITLE_DROP_PX = 26;
+  var SHAKE_LUNGE_MAG = 6;
+  var SHAKE_DECAY = 30;
   var ACHIEVEMENTS = [
     {
       id: "first",
@@ -1120,13 +1131,23 @@
     // lakebed plants and rocks, placed once at boot
     needsRotate: false,
     // portrait: the game is unplayable, ask for a turn
-    phantomIn: rand(CONFIG.PHANTOM_MIN_GAP, CONFIG.PHANTOM_MAX_GAP)
+    phantomIn: rand(CONFIG.PHANTOM_MIN_GAP, CONFIG.PHANTOM_MAX_GAP),
     // seconds to the next Phantom
+    titleEnterT: 0,
+    // plays the title's fade/drop-in once, right from boot
+    coinFlyT: 999,
+    // high so no fly/count-up renders before the first game-over
+    comboPopT: 999,
+    // high so the combo readout renders flat until the first pop
+    shakeMag: 0
+    // camera-shake offset, virtual px — decays every frame
   };
   function setPhase(next) {
     if (state.phase === next) return;
     state.prevPhase = state.phase;
     state.phase = next;
+    if (next === "ready") state.titleEnterT = 0;
+    if (next === "over") state.coinFlyT = 0;
   }
   var comboMult = () => Math.min(CONFIG.COMBO_MAX, 1 + state.round.combo * CONFIG.COMBO_STEP);
   var dayFrac = () => state.time / CONFIG.DAY_SECONDS % 1;
@@ -2317,8 +2338,11 @@
         st.fastestCleanName = species.name;
       }
       if (points > 0) {
+        const prevMult = comboMult();
         state.round.combo++;
-        st.bestCombo = Math.max(st.bestCombo, comboMult());
+        const mult = comboMult();
+        if (mult > prevMult) state.comboPopT = 0;
+        st.bestCombo = Math.max(st.bestCombo, mult);
         addPopup(state.hook.x, CONFIG.WATER_TOP + 40, "+" + points, "#ffe08a");
       } else {
         state.round.combo = 0;
@@ -2393,6 +2417,7 @@
         r.zoneSpeed = r.baseSpeed * LUNGE_ZONE_SPEED_MULT;
         r.lungeT = LUNGE_T_LUNGE;
         sfxLunge();
+        state.shakeMag = SHAKE_LUNGE_MAG;
         break;
       case "inflate":
         r.zoneWidth = r.baseWidth * INFLATE_ZONE_WIDTH_MULT;
@@ -2648,6 +2673,8 @@
     }
     tickAutoChum(dt);
     state.ink = Math.max(0, state.ink - dt * 0.6);
+    state.comboPopT += dt;
+    state.shakeMag = Math.max(0, state.shakeMag - SHAKE_DECAY * dt);
     for (const id in state.skillFlash) {
       state.skillFlash[id] = Math.max(0, (state.skillFlash[id] || 0) - dt);
     }
@@ -2674,6 +2701,8 @@
   }
   function update(dt) {
     state.time += dt;
+    state.titleEnterT += dt;
+    state.coinFlyT += dt;
     if (state.phase === "paused") {
       input.justPressed = false;
       input.justReleased = false;
@@ -3981,6 +4010,11 @@
   }
   function drawTitle() {
     if (state.phase !== "ready") return;
+    const enterE = clamp(state.titleEnterT / TITLE_ENTER_DURATION, 0, 1);
+    const enter = enterE * enterE * (3 - 2 * enterE);
+    ctx.save();
+    ctx.globalAlpha = enter;
+    ctx.translate(0, (1 - enter) * -TITLE_DROP_PX);
     ctx.fillStyle = "rgba(3, 10, 20, 0.72)";
     ctx.fillRect(0, 0, CONFIG.VW, CONFIG.VH);
     text("DOCKSIDE", 56, 82, 58, "#ffffff", "left", 800);
@@ -4035,6 +4069,7 @@
     text("TACKLE SHOP", b.x + 16, b.y + 25, 17, "#ffdf6b", "left", 800);
     text("\u2605 " + state.coins, b.x + b.w - 34, b.y + 25, 15, "rgba(224,238,250,0.8)", "right", 700);
     text("S", b.x + b.w - 17, b.y + 25, 15, "rgba(255,223,107,0.6)", "center", 800);
+    ctx.restore();
   }
   function drawGearIcon(kind, cx, cy, r, color) {
     ctx.save();
@@ -4178,6 +4213,17 @@
     }
     ctx.restore();
   }
+  function drawSelGlow(r) {
+    const pulse = 0.5 + Math.sin(state.time * SHOP_SEL_PULSE_SPEED) * 0.5;
+    ctx.save();
+    ctx.shadowColor = "#ffdf6b";
+    ctx.shadowBlur = SHOP_SEL_GLOW_MIN + pulse * SHOP_SEL_GLOW_RANGE;
+    ctx.strokeStyle = "rgba(255, 223, 107, " + (0.3 + pulse * 0.4).toFixed(2) + ")";
+    ctx.lineWidth = 2;
+    roundRect(r.x - 3, r.y - 3, r.w + 6, r.h + 6, 16);
+    ctx.stroke();
+    ctx.restore();
+  }
   function drawShop() {
     if (state.phase !== "shop") return;
     ctx.fillStyle = "rgba(3, 10, 20, 0.86)";
@@ -4223,6 +4269,7 @@
       ctx.lineWidth = sel ? 3 : 2;
       roundRect(r.x, r.y, r.w, r.h, 14);
       ctx.stroke();
+      if (sel) drawSelGlow(r);
       const dim = afford || maxed ? 1 : 0.45;
       ctx.save();
       ctx.globalAlpha = dim;
@@ -4293,6 +4340,7 @@
       ctx.lineWidth = sel ? 3 : 2;
       roundRect(r.x, r.y, r.w, r.h, 14);
       ctx.stroke();
+      if (sel) drawSelGlow(r);
       ctx.save();
       ctx.globalAlpha = afford || maxed ? 1 : 0.45;
       drawGearIcon(k.icon, r.x + 34, r.y + 52, 18, maxed ? "#7ce8a4" : "#c9a6ff");
@@ -4340,6 +4388,7 @@
     ctx.lineWidth = chSel ? 3 : 2;
     roundRect(ch.x, ch.y, ch.w, ch.h, 16);
     ctx.stroke();
+    if (chSel) drawSelGlow(ch);
     const chDim = chUnlocked || chAfford ? 1 : 0.5;
     ctx.save();
     ctx.globalAlpha = chDim;
@@ -4387,6 +4436,7 @@
     ctx.lineWidth = goSel ? 3 : 2;
     roundRect(g.x, g.y, g.w, g.h, 16);
     ctx.stroke();
+    if (goSel) drawSelGlow(g);
     const pulse = goSel ? 0.7 + Math.sin(state.time * 5) * 0.3 : 1;
     ctx.save();
     ctx.globalAlpha = pulse;
@@ -4720,9 +4770,13 @@
     text("BEST " + state.best, 32, 122, 18, "rgba(207,233,255,0.55)", "left", 600);
     if (state.round.combo > 0) {
       const m = comboMult();
+      const popE = clamp(state.comboPopT / COMBO_POP_DURATION, 0, 1);
+      const scale = lerp(COMBO_POP_SCALE, 1, popE);
       ctx.save();
       ctx.globalAlpha = 0.75 + Math.sin(state.time * 5) * 0.25;
-      text("x" + m + " COMBO", 32, 158, 24, "#ffdf6b", "left", 800);
+      ctx.translate(32, 158);
+      ctx.scale(scale, scale);
+      text("x" + m + " COMBO", 0, 0, 24, "#ffdf6b", "left", 800);
       ctx.restore();
     }
     const t = Math.max(0, Math.ceil(state.round.timeLeft));
@@ -5068,8 +5122,26 @@
       text("\u2605 NEW RECORD \u2605", CONFIG.VW / 2, y + 388, 26, "#ffdf6b", "center", 800);
       ctx.restore();
     }
+    const flyE = clamp(state.coinFlyT / COIN_FLY_DURATION, 0, 1);
+    const flyEase = flyE * flyE * (3 - 2 * flyE);
+    const shownCoins = Math.round(lerp(state.coins - state.earned, state.coins, flyEase));
     text("Coins banked", x + 44, y + 336, 22, "rgba(207,233,255,0.7)", "left", 500);
-    text("+" + state.earned + "  (\u2605 " + state.coins + " total)", x + w - 44, y + 338, 24, "#ffdf6b", "right", 700);
+    text("+" + state.earned + "  (\u2605 " + shownCoins + " total)", x + w - 44, y + 338, 24, "#ffdf6b", "right", 700);
+    if (flyE < 1) {
+      const fx = x + w - 44, fy = y + 134, tx = x + w - 44, ty = y + 338;
+      for (let i = 0; i < COIN_FLY_COUNT; i++) {
+        const stagger = i * (0.5 / COIN_FLY_COUNT);
+        const ti = clamp((flyE - stagger) / Math.max(1e-3, 1 - stagger), 0, 1);
+        if (ti <= 0 || ti >= 1) continue;
+        const e = ti * ti * (3 - 2 * ti);
+        const cx = lerp(fx, tx, e) + Math.sin(e * Math.PI) * -60;
+        const cy = lerp(fy, ty, e);
+        ctx.save();
+        ctx.globalAlpha = Math.sin(ti * Math.PI);
+        text("\u2605", cx, cy, 22, "#ffdf6b", "center", 800);
+        ctx.restore();
+      }
+    }
     const p2 = 0.55 + Math.sin(state.time * 3) * 0.45;
     ctx.save();
     ctx.globalAlpha = p2;
@@ -5149,6 +5221,13 @@
     ctx.fillStyle = "#05080f";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(view.scale, 0, 0, view.scale, view.offX, view.offY);
+    ctx.save();
+    if (state.shakeMag > 0.02) {
+      ctx.translate(
+        Math.sin(state.time * 53) * state.shakeMag,
+        Math.cos(state.time * 47) * state.shakeMag
+      );
+    }
     drawSky();
     drawWater();
     drawFish();
@@ -5168,6 +5247,7 @@
     drawLogbook();
     drawPaused();
     drawRotatePrompt();
+    ctx.restore();
   }
 
   // src/boot.ts

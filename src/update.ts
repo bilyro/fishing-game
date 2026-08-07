@@ -20,7 +20,8 @@ import {
   PUFFER_IDLE_PUFF_AMP, PUFFER_IDLE_PUFF_FREQ,
   JELLY_IDLE_SPIN_RATE, SPOOK_FLINCH_DURATION,
   REEL_WRIGGLE_BODY_BASE, REEL_WRIGGLE_BODY_STRAIN_MULT,
-  REEL_WRIGGLE_FIN_BASE, REEL_WRIGGLE_FIN_STRAIN_MULT
+  REEL_WRIGGLE_FIN_BASE, REEL_WRIGGLE_FIN_STRAIN_MULT,
+  SHAKE_LUNGE_MAG, SHAKE_DECAY
 } from "./config";
 import { gear, lvl, skillLevel, skillCost, upgradeCost, haulBonus } from "./gear";
 import { state, setPhase, comboMult } from "./state";
@@ -271,8 +272,11 @@ export function resolveCatch(
     }
 
     if (points > 0) {
+      const prevMult = comboMult();
       state.round.combo++;
-      st.bestCombo = Math.max(st.bestCombo, comboMult());
+      const mult = comboMult();
+      if (mult > prevMult) state.comboPopT = 0;     // ticked up — punch-scale it, see drawHUD()
+      st.bestCombo = Math.max(st.bestCombo, mult);
       addPopup(state.hook.x, CONFIG.WATER_TOP + 40, "+" + points, "#ffe08a");
     } else {
       state.round.combo = 0;
@@ -338,7 +342,9 @@ function creatureTrait(r: Reel, s: Species): void {
   switch (s.trait) {
     case "lunge":                                   // marlin: zone bolts across
       r.zone = clamp(r.zone + (rng() < 0.5 ? -LUNGE_ZONE_JUMP : LUNGE_ZONE_JUMP), 0.08, 0.92);
-      r.zoneSpeed = r.baseSpeed * LUNGE_ZONE_SPEED_MULT; r.lungeT = LUNGE_T_LUNGE; sfxLunge(); break;
+      r.zoneSpeed = r.baseSpeed * LUNGE_ZONE_SPEED_MULT; r.lungeT = LUNGE_T_LUNGE; sfxLunge();
+      state.shakeMag = SHAKE_LUNGE_MAG;              // a big fish hits hard — rendering-only, see render()
+      break;
     case "inflate":                                 // puffer: zone balloons, then shrinks
       r.zoneWidth = r.baseWidth * INFLATE_ZONE_WIDTH_MULT; r.lungeT = LUNGE_T_INFLATE; sfxLunge(); break;
     case "ink":                                     // squid: screen goes dark
@@ -582,6 +588,8 @@ function updateEffects(dt: number): void {
   }
   tickAutoChum(dt);
   state.ink = Math.max(0, state.ink - dt * 0.6);
+  state.comboPopT += dt;
+  state.shakeMag = Math.max(0, state.shakeMag - SHAKE_DECAY * dt);
   for (const id in state.skillFlash) {
     state.skillFlash[id] = Math.max(0, (state.skillFlash[id] || 0) - dt);
   }
@@ -616,6 +624,8 @@ function tickTimer(dt: number): void {
 
 export function update(dt: number): void {
   state.time += dt;
+  state.titleEnterT += dt;      // elapsed-time counters for one-shot entrance animations —
+  state.coinFlyT += dt;         // always advance; render() clamps the ratio it actually uses
   if (state.phase === "paused") { input.justPressed = false; input.justReleased = false; return; }
 
   // Help freezes everything except the ambient clock, so reading it costs nothing.
