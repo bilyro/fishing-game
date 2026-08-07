@@ -79,7 +79,8 @@ export const state: GameState = {
   titleEnterT: 0,                 // plays the title's fade/drop-in once, right from boot
   coinFlyT: 999,                  // high so no fly/count-up renders before the first game-over
   comboPopT: 999,                 // high so the combo readout renders flat until the first pop
-  shakeMag: 0                     // camera-shake offset, virtual px — decays every frame
+  shakeMag: 0,                    // camera-shake offset, virtual px — decays every frame
+  rodBend: 0                      // eased 0..1 rod-bend amount, see update.ts's updateRig()
 };
 
 export function setPhase(next: Phase): void {

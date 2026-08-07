@@ -777,6 +777,14 @@
   var TITLE_DROP_PX = 26;
   var SHAKE_LUNGE_MAG = 6;
   var SHAKE_DECAY = 30;
+  var ROD_BEND_BASE = 0.35;
+  var ROD_BEND_MAX_ANGLE = 0.11;
+  var ROD_BEND_STRETCH = 0.05;
+  var ROD_BEND_EASE = 5;
+  var LINE_VIBE_STRAIN_START = 0.35;
+  var LINE_VIBE_MAX_AMP = 3.2;
+  var LINE_VIBE_FREQ = 42;
+  var LINE_VIBE_SEGMENTS = 22;
   var ACHIEVEMENTS = [
     {
       id: "first",
@@ -1139,8 +1147,10 @@
     // high so no fly/count-up renders before the first game-over
     comboPopT: 999,
     // high so the combo readout renders flat until the first pop
-    shakeMag: 0
+    shakeMag: 0,
     // camera-shake offset, virtual px — decays every frame
+    rodBend: 0
+    // eased 0..1 rod-bend amount, see update.ts's updateRig()
   };
   function setPhase(next) {
     if (state.phase === next) return;
@@ -1535,11 +1545,24 @@
   }
   var ANGLER_POSE = { x: 81, scale: 13, handX: 193, handY: 177, y: 0 };
   ANGLER_POSE.y = CONFIG.WATER_TOP - 34 - ANGLER.clipY * ANGLER_POSE.scale;
+  var ROD_CTRL_X = 255;
+  var ROD_CTRL_DY = 46;
   var ROD_TIP_DIR = function() {
-    const dx = CONFIG.ROD_X - 255, dy = 46;
+    const dx = CONFIG.ROD_X - ROD_CTRL_X, dy = ROD_CTRL_DY;
     const len = Math.hypot(dx, dy);
     return { x: dx / len, y: dy / len };
   }();
+  function getRodTip(bend) {
+    const cx = ROD_CTRL_X, cy = CONFIG.ROD_Y - ROD_CTRL_DY;
+    const baseX = CONFIG.ROD_X - cx, baseY = CONFIG.ROD_Y - cy;
+    const angle = bend * ROD_BEND_MAX_ANGLE;
+    const cosA = Math.cos(angle), sinA = Math.sin(angle);
+    const rx = baseX * cosA - baseY * sinA;
+    const ry = baseX * sinA + baseY * cosA;
+    const len = Math.hypot(rx, ry) || 1;
+    const stretch = 1 + bend * ROD_BEND_STRETCH;
+    return { x: cx + rx * stretch, y: cy + ry * stretch, dirX: rx / len, dirY: ry / len };
+  }
   var ANGLER_PATHS = null;
   function drawAngler() {
     if (!ANGLER_PATHS) {
@@ -1564,12 +1587,13 @@
     ctx.fillStyle = "#2a1f16";
     ctx.fillRect(0, CONFIG.WATER_TOP, 300, 10);
     for (let i = 0; i < 3; i++) ctx.fillRect(40 + i * 100, CONFIG.WATER_TOP + 8, 16, 90);
+    const tip = getRodTip(state.rodBend);
     ctx.strokeStyle = "#c9b391";
     ctx.lineWidth = 5;
     ctx.lineCap = "round";
     ctx.beginPath();
     ctx.moveTo(ANGLER_POSE.handX, ANGLER_POSE.handY);
-    ctx.quadraticCurveTo(255, CONFIG.ROD_Y - 46, CONFIG.ROD_X, CONFIG.ROD_Y);
+    ctx.quadraticCurveTo(ROD_CTRL_X, CONFIG.ROD_Y - ROD_CTRL_DY, tip.x, tip.y);
     ctx.stroke();
   }
 
@@ -2682,6 +2706,12 @@
       state.unlockQueue[0].t += dt;
       if (state.unlockQueue[0].t > 3.4) state.unlockQueue.shift();
     }
+    updateRig(dt);
+  }
+  function updateRig(dt) {
+    const r = state.reel;
+    const target = state.phase === "reeling" && r ? clamp(ROD_BEND_BASE + r.strain * (1 - ROD_BEND_BASE), 0, 1) : 0;
+    state.rodBend += (target - state.rodBend) * Math.min(1, dt * ROD_BEND_EASE);
   }
   function tickPhantom(dt) {
     if (!state.round.started) return;
@@ -3763,6 +3793,29 @@
       drawCreature(f, 1);
     }
   }
+  function traceRodLine(tipX, tipY, cx, cy, endX, endY, amp) {
+    ctx.beginPath();
+    if (amp < 0.05) {
+      ctx.moveTo(tipX, tipY);
+      ctx.quadraticCurveTo(cx, cy, endX, endY);
+      return;
+    }
+    for (let i = 0; i <= LINE_VIBE_SEGMENTS; i++) {
+      const t = i / LINE_VIBE_SEGMENTS, mt = 1 - t;
+      const x = mt * mt * tipX + 2 * mt * t * cx + t * t * endX;
+      const y = mt * mt * tipY + 2 * mt * t * cy + t * t * endY;
+      const dx = 2 * mt * (cx - tipX) + 2 * t * (endX - cx);
+      const dy = 2 * mt * (cy - tipY) + 2 * t * (endY - cy);
+      const dlen = Math.hypot(dx, dy) || 1;
+      const nx = -dy / dlen, ny = dx / dlen;
+      const taper = Math.sin(Math.PI * t);
+      const noise = Math.sin(state.time * LINE_VIBE_FREQ + t * 21.4) * 0.6 + Math.sin(state.time * LINE_VIBE_FREQ * 1.7 + t * 11.7) * 0.4;
+      const off = amp * taper * noise;
+      const px = x + nx * off, py = y + ny * off;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+  }
   function drawLineAndHook() {
     const h = state.hook;
     const biting = state.phase === "biting";
@@ -3771,22 +3824,22 @@
     const floatX = h.x, floatY = CONFIG.WATER_TOP + bob;
     const lineEndX = inWater ? floatX : h.x;
     const lineEndY = inWater ? floatY : h.y;
-    const lineDist = Math.hypot(lineEndX - CONFIG.ROD_X, lineEndY - CONFIG.ROD_Y);
+    const tip = getRodTip(state.rodBend);
+    const lineDist = Math.hypot(lineEndX - tip.x, lineEndY - tip.y);
     const reach = clamp(lineDist * 0.35, 20, 90);
-    const cx = CONFIG.ROD_X + ROD_TIP_DIR.x * reach;
-    const cy = CONFIG.ROD_Y + ROD_TIP_DIR.y * reach;
+    const cx = tip.x + tip.dirX * reach;
+    const cy = tip.y + tip.dirY * reach;
+    const activeReel = state.phase === "reeling" ? state.reel : null;
+    const strainT = activeReel ? clamp((activeReel.strain - LINE_VIBE_STRAIN_START) / (1 - LINE_VIBE_STRAIN_START), 0, 1) : 0;
+    const vibeAmp = strainT * LINE_VIBE_MAX_AMP;
     ctx.strokeStyle = "rgba(4, 10, 18, 0.30)";
     ctx.lineWidth = 3.2;
     ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(CONFIG.ROD_X, CONFIG.ROD_Y);
-    ctx.quadraticCurveTo(cx, cy, lineEndX, lineEndY);
+    traceRodLine(tip.x, tip.y, cx, cy, lineEndX, lineEndY, vibeAmp);
     ctx.stroke();
     ctx.strokeStyle = "rgba(232, 244, 255, 0.85)";
     ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(CONFIG.ROD_X, CONFIG.ROD_Y);
-    ctx.quadraticCurveTo(cx, cy, lineEndX, lineEndY);
+    traceRodLine(tip.x, tip.y, cx, cy, lineEndX, lineEndY, vibeAmp);
     ctx.stroke();
     for (const p of state.pulses) {
       ctx.save();

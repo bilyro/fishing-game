@@ -538,6 +538,10 @@ export interface GameState {
       top of render(), render.ts, as a rendering-time translate; never affects
       any coordinate used for hit-testing or game logic. */
   shakeMag: number;
+  /** Eased 0..1 rod-bend amount — see getRodTip() in render-scene.ts and
+      updateRig() in update.ts. Persists across state.reel going null so the
+      rod can relax back to its resting curve instead of snapping straight. */
+  rodBend: number;
 }
 
 /* -------------------------------- SAVE DATA -------------------------------- */
