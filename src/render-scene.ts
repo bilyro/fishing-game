@@ -406,20 +406,10 @@ ANGLER_POSE.y = (CONFIG.WATER_TOP - 34) - ANGLER.clipY * ANGLER_POSE.scale;
 // sits near the angler's grip; only the tip end swings with the bend.
 const ROD_CTRL_X = 255, ROD_CTRL_DY = 46;
 
-// The rod's own curve (drawn in drawDock) leaves the tip heading in this
-// direction at rest. The fishing line (drawLineAndHook, render-creatures.ts)
-// departs along the same tangent so the two curves read as one continuous
-// line instead of meeting at a kink. Kept as the bend=0 case of getRodTip().
-export const ROD_TIP_DIR = (function () {
-  const dx = CONFIG.ROD_X - ROD_CTRL_X, dy = ROD_CTRL_DY;
-  const len = Math.hypot(dx, dy);
-  return { x: dx / len, y: dy / len };
-})();
-
 /* Where the rod tip actually is this frame, and the tangent it leaves along,
    given the current eased bend amount (state.rodBend, 0..1 — see update.ts's
-   updateRig()). At bend 0 this returns exactly CONFIG.ROD_X/ROD_Y and
-   ROD_TIP_DIR. Under tension the tip rotates slightly further round its
+   updateRig()). At bend 0 this returns exactly CONFIG.ROD_X/ROD_Y and the
+   rod's resting tangent. Under tension the tip rotates slightly further round its
    fixed control point and reaches a little further out, which is what
    "the rod bends" looks like when only the tip end is free to move — the
    control point (near the angler's grip) never moves, so the butt doesn't.

@@ -1547,11 +1547,6 @@
   ANGLER_POSE.y = CONFIG.WATER_TOP - 34 - ANGLER.clipY * ANGLER_POSE.scale;
   var ROD_CTRL_X = 255;
   var ROD_CTRL_DY = 46;
-  var ROD_TIP_DIR = function() {
-    const dx = CONFIG.ROD_X - ROD_CTRL_X, dy = ROD_CTRL_DY;
-    const len = Math.hypot(dx, dy);
-    return { x: dx / len, y: dy / len };
-  }();
   function getRodTip(bend) {
     const cx = ROD_CTRL_X, cy = CONFIG.ROD_Y - ROD_CTRL_DY;
     const baseX = CONFIG.ROD_X - cx, baseY = CONFIG.ROD_Y - cy;
