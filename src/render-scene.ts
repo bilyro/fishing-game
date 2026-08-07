@@ -1,4 +1,4 @@
-import { CONFIG } from "./config";
+import { CONFIG, ROD_BEND_MAX_ANGLE, ROD_BEND_STRETCH } from "./config";
 import { state, dayFrac } from "./state";
 import { rand, rng, lerp } from "./util";
 import { SCENERY, ANGLER } from "./scenery";
@@ -263,15 +263,41 @@ export function drawWater(): void {
 const ANGLER_POSE = { x: 81, scale: 13, handX: 193, handY: 177, y: 0 };
 ANGLER_POSE.y = (CONFIG.WATER_TOP - 34) - ANGLER.clipY * ANGLER_POSE.scale;
 
+// The rod curve's own control point (drawn in drawDock) — fixed, since it
+// sits near the angler's grip; only the tip end swings with the bend.
+const ROD_CTRL_X = 255, ROD_CTRL_DY = 46;
+
 // The rod's own curve (drawn in drawDock) leaves the tip heading in this
-// direction. The fishing line (drawLineAndHook, render-creatures.ts) departs
-// along the same tangent so the two curves read as one continuous line
-// instead of meeting at a kink.
+// direction at rest. The fishing line (drawLineAndHook, render-creatures.ts)
+// departs along the same tangent so the two curves read as one continuous
+// line instead of meeting at a kink. Kept as the bend=0 case of getRodTip().
 export const ROD_TIP_DIR = (function () {
-  const dx = CONFIG.ROD_X - 255, dy = 46;
+  const dx = CONFIG.ROD_X - ROD_CTRL_X, dy = ROD_CTRL_DY;
   const len = Math.hypot(dx, dy);
   return { x: dx / len, y: dy / len };
 })();
+
+/* Where the rod tip actually is this frame, and the tangent it leaves along,
+   given the current eased bend amount (state.rodBend, 0..1 — see update.ts's
+   updateRig()). At bend 0 this returns exactly CONFIG.ROD_X/ROD_Y and
+   ROD_TIP_DIR. Under tension the tip rotates slightly further round its
+   fixed control point and reaches a little further out, which is what
+   "the rod bends" looks like when only the tip end is free to move — the
+   control point (near the angler's grip) never moves, so the butt doesn't.
+   drawDock() and drawLineAndHook() both call this with the same state, so
+   the rod's drawn tip and the line's departure point/angle can never drift
+   apart — the exact bug this replaces once already fixed the static case. */
+export function getRodTip(bend: number): { x: number; y: number; dirX: number; dirY: number } {
+  const cx = ROD_CTRL_X, cy = CONFIG.ROD_Y - ROD_CTRL_DY;
+  const baseX = CONFIG.ROD_X - cx, baseY = CONFIG.ROD_Y - cy;
+  const angle = bend * ROD_BEND_MAX_ANGLE;
+  const cosA = Math.cos(angle), sinA = Math.sin(angle);
+  const rx = baseX * cosA - baseY * sinA;
+  const ry = baseX * sinA + baseY * cosA;
+  const len = Math.hypot(rx, ry) || 1;
+  const stretch = 1 + bend * ROD_BEND_STRETCH;
+  return { x: cx + rx * stretch, y: cy + ry * stretch, dirX: rx / len, dirY: ry / len };
+}
 
 let ANGLER_PATHS: { body: Path2D; head: Path2D } | null = null;
 
@@ -305,13 +331,16 @@ export function drawDock(): void {
   for (let i = 0; i < 3; i++) ctx.fillRect(40 + i * 100, CONFIG.WATER_TOP + 8, 16, 90);
 
   // The rod runs from the angler's hands to CONFIG.ROD_X/ROD_Y, which is where
-  // the line leaves and the cast arc begins — so the tip is fixed by the game,
-  // not by the artwork.
+  // the line leaves and the cast arc begins — so the resting tip is fixed by
+  // the game, not by the artwork. While fighting a fish, the tip swings a
+  // little further round the curve's control point (getRodTip) — the line
+  // drawn in drawLineAndHook() reads the same bend so the two stay joined.
+  const tip = getRodTip(state.rodBend);
   ctx.strokeStyle = "#c9b391";
   ctx.lineWidth = 5;
   ctx.lineCap = "round";
   ctx.beginPath();
   ctx.moveTo(ANGLER_POSE.handX, ANGLER_POSE.handY);
-  ctx.quadraticCurveTo(255, CONFIG.ROD_Y - 46, CONFIG.ROD_X, CONFIG.ROD_Y);
+  ctx.quadraticCurveTo(ROD_CTRL_X, CONFIG.ROD_Y - ROD_CTRL_DY, tip.x, tip.y);
   ctx.stroke();
 }

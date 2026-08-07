@@ -75,7 +75,8 @@ export const state: GameState = {
   ink: 0,                        // screen-darkening from a squid, 0..1
   scenery: [],                   // lakebed plants and rocks, placed once at boot
   needsRotate: false,            // portrait: the game is unplayable, ask for a turn
-  phantomIn: rand(CONFIG.PHANTOM_MIN_GAP, CONFIG.PHANTOM_MAX_GAP)   // seconds to the next Phantom
+  phantomIn: rand(CONFIG.PHANTOM_MIN_GAP, CONFIG.PHANTOM_MAX_GAP),  // seconds to the next Phantom
+  rodBend: 0                      // eased 0..1 rod-bend amount, see update.ts's updateRig()
 };
 
 export function setPhase(next: Phase): void {

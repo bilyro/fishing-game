@@ -14,7 +14,8 @@ import {
   SQUID_DRIVE_BASE, SQUID_JET_MULT,
   JELLY_DRIVE_BASE, JELLY_DRIVE_AMP, JELLY_DRIVE_FREQ,
   RAY_DRIVE_BASE, RAY_DRIVE_AMP, RAY_DRIVE_FREQ,
-  SHARK_DRIVE_BASE, SHARK_DRIVE_AMP
+  SHARK_DRIVE_BASE, SHARK_DRIVE_AMP,
+  ROD_BEND_BASE, ROD_BEND_EASE
 } from "./config";
 import { gear, lvl, skillLevel, skillCost, upgradeCost, haulBonus } from "./gear";
 import { state, setPhase, comboMult } from "./state";
@@ -565,6 +566,20 @@ function updateEffects(dt: number): void {
     state.unlockQueue[0]!.t += dt;
     if (state.unlockQueue[0]!.t > 3.4) state.unlockQueue.shift();
   }
+  updateRig(dt);
+}
+
+/* The rod's own reaction to line tension — eased so it settles into its bend
+   while a fight is on and relaxes back to the resting curve afterwards,
+   rather than snapping between the two. Strain itself already eases (see
+   the "reeling" case below), so only the bend needs its own smoothing here;
+   render-scene.ts's getRodTip() reads state.rodBend and never writes it. */
+function updateRig(dt: number): void {
+  const r = state.reel;
+  const target = (state.phase === "reeling" && r)
+    ? clamp(ROD_BEND_BASE + r.strain * (1 - ROD_BEND_BASE), 0, 1)
+    : 0;
+  state.rodBend += (target - state.rodBend) * Math.min(1, dt * ROD_BEND_EASE);
 }
 
 /* The Phantom's own clock — a rare, oversized shadow with no bite, no stats,

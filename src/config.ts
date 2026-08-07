@@ -401,6 +401,26 @@ export const JELLY_DRIVE_BASE = 0.35, JELLY_DRIVE_AMP = 1.3, JELLY_DRIVE_FREQ = 
 export const RAY_DRIVE_BASE = 0.75, RAY_DRIVE_AMP = 0.6, RAY_DRIVE_FREQ = 0.9;
 export const SHARK_DRIVE_BASE = 0.95, SHARK_DRIVE_AMP = 0.08;
 
+/* ------------------------- ROD & LINE TENSION FX -------------------------- */
+// The rod tip and the line both react to fight tension — see render-scene.ts's
+// getRodTip() (bend) and render-creatures.ts's drawLineAndHook() (vibration).
+// state.rodBend is the only smoothed value; strain itself already eases via
+// STRAIN_RATE/STRAIN_RECOVER above, so the vibration amplitude reads it directly.
+
+// Rod bend: how far the tip swings off its resting tangent while playing a fish.
+export const ROD_BEND_BASE = 0.35;        // baseline bend fraction the instant a fight starts (0 strain)
+export const ROD_BEND_MAX_ANGLE = 0.11;   // radians the tip rotates off its resting tangent at full bend
+export const ROD_BEND_STRETCH = 0.05;     // fractional extra reach of the tip at full bend
+export const ROD_BEND_EASE = 5;           // ease rate (1/s) state.rodBend chases its target at
+
+// Line vibration: a fast positional jitter along the line's path that grows as
+// STRAIN nears the snap threshold (1) and disappears once it drops back below
+// LINE_VIBE_STRAIN_START or the fish is off the line.
+export const LINE_VIBE_STRAIN_START = 0.35; // strain below this: a dead-calm line
+export const LINE_VIBE_MAX_AMP = 3.2;       // px of perpendicular jitter at strain 1
+export const LINE_VIBE_FREQ = 42;           // jitter oscillation speed (rad/s-ish)
+export const LINE_VIBE_SEGMENTS = 22;       // polyline samples used only while jittering
+
 /* ---------------------------- THE LOGBOOK ------------------------------- */
 /* Lifetime stats and achievements. Stats are the raw record — what you caught,
    how many, and how heavy. Achievements read those stats and nothing else, so

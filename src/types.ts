@@ -505,6 +505,10 @@ export interface GameState {
   scenery: SceneryItem[];
   needsRotate: boolean;
   phantomIn: number;
+  /** Eased 0..1 rod-bend amount — see getRodTip() in render-scene.ts and
+      updateRig() in update.ts. Persists across state.reel going null so the
+      rod can relax back to its resting curve instead of snapping straight. */
+  rodBend: number;
 }
 
 /* -------------------------------- SAVE DATA -------------------------------- */
