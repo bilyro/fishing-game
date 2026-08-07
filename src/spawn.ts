@@ -49,7 +49,10 @@ export function spawnFish(offscreen: boolean): RoamingFish {
     mood: "roam",                     // roam | interested | spooked
     interestT: 0,
     spookT: 0,
-    puff: 0                           // pufferfish inflation, 0..1
+    puff: 0,                          // pufferfish inflation, 0..1
+    flinchT: 0,                       // seconds left of an exaggerated spook-flinch
+    idleTicT: 0,                      // seconds left of a species idle personality tic
+    idleSpin: 0                       // slow ambient rotation accumulator (e.g. jellies)
   };
   f.sizeT = sizeFactor(f);
   f.cruise *= 1 - 0.22 * f.sizeT;    // heavy things are not quick
@@ -86,7 +89,10 @@ export function spawnPhantom(): PhantomFish {
     mood: "roam",
     interestT: 0,
     spookT: 0,
-    puff: 0
+    puff: 0,
+    flinchT: 0,
+    idleTicT: 0,
+    idleSpin: 0
   };
 }
 

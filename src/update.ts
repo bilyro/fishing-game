@@ -14,7 +14,12 @@ import {
   SQUID_DRIVE_BASE, SQUID_JET_MULT,
   JELLY_DRIVE_BASE, JELLY_DRIVE_AMP, JELLY_DRIVE_FREQ,
   RAY_DRIVE_BASE, RAY_DRIVE_AMP, RAY_DRIVE_FREQ,
-  SHARK_DRIVE_BASE, SHARK_DRIVE_AMP
+  SHARK_DRIVE_BASE, SHARK_DRIVE_AMP,
+  CRAB_DANCE_CHANCE, CRAB_DANCE_DURATION,
+  PUFFER_IDLE_PUFF_AMP, PUFFER_IDLE_PUFF_FREQ,
+  JELLY_IDLE_SPIN_RATE, SPOOK_FLINCH_DURATION,
+  REEL_WRIGGLE_BODY_BASE, REEL_WRIGGLE_BODY_STRAIN_MULT,
+  REEL_WRIGGLE_FIN_BASE, REEL_WRIGGLE_FIN_STRAIN_MULT
 } from "./config";
 import { gear, lvl, skillLevel, skillCost, upgradeCost, haulBonus } from "./gear";
 import { state, setPhase, comboMult } from "./state";
@@ -207,6 +212,7 @@ function jig(): void {
       if (!isMood(f.mood, "spooked")) state.stats.phantomsSpooked++;
       f.mood = "spooked";
       f.spookT = CONFIG.SPOOK_SECONDS * 2;
+      f.flinchT = SPOOK_FLINCH_DURATION;    // the visual startle, on top of the bolt-away steering
       f.dir = (f.x < h.x) ? -1 : 1;
       f.burst = f.cruise * 2.5;
       sfxSpook();
@@ -218,6 +224,7 @@ function jig(): void {
       // Over-jigging a curious fish can scare it off — that's the risk.
       if (rng() < CONFIG.JIG_SPOOK_CHANCE) {
         f.mood = "spooked"; f.spookT = CONFIG.SPOOK_SECONDS;
+        f.flinchT = SPOOK_FLINCH_DURATION;
         f.dir = (f.x < h.x) ? -1 : 1;
         sfxSpook();
       }
@@ -417,8 +424,15 @@ function updateFish(dt: number): void {
     f.finPhase  += dt * (5.0 + effort * 4.0);
     f.blinkT -= dt;
     if (f.blinkT <= -0.12) { f.blink -= dt; if (f.blink <= 0) { f.blinkT = 0.12; f.blink = rand(2.5, 8); } }
-    f.puff = lerp(f.puff, (s.shape === "puffer" && (f.mood === "spooked" || f.interestT > 0.1)) ? 1 : 0,
+    // Ambient idle puff-pulse while roaming — a slow, low-amplitude breathe
+    // distinct from the full inflate the "spooked"/interested branch below fires.
+    const pufferIdlePulse = (s.shape === "puffer" && f.mood === "roam")
+      ? PUFFER_IDLE_PUFF_AMP * (0.5 + 0.5 * Math.sin(state.time * PUFFER_IDLE_PUFF_FREQ + f.bodyPhase))
+      : 0;
+    f.puff = lerp(f.puff, (s.shape === "puffer" && (f.mood === "spooked" || f.interestT > 0.1)) ? 1 : pufferIdlePulse,
                   Math.min(1, dt * 5));
+    f.flinchT = Math.max(0, f.flinchT - dt);   // spook-transition startle, decays fast
+    f.idleTicT = Math.max(0, f.idleTicT - dt); // species idle personality tic (e.g. a crab's dance step)
 
     let drive = 1;
 
@@ -497,16 +511,23 @@ function updateFish(dt: number): void {
     }
 
     // Crabs scuttle sideways along the bed; squid travel in pulse-jet surges.
+    const isRoam = f.mood === "roam";
     if (s.shape === "crab") {
       clampPitch(f, PITCH_CRAB);
       f.y = lerp(f.y, clamp(f.y, s.depth[0], s.depth[1]), Math.min(1, dt * 4));
       drive *= CRAB_DRIVE_BASE + Math.abs(Math.sin(f.bodyPhase * CRAB_DRIVE_FREQ)) * CRAB_DRIVE_AMP;
+      // Idle personality tic: an occasional sideways shuffle/dance step, purely
+      // visual (see crabDanceOffset(), render-creatures.ts) — never while alarmed.
+      if (isRoam && f.idleTicT <= 0 && rng() < CRAB_DANCE_CHANCE * dt) f.idleTicT = CRAB_DANCE_DURATION;
     } else if (s.shape === "squid") {
       if (f.jet <= 0 && rng() < dt * 1.6) f.jet = 1;
       drive *= SQUID_DRIVE_BASE + f.jet * SQUID_JET_MULT;
     } else if (s.shape === "jelly") {
       clampPitch(f, PITCH_JELLY);
       drive *= JELLY_DRIVE_BASE + Math.max(0, Math.sin(f.bodyPhase * JELLY_DRIVE_FREQ)) * JELLY_DRIVE_AMP;   // pulse, glide, pulse
+      // Idle personality tic: a slow ambient rotation while adrift — read back
+      // as an extra ctx.rotate() in drawCreature()/drawShadow(), render-creatures.ts.
+      if (isRoam) f.idleSpin += dt * JELLY_IDLE_SPIN_RATE;
     } else if (s.shape === "ray") {
       drive *= RAY_DRIVE_BASE + Math.abs(Math.sin(f.bodyPhase * RAY_DRIVE_FREQ)) * RAY_DRIVE_AMP;      // wing beats
     } else if (s.shape === "shark") {
@@ -722,6 +743,12 @@ export function update(dt: number): void {
       const fish = h.fish!;
       const s = fish.species;
       r.fightTime += dt;
+
+      // A hooked fish's on-screen wriggle tracks the fight's live STRAIN — more
+      // tension reads as more visible struggle, not a flat-rate thrash. Read
+      // back directly in drawLineAndHook(), render-creatures.ts.
+      fish.bodyPhase += dt * (REEL_WRIGGLE_BODY_BASE + r.strain * REEL_WRIGGLE_BODY_STRAIN_MULT);
+      fish.finPhase  += dt * (REEL_WRIGGLE_FIN_BASE  + r.strain * REEL_WRIGGLE_FIN_STRAIN_MULT);
 
       // Marker: held pulls up, released drops.
       r.vel += (input.pressed ? CONFIG.REEL_LIFT : -CONFIG.REEL_GRAVITY) * dt;
