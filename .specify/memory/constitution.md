@@ -20,6 +20,20 @@ global-scope files under `js/` for readability (Principle V) as the file grew �
 this adds no build step, no module system, and no network dependency, so the
 zero-install guarantee is unchanged. CSS stays inlined in `index.html`.
 
+**Amendment (v1.3.0)**: the *source* is TypeScript under `src/`, compiled to the
+committed, plain-JS `js/game.js` that `index.html` actually loads — build tooling
+is a development-time concern only and changes nothing about *playing* the game.
+`js/game.js` is generated, never hand-edited, and is committed to the repo
+precisely so this principle keeps holding at runtime: cloning the repo and
+double-clicking `index.html` still needs no install and makes no network
+request, ES modules included — `import`/`type="module"` remain banned for what
+the browser actually loads, since ES module resolution is blocked over `file://`
+in every major browser, which is exactly the failure this principle exists to
+prevent. Editing the game now needs Node and `npm install` (TypeScript, and a
+bundler to fold `src/`'s real ES modules into that one committed file) — the
+first toolchain this project has ever needed — but that cost is paid by the
+person changing the code, never by the person opening the file to play it.
+
 ### II. No External Dependencies
 No third-party libraries, frameworks, CDNs, web fonts, or binary asset files.
 Rendering uses Canvas 2D; audio uses the Web Audio API with synthesized tones;
@@ -58,34 +72,49 @@ advances on delta time, not frame count, so behavior is identical at 30fps and
 144fps.
 
 ### V. Readable Over Clever
-Plain ES modules-free vanilla JavaScript, descriptive names, small functions, and
-tuning values collected in one clearly marked config block at the top. Any player
-would be able to change fish speed, catch difficulty, or round length by editing
-one constant. Micro-optimizations are only permitted with a measured frame-time
-problem to justify them.
+Descriptive names, small functions, and tuning values collected in one clearly
+marked config block at the top. Any player would be able to change fish speed,
+catch difficulty, or round length by editing one constant. Micro-optimizations
+are only permitted with a measured frame-time problem to justify them.
+
+**Amendment (v1.3.0)**: source files under `src/` are real TypeScript ES
+modules — explicit `import`/`export`, not implicit global-scope sharing — since
+that is what makes a multi-file codebase this size actually readable and
+type-checked. The "ES modules-free" language above described the *compiled
+output*, `js/game.js`, which is still one plain, global-scope, dependency-free
+script; it never described the source.
 
 ## Technology Constraints
 
-- Language: HTML5 + CSS + vanilla JavaScript (ES2020, no transpilation).
+- Language: TypeScript (source, under `src/`) compiled to HTML5 + CSS + plain
+  JavaScript (runtime, `index.html` + `js/game.js`), ES2020 target, no polyfills.
 - Rendering: single `<canvas>` element, Canvas 2D context, `requestAnimationFrame`.
 - Audio: Web Audio API oscillators, created lazily on first user gesture.
 - Persistence: `localStorage` only, with all reads/writes wrapped in try/catch so
   the game still runs when storage is blocked (private browsing, `file://` policy).
-- Target: current Chrome, Safari, Firefox, Edge. No IE, no polyfills.
+- Target: current Chrome, Safari, Firefox, Edge. No IE.
 - Performance budget: steady 60fps on a 5-year-old laptop; combined size of
-  `index.html` + `js/*.js` under 200 KB.
+  `index.html` + `js/game.js` under 200 KB.
+- Dev toolchain (never shipped, never required to play): Node + `npm install`,
+  TypeScript, and a bundler to compile `src/*.ts` into the single committed
+  `js/game.js`. This is the one exception to Principle II's "no dependencies" —
+  scoped explicitly to development, not to the artifact anyone else runs.
 
 ## Development Workflow
 
 - Every feature starts as a spec in `specs/<NNN-slug>/spec.md`, then a plan, then
   tasks, before any game code is written.
-- The playable artifact lives at the repository root as `index.html`, with its
-  logic split across plain files in `js/`, loaded in dependency order.
+- The playable artifact lives at the repository root as `index.html` plus the
+  single generated `js/game.js`. The editable source lives in `src/`, as real
+  TypeScript ES modules, built by `npm run build` into that one committed file —
+  `js/game.js` is never hand-edited, and a change to `src/` is not done until
+  the build has been re-run and its output committed alongside it.
 - Verification is manual and explicit: each task states the observable in-browser
   behavior that proves it works. Automated tests are optional for this project and
-  MUST NOT introduce a toolchain that violates Principle I.
+  MUST NOT introduce a toolchain that changes what the *player* needs to run it.
 - The browser console MUST be free of errors and warnings during a full play
-  session. A console error is a release blocker.
+  session. A console error is a release blocker. `tsc`'s type-checker running
+  clean is a build blocker, same standing as a console error.
 
 ## Governance
 
@@ -93,7 +122,8 @@ This constitution supersedes ad-hoc preferences during planning and implementati
 Any plan that violates a principle MUST record the violation and its justification
 in the plan's Complexity Tracking section, or be revised to comply. Amendments
 require editing this file, bumping the version below, and noting the change in the
-affected plan. Reviews verify: single-file rule, no dependencies, no console errors,
-delta-time simulation.
+affected plan. Reviews verify: the artifact still opens from disk with zero
+install, no runtime dependencies, no console errors, `tsc` clean, delta-time
+simulation.
 
-**Version**: 1.2.0 | **Ratified**: 2026-08-04 | **Last Amended**: 2026-08-05
+**Version**: 1.3.0 | **Ratified**: 2026-08-04 | **Last Amended**: 2026-08-07
