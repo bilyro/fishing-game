@@ -401,6 +401,41 @@ export const JELLY_DRIVE_BASE = 0.35, JELLY_DRIVE_AMP = 1.3, JELLY_DRIVE_FREQ = 
 export const RAY_DRIVE_BASE = 0.75, RAY_DRIVE_AMP = 0.6, RAY_DRIVE_FREQ = 0.9;
 export const SHARK_DRIVE_BASE = 0.95, SHARK_DRIVE_AMP = 0.08;
 
+/* ------------------- IDLE PERSONALITY & REACTION TUNING ------------------ */
+// Subtle, species-scoped idle animation layered on top of the shared body
+// wobble every fish already has, only while roaming (mood "roam") — see the
+// `isRoam`-gated lines inside updateFish()'s per-shape drive block, update.ts,
+// and the matching reads in drawCreature()/drawShadow(), render-creatures.ts.
+export const CRAB_DANCE_CHANCE = 0.06;        // chance/sec a roaming crab starts a shuffle step
+export const CRAB_DANCE_DURATION = 0.6;       // seconds a shuffle step lasts
+export const CRAB_DANCE_AMP = 5;              // sideways shuffle distance, px
+export const CRAB_DANCE_FREQ = 10;            // shuffle oscillations per second
+
+export const PUFFER_IDLE_PUFF_AMP = 0.14;     // ambient puff-pulse size while roaming, 0..1
+export const PUFFER_IDLE_PUFF_FREQ = 1.1;     // ambient puff-pulse speed, rad/s
+
+export const JELLY_IDLE_SPIN_RATE = 0.35;     // slow ambient bell rotation while roaming, rad/s
+
+// The instant a fish's mood flips to "spooked" it gets a short, exaggerated
+// flinch — a visual beat distinct from the sustained bolt-away steering that
+// TURN_RATE_SPOOKED/PITCH_SPOOKED already drive. See the two mood="spooked"
+// transitions inside jig(), update.ts, and idleFlinchK()/its use in
+// drawCreature()/drawShadow(), render-creatures.ts.
+export const SPOOK_FLINCH_DURATION = 0.22;    // seconds the flinch pose lasts, decaying from 1 to 0
+export const SPOOK_FLINCH_SCALE = 0.22;       // squash/stretch magnitude at the flinch's peak
+
+// A hooked fish's on-screen thrash tracks the fight's live STRAIN
+// (state.reel.strain) instead of animating at a flat rate — see the
+// "reeling" case in update() (advances fish.bodyPhase/finPhase by these
+// rates) and drawLineAndHook(), render-creatures.ts (reads them back).
+export const REEL_WRIGGLE_BODY_BASE = 11;         // rad/s at zero strain
+export const REEL_WRIGGLE_BODY_STRAIN_MULT = 15;  // extra rad/s at strain 1
+export const REEL_WRIGGLE_FIN_BASE = 15;
+export const REEL_WRIGGLE_FIN_STRAIN_MULT = 18;
+// Flat fallback for the brief pre-strike "FISH ON!" shake, which has no strain yet.
+export const BITE_WRIGGLE_BODY_RATE = 14;
+export const BITE_WRIGGLE_FIN_RATE = 18;
+
 /* ---------------------------- THE LOGBOOK ------------------------------- */
 /* Lifetime stats and achievements. Stats are the raw record — what you caught,
    how many, and how heavy. Achievements read those stats and nothing else, so

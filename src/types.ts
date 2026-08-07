@@ -155,6 +155,13 @@ export interface CreatureDrawable {
   blinkT?: number;
   jet?: number;
   phantom?: boolean;
+  /** Idle personality tells, all optional here since one-off drawables (banner,
+      reel panel, logbook, title roster) never set them — see FishBase, where a
+      real swimming Fish always carries them, and config.ts's "IDLE PERSONALITY
+      & REACTION TUNING" banner for what drives each one. */
+  flinchT?: number;
+  idleTicT?: number;
+  idleSpin?: number;
 }
 
 interface FishBase extends CreatureDrawable {
@@ -176,6 +183,9 @@ interface FishBase extends CreatureDrawable {
   interestT: number;
   spookT: number;
   puff: number;
+  flinchT: number;
+  idleTicT: number;
+  idleSpin: number;
 }
 
 /** A real, catchable creature swimming in the lake. */

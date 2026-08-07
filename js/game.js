@@ -751,6 +751,21 @@
   var RAY_DRIVE_FREQ = 0.9;
   var SHARK_DRIVE_BASE = 0.95;
   var SHARK_DRIVE_AMP = 0.08;
+  var CRAB_DANCE_CHANCE = 0.06;
+  var CRAB_DANCE_DURATION = 0.6;
+  var CRAB_DANCE_AMP = 5;
+  var CRAB_DANCE_FREQ = 10;
+  var PUFFER_IDLE_PUFF_AMP = 0.14;
+  var PUFFER_IDLE_PUFF_FREQ = 1.1;
+  var JELLY_IDLE_SPIN_RATE = 0.35;
+  var SPOOK_FLINCH_DURATION = 0.22;
+  var SPOOK_FLINCH_SCALE = 0.22;
+  var REEL_WRIGGLE_BODY_BASE = 11;
+  var REEL_WRIGGLE_BODY_STRAIN_MULT = 15;
+  var REEL_WRIGGLE_FIN_BASE = 15;
+  var REEL_WRIGGLE_FIN_STRAIN_MULT = 18;
+  var BITE_WRIGGLE_BODY_RATE = 14;
+  var BITE_WRIGGLE_FIN_RATE = 18;
   var ACHIEVEMENTS = [
     {
       id: "first",
@@ -1892,8 +1907,14 @@
       // roam | interested | spooked
       interestT: 0,
       spookT: 0,
-      puff: 0
+      puff: 0,
       // pufferfish inflation, 0..1
+      flinchT: 0,
+      // seconds left of an exaggerated spook-flinch
+      idleTicT: 0,
+      // seconds left of a species idle personality tic
+      idleSpin: 0
+      // slow ambient rotation accumulator (e.g. jellies)
     };
     f.sizeT = sizeFactor(f);
     f.cruise *= 1 - 0.22 * f.sizeT;
@@ -1928,7 +1949,10 @@
       mood: "roam",
       interestT: 0,
       spookT: 0,
-      puff: 0
+      puff: 0,
+      flinchT: 0,
+      idleTicT: 0,
+      idleSpin: 0
     };
   }
   function stockLake() {
@@ -2226,6 +2250,7 @@
         if (!isMood(f.mood, "spooked")) state.stats.phantomsSpooked++;
         f.mood = "spooked";
         f.spookT = CONFIG.SPOOK_SECONDS * 2;
+        f.flinchT = SPOOK_FLINCH_DURATION;
         f.dir = f.x < h.x ? -1 : 1;
         f.burst = f.cruise * 2.5;
         sfxSpook();
@@ -2236,6 +2261,7 @@
         if (rng() < CONFIG.JIG_SPOOK_CHANCE) {
           f.mood = "spooked";
           f.spookT = CONFIG.SPOOK_SECONDS;
+          f.flinchT = SPOOK_FLINCH_DURATION;
           f.dir = f.x < h.x ? -1 : 1;
           sfxSpook();
         }
@@ -2471,11 +2497,14 @@
           f.blink = rand(2.5, 8);
         }
       }
+      const pufferIdlePulse = s.shape === "puffer" && f.mood === "roam" ? PUFFER_IDLE_PUFF_AMP * (0.5 + 0.5 * Math.sin(state.time * PUFFER_IDLE_PUFF_FREQ + f.bodyPhase)) : 0;
       f.puff = lerp(
         f.puff,
-        s.shape === "puffer" && (f.mood === "spooked" || f.interestT > 0.1) ? 1 : 0,
+        s.shape === "puffer" && (f.mood === "spooked" || f.interestT > 0.1) ? 1 : pufferIdlePulse,
         Math.min(1, dt * 5)
       );
+      f.flinchT = Math.max(0, f.flinchT - dt);
+      f.idleTicT = Math.max(0, f.idleTicT - dt);
       let drive = 1;
       if (f.mood === "spooked") {
         f.spookT -= dt;
@@ -2551,16 +2580,19 @@
           f.interestT = 0;
         }
       }
+      const isRoam = f.mood === "roam";
       if (s.shape === "crab") {
         clampPitch(f, PITCH_CRAB);
         f.y = lerp(f.y, clamp(f.y, s.depth[0], s.depth[1]), Math.min(1, dt * 4));
         drive *= CRAB_DRIVE_BASE + Math.abs(Math.sin(f.bodyPhase * CRAB_DRIVE_FREQ)) * CRAB_DRIVE_AMP;
+        if (isRoam && f.idleTicT <= 0 && rng() < CRAB_DANCE_CHANCE * dt) f.idleTicT = CRAB_DANCE_DURATION;
       } else if (s.shape === "squid") {
         if (f.jet <= 0 && rng() < dt * 1.6) f.jet = 1;
         drive *= SQUID_DRIVE_BASE + f.jet * SQUID_JET_MULT;
       } else if (s.shape === "jelly") {
         clampPitch(f, PITCH_JELLY);
         drive *= JELLY_DRIVE_BASE + Math.max(0, Math.sin(f.bodyPhase * JELLY_DRIVE_FREQ)) * JELLY_DRIVE_AMP;
+        if (isRoam) f.idleSpin += dt * JELLY_IDLE_SPIN_RATE;
       } else if (s.shape === "ray") {
         drive *= RAY_DRIVE_BASE + Math.abs(Math.sin(f.bodyPhase * RAY_DRIVE_FREQ)) * RAY_DRIVE_AMP;
       } else if (s.shape === "shark") {
@@ -2788,6 +2820,8 @@
         const fish = h.fish;
         const s = fish.species;
         r.fightTime += dt;
+        fish.bodyPhase += dt * (REEL_WRIGGLE_BODY_BASE + r.strain * REEL_WRIGGLE_BODY_STRAIN_MULT);
+        fish.finPhase += dt * (REEL_WRIGGLE_FIN_BASE + r.strain * REEL_WRIGGLE_FIN_STRAIN_MULT);
         r.vel += (input.pressed ? CONFIG.REEL_LIFT : -CONFIG.REEL_GRAVITY) * dt;
         r.vel *= Math.pow(CONFIG.REEL_DAMP, dt * 60);
         r.marker += r.vel * dt;
@@ -2887,6 +2921,16 @@
   }
 
   // src/render-creatures.ts
+  function idleFlinchK(f) {
+    return Math.min(1, (f.flinchT || 0) / SPOOK_FLINCH_DURATION);
+  }
+  function crabDanceOffset(f) {
+    const left = f.idleTicT || 0;
+    if (f.species.shape !== "crab" || left <= 0) return 0;
+    const elapsed = CRAB_DANCE_DURATION - left;
+    const envelope = Math.sin(Math.PI * clamp(elapsed / CRAB_DANCE_DURATION, 0, 1));
+    return Math.sin(elapsed * CRAB_DANCE_FREQ * Math.PI * 2) * CRAB_DANCE_AMP * envelope;
+  }
   function swimPath(L, H, phase, amp, profile) {
     const N = 18;
     const waveAt = (t) => Math.sin(phase - t * 3.6) * amp * Math.pow(1 - t, 1.7);
@@ -2941,13 +2985,18 @@
     const ang = f.angle !== void 0 ? f.angle : f.dir < 0 ? Math.PI : 0;
     const flip = Math.cos(ang) < 0 ? -1 : 1;
     const flat = s.shape === "crab" || s.shape === "boot" || s.shape === "can" || s.shape === "jelly";
+    const danceOffset = crabDanceOffset(f);
+    const flinchK = idleFlinchK(f);
     ctx.save();
-    ctx.translate(f.x, f.y);
-    if (flat) ctx.scale(flip, 1);
-    else {
+    ctx.translate(f.x + danceOffset, f.y);
+    if (flat) {
+      ctx.scale(flip, 1);
+      if (s.shape === "jelly") ctx.rotate(f.idleSpin || 0);
+    } else {
       ctx.rotate(ang);
       ctx.scale(1, flip);
     }
+    if (flinchK > 0) ctx.scale(1 + flinchK * SPOOK_FLINCH_SCALE, 1 - flinchK * SPOOK_FLINCH_SCALE * 0.7);
     ctx.globalAlpha = alpha;
     if (f.golden) drawGoldenGlow(L, body, alpha);
     switch (s.shape) {
@@ -3490,13 +3539,18 @@
     const ang = f.angle !== void 0 ? f.angle : f.dir < 0 ? Math.PI : 0;
     const flip = Math.cos(ang) < 0 ? -1 : 1;
     const flat = s.shape === "crab" || s.shape === "boot" || s.shape === "can" || s.shape === "jelly";
+    const danceOffset = crabDanceOffset(f);
+    const flinchK = idleFlinchK(f);
     ctx.save();
-    ctx.translate(f.x, f.y);
-    if (flat) ctx.scale(flip, 1);
-    else {
+    ctx.translate(f.x + danceOffset, f.y);
+    if (flat) {
+      ctx.scale(flip, 1);
+      if (s.shape === "jelly") ctx.rotate(f.idleSpin || 0);
+    } else {
       ctx.rotate(ang);
       ctx.scale(1, flip);
     }
+    if (flinchK > 0) ctx.scale(1 + flinchK * SPOOK_FLINCH_SCALE, 1 - flinchK * SPOOK_FLINCH_SCALE * 0.7);
     const baseAlpha = alphaOverride !== void 0 ? alphaOverride : shadowAlpha(f.y);
     const shAlpha = f.phantom ? Math.min(0.8, baseAlpha * 1.9) : baseAlpha;
     ctx.fillStyle = alphaOverride !== void 0 ? "rgba(190, 226, 255, " + shAlpha + ")" : "rgba(" + SHADOW_TINT + ", " + shAlpha.toFixed(3) + ")";
@@ -3754,6 +3808,7 @@
     ctx.arc(h.x, h.y + 10, 7, Math.PI * 0.15, Math.PI * 1.15);
     ctx.stroke();
     if (h.fish) {
+      const reeling = state.phase === "reeling";
       const shape = {
         x: h.x - 10,
         y: h.y + 22,
@@ -3761,12 +3816,12 @@
         angle: Math.PI,
         species: h.fish.species,
         sizeT: h.fish.sizeT,
-        bodyPhase: state.time * 14,
-        finPhase: state.time * 18,
+        bodyPhase: reeling ? h.fish.bodyPhase : state.time * BITE_WRIGGLE_BODY_RATE,
+        finPhase: reeling ? h.fish.finPhase : state.time * BITE_WRIGGLE_FIN_RATE,
         puff: h.fish.puff,
         golden: h.fish.golden
       };
-      if (!CONFIG.HIDE_FISH || state.phase === "reeling") drawCreature(shape, 1);
+      if (!CONFIG.HIDE_FISH || reeling) drawCreature(shape, 1);
       else if (state.phase === "biting") drawShadow(shape);
     }
     if (biting) {

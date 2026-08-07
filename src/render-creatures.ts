@@ -1,9 +1,36 @@
 import { ctx, roundRect, text, ROD_TIP_DIR } from "./render-scene";
-import { CONFIG, CHUM_RADIUS } from "./config";
+import {
+  CONFIG, CHUM_RADIUS,
+  SPOOK_FLINCH_DURATION, SPOOK_FLINCH_SCALE,
+  CRAB_DANCE_DURATION, CRAB_DANCE_FREQ, CRAB_DANCE_AMP,
+  BITE_WRIGGLE_BODY_RATE, BITE_WRIGGLE_FIN_RATE
+} from "./config";
 import { state } from "./state";
 import { gear } from "./gear";
 import { clamp, lerp } from "./util";
 import type { CreatureDrawable } from "./types";
+
+/* --- idle personality tells: pure computations read by both drawCreature()
+   and drawShadow() (the silhouette view used while HIDE_FISH is on), so a
+   fidget or a flinch reads the same whether or not the creature is revealed.
+   See config.ts's "IDLE PERSONALITY & REACTION TUNING" banner and the fields
+   that drive them, set in updateFish()/jig(), update.ts. --- */
+
+// 1 at the instant a spook transition fires, decaying to 0 — an exaggerated
+// startle layered on top of the sustained bolt-away steering.
+function idleFlinchK(f: CreatureDrawable): number {
+  return Math.min(1, (f.flinchT || 0) / SPOOK_FLINCH_DURATION);
+}
+
+// A crab's occasional sideways shuffle/dance step: a short lateral offset that
+// fades in and out over the tic's lifetime, so it never pops at the edges.
+function crabDanceOffset(f: CreatureDrawable): number {
+  const left = f.idleTicT || 0;
+  if (f.species.shape !== "crab" || left <= 0) return 0;
+  const elapsed = CRAB_DANCE_DURATION - left;
+  const envelope = Math.sin(Math.PI * clamp(elapsed / CRAB_DANCE_DURATION, 0, 1));
+  return Math.sin(elapsed * CRAB_DANCE_FREQ * Math.PI * 2) * CRAB_DANCE_AMP * envelope;
+}
 
 /* --- creature art: one branch per silhouette, all drawn with plain shapes --- */
 
@@ -68,10 +95,18 @@ export function drawCreature(f: CreatureDrawable, alpha: number, sizeOverride?: 
   const flip = Math.cos(ang) < 0 ? -1 : 1;
   const flat = (s.shape === "crab" || s.shape === "boot" || s.shape === "can" || s.shape === "jelly");
 
+  const danceOffset = crabDanceOffset(f);
+  const flinchK = idleFlinchK(f);
+
   ctx.save();
-  ctx.translate(f.x, f.y);
-  if (flat) ctx.scale(flip, 1);        // bottom dwellers and junk never pitch
-  else { ctx.rotate(ang); ctx.scale(1, flip); }
+  ctx.translate(f.x + danceOffset, f.y);
+  if (flat) {
+    ctx.scale(flip, 1);                // bottom dwellers and junk never pitch
+    if (s.shape === "jelly") ctx.rotate(f.idleSpin || 0);   // slow ambient drift-spin
+  } else {
+    ctx.rotate(ang); ctx.scale(1, flip);
+  }
+  if (flinchK > 0) ctx.scale(1 + flinchK * SPOOK_FLINCH_SCALE, 1 - flinchK * SPOOK_FLINCH_SCALE * 0.7);
   ctx.globalAlpha = alpha;
 
   if (f.golden) drawGoldenGlow(L, body, alpha);
@@ -577,9 +612,18 @@ export function drawShadow(f: CreatureDrawable, alphaOverride?: number, sizeOver
   const flip = Math.cos(ang) < 0 ? -1 : 1;
   const flat = (s.shape === "crab" || s.shape === "boot" || s.shape === "can" || s.shape === "jelly");
 
+  const danceOffset = crabDanceOffset(f);
+  const flinchK = idleFlinchK(f);
+
   ctx.save();
-  ctx.translate(f.x, f.y);
-  if (flat) ctx.scale(flip, 1); else { ctx.rotate(ang); ctx.scale(1, flip); }
+  ctx.translate(f.x + danceOffset, f.y);
+  if (flat) {
+    ctx.scale(flip, 1);
+    if (s.shape === "jelly") ctx.rotate(f.idleSpin || 0);
+  } else {
+    ctx.rotate(ang); ctx.scale(1, flip);
+  }
+  if (flinchK > 0) ctx.scale(1 + flinchK * SPOOK_FLINCH_SCALE, 1 - flinchK * SPOOK_FLINCH_SCALE * 0.7);
   // In the water the shadow fades with depth; in a UI panel the caller passes its
   // own alpha, because panel coordinates have nothing to do with how deep it swims.
   const baseAlpha = alphaOverride !== undefined ? alphaOverride : shadowAlpha(f.y);
@@ -833,11 +877,17 @@ export function drawLineAndHook(): void {
   // The catch is a shadow the instant it takes the lure — enough to judge its size
   // while you decide to strike — and is revealed in full only once you start pulling.
   if (h.fish) {
+    // While reeling, the wriggle rides h.fish.bodyPhase/finPhase directly — those
+    // now advance with live STRAIN in update()'s "reeling" case (REEL_WRIGGLE_*,
+    // config.ts), so more tension visibly reads as more struggle. Before the
+    // hook is set there is no strain yet, so the bite-shake keeps a flat rate.
+    const reeling = state.phase === "reeling";
     const shape: CreatureDrawable = { x: h.x - 10, y: h.y + 22, dir: -1, angle: Math.PI,
                     species: h.fish.species, sizeT: h.fish.sizeT,
-                    bodyPhase: state.time * 14, finPhase: state.time * 18,
+                    bodyPhase: reeling ? h.fish.bodyPhase : state.time * BITE_WRIGGLE_BODY_RATE,
+                    finPhase: reeling ? h.fish.finPhase : state.time * BITE_WRIGGLE_FIN_RATE,
                     puff: h.fish.puff, golden: h.fish.golden };
-    if (!CONFIG.HIDE_FISH || state.phase === "reeling") drawCreature(shape, 1);
+    if (!CONFIG.HIDE_FISH || reeling) drawCreature(shape, 1);
     else if (state.phase === "biting") drawShadow(shape);
   }
 
