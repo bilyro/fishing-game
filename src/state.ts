@@ -1,6 +1,15 @@
-import { CONFIG, blankStats } from "./config";
-import { initSeed, rand } from "./util";
-import type { GameState, Phase } from "./types";
+import {
+  CONFIG, BAITS, blankStats,
+  SEASON_SPRING_TINT, SEASON_SUMMER_TINT, SEASON_AUTUMN_TINT, SEASON_WINTER_TINT
+} from "./config";
+import { initSeed, rand, mixHex } from "./util";
+import type { GameState, Phase, HudScale, SeasonName, Location } from "./types";
+
+// The only three steps the HUD text-scale setting may take — state.settings.hudScale
+// is restricted to this list everywhere it's set (the settings overlay's pill
+// row, render-panels.ts) or validated (loadSave(), storage.ts), so render code
+// never has to guard against an arbitrary multiplier.
+export const HUD_SCALE_STEPS: HudScale[] = [0.85, 1, 1.2];
 
 /* ------------------------------- STATE ---------------------------------- */
 // One object holds everything. render() reads it and never writes it.
@@ -20,7 +29,7 @@ export const PROMPTS: Record<Phase, string> = {
   reeling:   "HOLD to pull up, RELEASE to let out — keep the marker on your catch",
   resolving: "",
   paused:    "Paused — click back in to keep fishing",
-  shop:      "◀ ▶ ▲ ▼ choose  ·  SPACE buys  ·  pick GO FISHING to start",
+  shop:      "◀ ▶ ▲ ▼ choose  ·  SPACE buys  ·  pick GO FISHING to start  ·  Esc for title",
   over:      "SPACE / tap to see the shop"
 };
 
@@ -44,13 +53,13 @@ export const state: GameState = {
   skills: {},                    // permanent levels, bought in the shop
   skillUses: {},                 // (retired: skills are passive; kept blank for old saves)
   effects: { grip: 0, saves: 0, chumIn: 0 },   // live passive-skill state
-  skillFlash: {},                // id -> seconds of "just fired" highlight
   best: 0,
   heaviest: 0,
   heaviestName: "",
   coins: 0,
   upgrades: {},
-  unlocks: { channel: false },   // one-time shop unlocks, e.g. the Deep Channel
+  unlocks: { reef: false, channel: false },   // one-time shop unlocks — The Reef, the Deep Channel
+  baitId: BAITS[0]!.id,          // Tackle Box pick, session-only — starts neutral
   earned: 0,                     // coins banked by the round just finished
   shopSel: 0,
   newRecord: false,
@@ -76,11 +85,20 @@ export const state: GameState = {
   scenery: [],                   // lakebed plants and rocks, placed once at boot
   needsRotate: false,            // portrait: the game is unplayable, ask for a turn
   phantomIn: rand(CONFIG.PHANTOM_MIN_GAP, CONFIG.PHANTOM_MAX_GAP),  // seconds to the next Phantom
+  weather: "clear",               // flipped clear/storm by tickWeather(), update.ts
+  weatherT: rand(CONFIG.STORM_MIN_GAP, CONFIG.STORM_MAX_GAP),  // seconds to the next weather flip
+  rainAlpha: 0,                   // eased 0..1 storm-visual intensity, see tickWeather()
   titleEnterT: 0,                 // plays the title's fade/drop-in once, right from boot
   coinFlyT: 999,                  // high so no fly/count-up renders before the first game-over
   comboPopT: 999,                 // high so the combo readout renders flat until the first pop
   shakeMag: 0,                    // camera-shake offset, virtual px — decays every frame
-  rodBend: 0                      // eased 0..1 rod-bend amount, see update.ts's updateRig()
+  rodBend: 0,                     // eased 0..1 rod-bend amount, see update.ts's updateRig()
+  location: "dock",               // fishing spot pick, session-only — starts on the default lake
+  // (nextLocation() below cycles this through only what state.unlocks allows)
+  fishingMode: "auto",            // day/night pick, session-only — see dayFrac() below
+  settings: { colorblind: false, reduceShake: false, hudScale: 1, muteMusic: false },  // accessibility/audio prefs, persisted — see types.ts
+  rodCosmetic: "classic",         // selected rod/line color, persisted — see ROD_COSMETICS, config.ts
+  settingsOpen: false             // ⚙ SETTINGS overlay — session-only, never persisted, see types.ts
 };
 
 export function setPhase(next: Phase): void {
@@ -94,10 +112,93 @@ export function setPhase(next: Phase): void {
 export const comboMult = (): number => Math.min(CONFIG.COMBO_MAX, 1 + state.round.combo * CONFIG.COMBO_STEP);
 
 // 0..1 fraction of a full day/night cycle, independent of round/phase — drifts
-// across rounds rather than resetting with each one.
-export const dayFrac = (): number => (state.time / CONFIG.DAY_SECONDS) % 1;
+// across rounds rather than resetting with each one, unless the player has
+// pinned state.fishingMode away from "auto" (title-screen toggle) — then this
+// returns a fixed reading instead, so every consumer (isNight() and
+// dayNight()'s lighting curve below, plus the NIGHT_BITE_BONUS check in
+// gear.ts) stays consistent with the chosen mode for the whole session.
+// state.time itself keeps advancing either way — the season/weather clocks
+// read it independently and must keep drifting regardless of fishingMode.
+export const dayFrac = (): number => {
+  if (state.fishingMode === "day") return 0.25;   // dayNight() peak daylight
+  if (state.fishingMode === "night") return 0.75; // dayNight() peak night, center of isNight()'s band
+  return (state.time / CONFIG.DAY_SECONDS) % 1;
+};
 
 // Matches the darkest stretch of the drawSky()/drawWater() gradient (see
 // render-scene.ts's dayNight() curve) — dusk sits at dayFrac 0 and 0.5, full
 // night at 0.75, so this band is centred on 0.75.
 export const isNight = (): boolean => { const t = dayFrac(); return t > 0.55 && t < 0.95; };
+
+// The three fishing locations, in title-screen toggle order — add-location-tiers.
+// Dock is always unlocked; Reef/Channel require the matching one-time shop
+// purchase (state.unlocks). Species themselves are strictly partitioned across
+// these three by pickSpecies() (spawn.ts), so which one is selected controls
+// what can turn up, not just an optional bonus layered on top.
+const LOCATION_ORDER: Location[] = ["dock", "reef", "channel"];
+const isLocationUnlocked = (loc: Location): boolean =>
+  loc === "dock" || (loc === "reef" ? state.unlocks.reef : state.unlocks.channel);
+
+// Cycles the title-screen location toggle through only the locations the
+// player has actually bought — Dock is always reachable; Reef/Channel need
+// their unlock. Wraps around; returns the current location unchanged if
+// nothing else is unlocked yet (a harmless no-op click).
+export function nextLocation(): Location {
+  let i = LOCATION_ORDER.indexOf(state.location);
+  for (let k = 0; k < LOCATION_ORDER.length; k++) {
+    i = (i + 1) % LOCATION_ORDER.length;
+    if (isLocationUnlocked(LOCATION_ORDER[i]!)) return LOCATION_ORDER[i]!;
+  }
+  return state.location;
+}
+
+// Independent of dayFrac()/isNight() above — a separate on/off band flipped by
+// tickWeather() (update.ts) rather than drifting off state.time on its own.
+export const isStorm = (): boolean => state.weather === "storm";
+
+/* ------------------------------- SEASONS --------------------------------- */
+// A third ambient cycle, independent of both dayFrac()/isNight() above and
+// isStorm()'s storm band — much longer than either (CONFIG.SEASON_SECONDS),
+// and continuous/cyclic rather than on/off: it never snaps between seasons,
+// only ever crossfades. Nothing here is stored on GameState — like dayFrac(),
+// it's a pure function of state.time, so there is nothing to save and nothing
+// that can ever desync from it.
+
+// The four seasons the cycle blends between, in order — spring starts at
+// seasonFrac() 0, then each gets an even quarter. Tint colors are CONFIG's,
+// same "all the tuning lives in one place" idea as SKY_DAY/SKY_DUSK/SKY_NIGHT
+// (render-scene.ts) being colors while dayNight() is just the math.
+const SEASON_ORDER: { name: SeasonName; tint: string }[] = [
+  { name: "spring", tint: SEASON_SPRING_TINT },
+  { name: "summer", tint: SEASON_SUMMER_TINT },
+  { name: "autumn", tint: SEASON_AUTUMN_TINT },
+  { name: "winter", tint: SEASON_WINTER_TINT }
+];
+
+// 0..1 fraction of a full season cycle — the exact same shape as dayFrac()
+// above, just off a much longer period, so it drifts continuously across
+// rounds and sittings rather than resetting or ever standing still.
+export const seasonFrac = (): number => (state.time / CONFIG.SEASON_SECONDS) % 1;
+
+// Maps seasonFrac() onto the 4-season order above and smoothly blends toward
+// whichever season comes next, so there is never a hard cut at a quarter
+// boundary — only a slow crossfade, the same continuous idea dayNight() (see
+// render-scene.ts) already uses for dawn/dusk. `t` is 0..1 progress through
+// the current season (0 = just began, nearing 1 = about to fully become the
+// next one) — exposed in case a caller wants it beyond the tint itself.
+export function currentSeason(): { name: SeasonName; tint: string; waterTint: string; t: number } {
+  const frac = seasonFrac();
+  // Non-negative modulo: even if state.time (and thus frac) ever ends up
+  // negative, this keeps idx in [0, 3] instead of indexing SEASON_ORDER
+  // out of bounds (frac's sign is otherwise preserved by JS's % operator).
+  const safeFrac = ((frac % 1) + 1) % 1;
+  const idx = Math.floor(safeFrac * 4) % 4;
+  const t = (safeFrac * 4) % 1;
+  const cur = SEASON_ORDER[idx]!;
+  const next = SEASON_ORDER[(idx + 1) % 4]!;
+  const tint = mixHex(cur.tint, next.tint, t);
+  // One blended tint serves both sky and water — subtle enough (mixed in at
+  // CONFIG.SEASON_TINT_MIX by render-scene.ts) that a single mood color reads
+  // fine in both, the same way STORM_TINT is one color used across the sky.
+  return { name: cur.name, tint, waterTint: tint, t };
+}
