@@ -1,0 +1,10 @@
+## 1. Fix the badge/sub-label overlap
+
+- [x] 1.1 In `src/render-panels.ts`'s Reef card block (the `else` branch under `if (rfUnlocked)`), replaced the two separate `text()` calls (cost badge at `rf.y + 40`, sub-label at `rf.y + 18`) with one combined `text()` call at `rf.y + 18`: `"★ " + cost` alone when not selected, `"★ " + cost + " · SPACE to buy"` when selected+affordable, `"★ " + cost + " · not enough coins"` when selected+unaffordable — kept the existing color logic (yellow `#ffdf6b` if affordable, red-ish `rgba(255,140,140,0.8)` if not) and the same font size (20).
+- [x] 1.2 Applied the identical change to the Deep Channel card block (same structure, `ch`/`chSel`/`chAfford`/`CONFIG.CHANNEL_COST` in place of the Reef variables).
+
+## 2. Verify
+
+- [x] 2.1 Screenshotted all three states per card via a headless-browser (Playwright) run against a local static server, seeding `localStorage`'s `fishing.save` per state (`context.addInitScript`, not `goto()`+`evaluate()`+`reload()`, to avoid the game's `pagehide` persist handler clobbering the seed) and navigating the shop cursor with arrow keys. Confirmed no overlap with the description text in any state: Reef not-selected (`"★ 350"`), Reef selected+unaffordable (`"★ 350 · not enough coins"`, coins 0), Reef selected+affordable (`"★ 350 · SPACE to buy"`, coins 500), Deep Channel not-selected (`"★ 900"`), Deep Channel selected+unaffordable (`"★ 900 · not enough coins"`, reef unlocked/coins 0), Deep Channel selected+affordable (`"★ 900 · SPACE to buy"`, reef unlocked/coins 999999) — all six screenshots show the combined badge/sub-label line sitting cleanly above the description text with clear margin.
+- [x] 2.2 Confirmed the already-fixed unlocked branch ("UNLOCKED" badge, drawn at `y + 18`) is untouched — screenshotted both locations unlocked simultaneously; both show "UNLOCKED" in green at the same position as before this change, diff only touches the `else` branches.
+- [x] 2.3 `npx tsc --noEmit && npm run build` — clean typecheck and bundle (`js/game.js`, 262.9kb).

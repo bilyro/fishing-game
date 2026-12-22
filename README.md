@@ -157,7 +157,7 @@ Everything worth changing lives near the top of `js/config.js`:
   `range` across the lake, and the five numbers that define its fight:
   `zoneWidth`, `zoneSpeed`, `pull`, `grip`, `lungeEvery`.
 - **`SCENERY`** — the CC0 lakebed vectors; `plantLakebed()` places them.
-- **`ANGLER` / `ANGLER_POSE`** — the CC0 fisherman and where he sits.
+- **`ANGLER_POSE`** (`render-scene.ts`) — where the fisherman sprite sits, and where the game's own drawn rod leaves his grip.
 - **`UPGRADES` / `UPGRADE_COSTS`** — passive gear.
 - **`SKILLS` / `SKILL_COSTS`**, plus `CHUM_RADIUS`, `GRIP_SECONDS`, `HAUL_PROGRESS` — active skills.
 
@@ -169,19 +169,28 @@ Set `CONFIG.SEED` to any non-zero number to replay an identical lake.
 
 ## How it's built
 
-`index.html` plus one committed file, `js/game.js`. **Playing** needs nothing
-installed — that hasn't changed. Canvas 2D for everything, Web Audio oscillators
-for the sound (no audio files), and every creature drawn procedurally.
+`index.html`, one committed file `js/game.js`, and one image asset,
+`assets/angler.png`. **Playing** needs nothing installed — that hasn't
+changed. Canvas 2D for everything, Web Audio oscillators for the sound (no
+audio files), and every creature drawn procedurally.
 
-The only third-party art is the scenery: seaweed and rocks from the
-[Kenney Fish Pack](https://kenney.nl/assets/fish-pack), and the angler himself
-from [*Person fishing from pier above water*](https://commons.wikimedia.org/wiki/File:Person_fishing_from_pier_above_water_Pinhead_icon.svg)
-on Wikimedia Commons — both **CC0 / public domain**. Even that ships as *path data*, not image files: the shapes are pasted
-into the source as text and drawn through `Path2D`, so there is still nothing to
-load, the file stays self-contained, and the plants can be tinted by depth and
-swayed by the current like anything else on the canvas. Creatures deliberately
-stay procedural — their art generates their shadows, scales with their weight and
-animates, none of which a sprite can do. A fixed
+The scenery — seaweed and rocks — is from the
+[Kenney Fish Pack](https://kenney.nl/assets/fish-pack), **CC0 / public
+domain**, shipped as *path data*: the shapes are pasted into the source as
+text and drawn through `Path2D`, so there is nothing to load for those, the
+file stays self-contained, and the plants can be tinted by depth and swayed
+by the current like anything else on the canvas.
+
+The fisherman himself is this project's one actual image file — a pixel-art
+sprite from [*Old Man Likes to Fish*](https://danger-goose.itch.io/old-man-likes-to-fish-asset-pack)
+by Danger Goose (itch.io), free for personal and commercial use. `src/assets.ts`
+loads it non-blockingly (a missing or slow-loading file just means the
+figure doesn't draw for a frame or two, never a hung or blank game), and
+`drawAngler()` (`render-scene.ts`) draws one frame of it with `drawImage()` —
+the game's own rod and line are still drawn separately on top, animated the
+same way regardless of what's under them. Creatures deliberately stay
+procedural — their art generates their shadows, scales with their weight and
+animates, none of which a static sprite can do. A fixed
 1280×720 virtual coordinate space is letterboxed and scaled to any viewport, so it
 works from a phone to a 4K monitor. Simulation runs on clamped delta time, so it
 behaves identically at 30fps and 144fps.

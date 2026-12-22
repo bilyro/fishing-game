@@ -1,4 +1,4 @@
-import { UPGRADES, SKILLS } from "./config";
+import { UPGRADES, SKILLS, MAX_LEVEL, SKILL_MAX_LEVEL } from "./config";
 import { state } from "./state";
 import { clamp } from "./util";
 
@@ -18,11 +18,12 @@ export const SHOP = {
   skillY: 462, skillW: 236, skillH: 118, skillCols: 4
 };
 
-// One flat list of selectable cards: 6 gear, then 4 skills, then the Deep
-// Channel unlock, then GO FISHING.
-export const CARD_COUNT     = (): number => UPGRADES.length + SKILLS.length + 2;
-export const CHANNEL_INDEX  = (): number => UPGRADES.length + SKILLS.length;
-export const GO_INDEX       = (): number => UPGRADES.length + SKILLS.length + 1;
+// One flat list of selectable cards: 6 gear, then 4 skills, then the Reef
+// unlock, the Deep Channel unlock, then GO FISHING.
+export const CARD_COUNT     = (): number => UPGRADES.length + SKILLS.length + 3;
+export const REEF_INDEX     = (): number => UPGRADES.length + SKILLS.length;
+export const CHANNEL_INDEX  = (): number => UPGRADES.length + SKILLS.length + 1;
+export const GO_INDEX       = (): number => UPGRADES.length + SKILLS.length + 2;
 
 // Rows, for arrow-key navigation across sections of different widths.
 export function shopRows(): number[][] {
@@ -31,19 +32,21 @@ export function shopRows(): number[][] {
     rows.push(Array.from({ length: Math.min(SHOP.gearCols, UPGRADES.length - i) }, (_, k) => i + k));
   }
   rows.push(SKILLS.map((_, i) => UPGRADES.length + i));
-  rows.push([CHANNEL_INDEX(), GO_INDEX()]);
+  rows.push([REEF_INDEX(), CHANNEL_INDEX(), GO_INDEX()]);
   return rows;
 }
 
 export interface CardRect { x: number; y: number; w: number; h: number; }
 
 export function shopCardRect(i: number): CardRect {
-  // The old single full-width GO FISHING bar, split into two side-by-side cards.
-  if (i === CHANNEL_INDEX() || i === GO_INDEX()) {
-    const fullW = SHOP.gearCols * SHOP.gearW + (SHOP.gearCols - 1) * SHOP.gapX;
-    const halfW = (fullW - SHOP.gapX) / 2;
-    const x = i === CHANNEL_INDEX() ? SHOP.gearX : SHOP.gearX + halfW + SHOP.gapX;
-    return { x: x, y: 596, w: halfW, h: 64 };
+  // The old single full-width GO FISHING bar, now split into three equal-width
+  // side-by-side cards (Reef unlock, Channel unlock, GO FISHING) — three cards
+  // at the ordinary gear-card width plus two gaps exactly fills the old full
+  // width, so no new magic number is needed (add-location-tiers).
+  if (i === REEF_INDEX() || i === CHANNEL_INDEX() || i === GO_INDEX()) {
+    const k = i - REEF_INDEX(); // 0 = Reef, 1 = Channel, 2 = Go Fishing
+    const x = SHOP.gearX + k * (SHOP.gearW + SHOP.gapX);
+    return { x, y: 596, w: SHOP.gearW, h: 64 };
   }
   if (i >= UPGRADES.length) {
     const k = i - UPGRADES.length;
@@ -63,6 +66,31 @@ export function shopCardAt(vx: number, vy: number): number {
     if (vx >= r.x && vx <= r.x + r.w && vy >= r.y && vy <= r.y + r.h) return i;
   }
   return -1;
+}
+
+// Which card the shop nudges the player toward — pure guidance read by
+// openShop() (update.ts) to set the default cursor and by drawShop()
+// (render-panels.ts) to draw a recommendation highlight; never restricts
+// what can actually be bought. Always recommends the next not-yet-unlocked
+// location first (The Reef, then the Deep Channel), then the first
+// not-yet-maxed gear item, then the first not-yet-maxed skill, only falling
+// through to GO FISHING once every card in the shop is maxed (formerly the
+// "location" branch of a removed savings-priority toggle and its backing
+// state field — see remove-shop-savings-priority; the gear-then-skills order
+// was added afterward so skills aren't stranded with no recommendation once
+// gear is maxed).
+// Lives here (not state.ts) because it needs REEF_INDEX()/CHANNEL_INDEX()/
+// GO_INDEX() from this file — state.ts importing this module back would be
+// the exact load-order cycle this file's own module comment above already
+// exists to avoid.
+export function recommendedShopCard(): number {
+  if (!state.unlocks.reef) return REEF_INDEX();
+  if (!state.unlocks.channel) return CHANNEL_INDEX();
+  const gearI = UPGRADES.findIndex(u => (state.upgrades[u.id] || 0) < MAX_LEVEL);
+  if (gearI >= 0) return gearI;
+  const skillI = SKILLS.findIndex(s => (state.skills[s.id] || 0) < SKILL_MAX_LEVEL);
+  if (skillI >= 0) return UPGRADES.length + skillI;
+  return GO_INDEX(); // everything maxed — nothing left to recommend
 }
 
 export function moveShopSel(dx: number, dy: number): void {

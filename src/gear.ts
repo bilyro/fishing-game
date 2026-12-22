@@ -1,19 +1,25 @@
-import { CONFIG, UPGRADE_COSTS, MAX_LEVEL, SKILL_COSTS, SKILL_MAX_LEVEL, HAUL_RAMP, provideLiveLevelLookups } from "./config";
-import { state, isNight } from "./state";
-import type { Reel } from "./types";
+import {
+  CONFIG, UPGRADE_COSTS, MAX_LEVEL, SKILL_COSTS, SKILL_MAX_LEVEL, HAUL_RAMP, HAUL_PCT_PER_LEVEL, BAITS, provideLiveLevelLookups,
+  HOOK_PCT_PER_LEVEL, LINE_GRIP_DECAY_PER_LEVEL, REEL_PCT_PER_LEVEL, LURE_RADIUS_PCT_PER_LEVEL, LURE_DELAY_DECAY_PER_LEVEL,
+  NERVE_SEC_PER_LEVEL, BAIT_PCT_PER_LEVEL
+} from "./config";
+import { state, isNight, isStorm } from "./state";
+import type { Reel, Bait } from "./types";
 
 /* ---- gear effects: every read of a tunable goes through one of these ---- */
 
 export const lvl = (id: string): number => state.upgrades[id] || 0;
 
 export const gear = {
-  zoneWidth:  (w: number): number => Math.min(0.62, w * (1 + 0.09 * lvl("hook"))),
-  grip:       (g: number): number => g * Math.pow(0.87, lvl("line")),
-  pull:       (p: number): number => p * (1 + 0.13 * lvl("reel")),
-  biteRadius: (): number => CONFIG.BITE_RADIUS * (1 + 0.16 * lvl("lure")),
-  interestDelay: (): number => CONFIG.INTEREST_DELAY * Math.pow(0.90, lvl("lure")),
-  reactWindow:   (): number => CONFIG.REACT_WINDOW + 0.18 * lvl("nerve"),
-  bitePower:  (b: number): number => Math.min(0.98, b + 0.07 * lvl("bait") + (isNight() ? CONFIG.NIGHT_BITE_BONUS : 0))
+  zoneWidth:  (w: number): number => Math.min(0.62, w * (1 + HOOK_PCT_PER_LEVEL * lvl("hook"))),
+  grip:       (g: number): number => g * Math.pow(LINE_GRIP_DECAY_PER_LEVEL, lvl("line")),
+  pull:       (p: number): number => p * (1 + REEL_PCT_PER_LEVEL * lvl("reel")),
+  biteRadius: (): number => CONFIG.BITE_RADIUS * (1 + LURE_RADIUS_PCT_PER_LEVEL * lvl("lure")),
+  interestDelay: (): number => CONFIG.INTEREST_DELAY * Math.pow(LURE_DELAY_DECAY_PER_LEVEL, lvl("lure")),
+  reactWindow:   (): number => CONFIG.REACT_WINDOW + NERVE_SEC_PER_LEVEL * lvl("nerve"),
+  bitePower:  (b: number): number => Math.min(0.98, b + BAIT_PCT_PER_LEVEL * lvl("bait")
+                + (isNight() ? CONFIG.NIGHT_BITE_BONUS : 0)
+                + (isStorm() ? CONFIG.STORM_BITE_BONUS : 0))
 };
 
 export const upgradeCost = (id: string): number | null => (lvl(id) >= MAX_LEVEL ? null : UPGRADE_COSTS[lvl(id)]!);
@@ -22,13 +28,19 @@ export const skillLevel = (id: string): number => state.skills[id] || 0;
 export const skillCost = (id: string): number | null =>
   skillLevel(id) >= SKILL_MAX_LEVEL ? null : SKILL_COSTS[skillLevel(id)]!;
 
+/* The Tackle Box's current pick (see Bait, types.ts) — falls back to the
+   neutral BAITS[0] if state.baitId ever holds an id that isn't in the list
+   (should not happen; only the chip click in boot.ts ever sets it, always
+   from BAITS itself). Read by pickSpecies()/spawnFish() in spawn.ts. */
+export const currentBait = (): Bait => BAITS.find(b => b.id === state.baitId) ?? BAITS[0]!;
+
 /* Power Haul: momentum from an unbroken run inside the zone, 0 when you slip
    out. Read by both the reeling simulation (update.ts) and the shop-chip
    status readout (render-hud.ts), so it lives here rather than in either. */
 export function haulBonus(reel: Reel): number {
   const lv = skillLevel("haul");
   if (!lv) return 1;
-  return 1 + Math.min(reel.inZoneT / HAUL_RAMP, 1) * 0.15 * lv;
+  return 1 + Math.min(reel.inZoneT / HAUL_RAMP, 1) * HAUL_PCT_PER_LEVEL * lv;
 }
 
 // Wires the two achievement tests ("geared"/"tooled") in config.ts that need

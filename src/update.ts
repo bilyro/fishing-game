@@ -1,5 +1,5 @@
 import {
-  CONFIG, UPGRADES, SKILLS, CHUM_EVERY, CHUM_RADIUS, GRIP_SECONDS, GRIP_RESET, pointsFor, fmtKg, sizeFactor,
+  CONFIG, UPGRADES, SKILLS, CHUM_EVERY, CHUM_RADIUS, GRIP_SECONDS, GRIP_RESET, GRIP_SAVES, TROPHY_PCT_PER_LEVEL, JUNK_BITE_POWER, TROPHY_SIZE_THRESHOLD, pointsFor, fmtKg, sizeFactor,
   TURN_RATE_SPOOKED, TURN_RATE_INTERESTED, TURN_RATE_ROAM,
   PITCH_SPOOKED, PITCH_INTERESTED, PITCH_ROAM, PITCH_CRAB, PITCH_JELLY,
   IDLE_DART_CHANCE, IDLE_DART_BURST_MIN, IDLE_DART_BURST_MAX,
@@ -22,17 +22,19 @@ import {
   REEL_WRIGGLE_BODY_BASE, REEL_WRIGGLE_BODY_STRAIN_MULT,
   REEL_WRIGGLE_FIN_BASE, REEL_WRIGGLE_FIN_STRAIN_MULT,
   SHAKE_LUNGE_MAG, SHAKE_DECAY,
-  ROD_BEND_BASE, ROD_BEND_EASE
+  ROD_BEND_BASE, ROD_BEND_EASE,
+  CATCH_SPLASH_MIN_MULT, CATCH_SPLASH_MAX_MULT, SPARKLE_COUNT,
+  JUNK_SPLASH_COUNT, JUNK_SPLASH_POWER
 } from "./config";
 import { gear, lvl, skillLevel, skillCost, upgradeCost, haulBonus } from "./gear";
-import { state, setPhase, comboMult } from "./state";
+import { state, setPhase, comboMult, isStorm } from "./state";
 import { sfxCast, sfxJig, sfxBite, sfxLand, sfxSnap, sfxWhiff, sfxSpook, sfxLunge } from "./audio";
 import { persist } from "./storage";
 import { checkAchievements, checkSessionChallenges, speciesStat } from "./achievements";
 import { input, consumePress, consumeRelease } from "./input";
-import { spawnFish, spawnPhantom, stockLake, addSplash, addBubbles, addPopup, addRipple } from "./spawn";
+import { spawnFish, spawnPhantom, stockLake, addSplash, addBubbles, addPopup, addRipple, addSparkle } from "./spawn";
 import { rand, clamp, lerp, rng } from "./util";
-import { CHANNEL_INDEX, GO_INDEX, moveShopSel } from "./shop-layout";
+import { REEF_INDEX, CHANNEL_INDEX, GO_INDEX, moveShopSel, recommendedShopCard } from "./shop-layout";
 import type { Fish, RoamingFish, Reel, Species, Mood } from "./types";
 
 /* ------------------------------- UPDATE --------------------------------- */
@@ -78,9 +80,8 @@ function endRound(): void {
 function resetSkillState(): void {
   const e = state.effects;
   e.grip = 0;                                     // seconds of post-save grace left
-  e.saves = skillLevel("grip");                   // Iron Grip saves left this round
+  e.saves = GRIP_SAVES[skillLevel("grip") - 1] ?? 0;   // Iron Grip saves left this round
   e.chumIn = skillLevel("chum") ? CHUM_EVERY[skillLevel("chum") - 1]! : 0;
-  state.skillFlash = {};
 }
 
 /* Chum Slick, on its own timer. Only counts down while the lure is actually
@@ -91,7 +92,6 @@ function tickAutoChum(dt: number): void {
   state.effects.chumIn -= dt;
   if (state.effects.chumIn > 0) return;
   state.effects.chumIn = CHUM_EVERY[lv - 1]!;
-  state.skillFlash.chum = 0.9;
 
   const h = state.hook;
   state.pulses.push({ x: h.x, y: h.y, t: 0, big: true });
@@ -113,11 +113,10 @@ function applyTrophySense(f: RoamingFish): void {
   if (!lv) return;
   const s = f.species;
   if (s.junk) return;
-  const pulled = f.kg + (s.weight[1] - f.kg) * (0.12 * lv);
+  const pulled = f.kg + (s.weight[1] - f.kg) * (TROPHY_PCT_PER_LEVEL * lv);
   if (pulled <= f.kg) return;
   f.kg = Math.round(pulled * 100) / 100;
   f.sizeT = sizeFactor(f);
-  state.skillFlash.trophy = 0.9;
 }
 
 /* Iron Grip, checked the instant the line would go. Returns true if it saved. */
@@ -127,7 +126,6 @@ function tryIronGrip(): boolean {
   state.effects.grip = GRIP_SECONDS;
   state.reel!.strain = GRIP_RESET;
   state.reel!.flash = 0.6;
-  state.skillFlash.grip = 1.2;
   addPopup(CONFIG.VW / 2, 250, "LINE HELD!", "#9df3bd");
   sfxLunge();
   return true;
@@ -137,7 +135,7 @@ function tryIronGrip(): boolean {
    earned are worth calling out) from browsing in before one. */
 export function openShop(banked: boolean): void {
   if (!banked) state.earned = 0;
-  state.shopSel = 0;
+  state.shopSel = recommendedShopCard();
   setPhase("shop");
 }
 
@@ -147,7 +145,7 @@ export function buySkill(id: string): boolean {
   state.coins -= cost;
   state.skills[id] = skillLevel(id) + 1;
   // A skill bought between rounds should be live in the next one.
-  if (id === "grip") state.effects.saves = skillLevel("grip");
+  if (id === "grip") state.effects.saves = GRIP_SAVES[skillLevel("grip") - 1] ?? 0;
   if (id === "chum" && state.effects.chumIn <= 0) {
     state.effects.chumIn = CHUM_EVERY[skillLevel("chum") - 1]!;
   }
@@ -161,6 +159,15 @@ export function buyUpgrade(id: string): boolean {
   if (cost === null || state.coins < cost) { sfxWhiff(); return false; }
   state.coins -= cost;
   state.upgrades[id] = lvl(id) + 1;
+  persist();
+  sfxLand();
+  return true;
+}
+
+export function buyReef(): boolean {
+  if (state.unlocks.reef || state.coins < CONFIG.REEF_COST) { sfxWhiff(); return false; }
+  state.coins -= CONFIG.REEF_COST;
+  state.unlocks.reef = true;
   persist();
   sfxLand();
   return true;
@@ -264,8 +271,7 @@ export function resolveCatch(
     if (species.junk) st.junk++;
     if (clean) st.cleanCatches++;
     if (golden) st.goldenCatches++;
-    const span = species.weight[1] - species.weight[0];
-    if (!species.junk && span > 0 && kg >= species.weight[0] + span * 0.82) st.trophies++;
+    if (!species.junk && sizeFactor({ kg, species }) >= TROPHY_SIZE_THRESHOLD) st.trophies++;
     if (points > st.bestCatchPoints) { st.bestCatchPoints = points; st.bestCatchName = species.name; }
     if (fightSeconds > st.longestFight) { st.longestFight = fightSeconds; st.longestFightName = species.name; }
     if (clean && (!st.fastestClean || fightSeconds < st.fastestClean)) {
@@ -289,8 +295,18 @@ export function resolveCatch(
     state.session.speciesSeen[species.id] = true;
     if ((kg || 0) > state.session.heaviest) state.session.heaviest = kg || 0;
 
-    addSplash(state.hook.x, CONFIG.WATER_TOP, 18, 190);
-    addRipple(state.hook.x, CONFIG.WATER_TOP);
+    // A trophy makes a bigger commotion than a runt of the same species —
+    // sizeFactor() is 0 at that species' lightest and 1 at its heaviest.
+    const splashMult = lerp(CATCH_SPLASH_MIN_MULT, CATCH_SPLASH_MAX_MULT, sizeFactor({ kg, species }));
+    if (species.junk) {
+      // Unglamorous: a boot or a can just plops, well below even the lightest real fish.
+      addSplash(state.hook.x, CONFIG.WATER_TOP, JUNK_SPLASH_COUNT, JUNK_SPLASH_POWER);
+      addRipple(state.hook.x, CONFIG.WATER_TOP, 0.6);
+    } else {
+      addSplash(state.hook.x, CONFIG.WATER_TOP, Math.round(18 * splashMult), Math.round(190 * splashMult));
+      addRipple(state.hook.x, CONFIG.WATER_TOP, splashMult);
+    }
+    if (golden) addSparkle(state.hook.x, CONFIG.WATER_TOP, SPARKLE_COUNT);
     sfxLand();
     checkAchievements();
     checkSessionChallenges();
@@ -322,8 +338,9 @@ export function loseFish(species: Species | null, title: string, sub: string, sn
 function startReel(fish: RoamingFish): void {
   const s = fish.species;
   const t = fish.sizeT || 0;                       // heavier = harder, per individual
+  const stormMult = isStorm() ? CONFIG.STORM_FIGHT_MULT : 1;  // storm risk: faster zone on whatever bites
   const zw = gear.zoneWidth(s.zoneWidth * (1 - 0.10 * t));
-  const zs = s.zoneSpeed * (1 + 0.06 * t);
+  const zs = s.zoneSpeed * (1 + 0.06 * t) * stormMult;
   state.reel = {
     marker: 0.18, vel: 0,
     zone: 0.5, zoneDir: rng() < 0.5 ? -1 : 1,
@@ -469,7 +486,10 @@ function updateFish(dt: number): void {
         // (jig()'s phantom branch only ever sets "spooked" — see spawnPhantom's
         // comment), so `s` here is always a real Species and `f` a RoamingFish.
         const realSpecies = s as Species;
-        if (rng() < gear.bitePower(realSpecies.bitePower)) {
+        // Junk's bite chance is location-scaled (fix-junk-bite-rate), not the
+        // species' own static bitePower field — see JUNK_BITE_POWER, config.ts.
+        const bp = realSpecies.junk ? JUNK_BITE_POWER[state.location] : realSpecies.bitePower;
+        if (rng() < gear.bitePower(bp)) {
           const rf = f as RoamingFish;
           applyTrophySense(rf);                 // passive: it comes in heavier
           h.fish = rf;
@@ -591,9 +611,6 @@ function updateEffects(dt: number): void {
   state.ink = Math.max(0, state.ink - dt * 0.6);
   state.comboPopT += dt;
   state.shakeMag = Math.max(0, state.shakeMag - SHAKE_DECAY * dt);
-  for (const id in state.skillFlash) {
-    state.skillFlash[id] = Math.max(0, (state.skillFlash[id] || 0) - dt);
-  }
   // Achievement toasts run one at a time so a burst still reads.
   if (state.unlockQueue.length) {
     state.unlockQueue[0]!.t += dt;
@@ -627,6 +644,29 @@ function tickPhantom(dt: number): void {
   state.fish.push(spawnPhantom());
 }
 
+/* Weather's own clock — independent of the day/night cycle (isNight() drifts
+   off state.time and never resets; this flips a persistent on/off flag
+   instead of a one-shot spawn). Ticks unconditionally, same as state.time
+   itself just above update()'s early returns, so a storm can start or end
+   while the title/shop screens are up rather than only mid-round.
+   rainAlpha eases toward the new state rather than snapping, the same
+   pattern updateRig() uses for state.rodBend. */
+function tickWeather(dt: number): void {
+  state.weatherT -= dt;
+  if (state.weatherT <= 0) {
+    if (state.weather === "clear") {
+      state.weather = "storm";
+      state.weatherT = rand(CONFIG.STORM_MIN_DURATION, CONFIG.STORM_MAX_DURATION);
+      if (state.round.started) addPopup(CONFIG.VW / 2, 250, "A storm is rolling in...", "#bcd6ff");
+    } else {
+      state.weather = "clear";
+      state.weatherT = rand(CONFIG.STORM_MIN_GAP, CONFIG.STORM_MAX_GAP);
+    }
+  }
+  const target = isStorm() ? 1 : 0;
+  state.rainAlpha += (target - state.rainAlpha) * Math.min(1, dt * CONFIG.STORM_FADE_RATE);
+}
+
 function tickTimer(dt: number): void {
   if (!state.round.started) return;
   state.round.timeLeft -= dt;
@@ -641,6 +681,7 @@ export function update(dt: number): void {
   state.time += dt;
   state.titleEnterT += dt;      // elapsed-time counters for one-shot entrance animations —
   state.coinFlyT += dt;         // always advance; render() clamps the ratio it actually uses
+  tickWeather(dt);              // ambient, like the day/night clock — ticks regardless of phase
   if (state.phase === "paused") { input.justPressed = false; input.justReleased = false; return; }
 
   // Help freezes everything except the ambient clock, so reading it costs nothing.
@@ -650,9 +691,29 @@ export function update(dt: number): void {
     return;
   }
 
+  // Tap-to-close lives in boot.ts's pointerdown handler now (fix-logbook-
+  // tap-to-close) — every tab except Tank closes on any tap there, matching
+  // the logbook's own "L or tap to close" hint (render.ts:75). Tank stays
+  // exempt (invites clicking around to look at the fish; closing under the
+  // player's cursor while they do that reads as a bug, not a feature) and
+  // only ever closes via L (boot.ts's keydown handler). Either way, still
+  // swallow the press/release here so a miss-click (or, on Tank, any click)
+  // doesn't leak into whatever phase resumes once the logbook actually
+  // closes.
   if (state.logOpen) {
-    if (consumePress()) state.logOpen = false;
-    input.justPressed = false; input.justReleased = false;
+    consumePress(); consumeRelease();
+    return;
+  }
+
+  // Settings freezes everything the same way the logbook does — closing lives
+  // entirely in boot.ts's pointerdown/keydown handlers (settingsCloseRect(),
+  // Escape), never here — so this just swallows the press/release so a
+  // miss-click on the panel can't leak into whatever phase resumes once it
+  // closes. Today every input path already gates around settingsOpen in
+  // boot.ts, so this guard isn't yet reachable with anything queued — it's
+  // here so the next input path added doesn't have to remember to do the same.
+  if (state.settingsOpen) {
+    consumePress(); consumeRelease();
     return;
   }
 
@@ -685,7 +746,8 @@ export function update(dt: number): void {
     if (consumePress()) {
       if (state.shopSel === GO_INDEX()) startRound();
       else if (state.shopSel === CHANNEL_INDEX()) buyChannel();
-      else if (state.shopSel >= UPGRADES.length && state.shopSel < CHANNEL_INDEX())
+      else if (state.shopSel === REEF_INDEX()) buyReef();
+      else if (state.shopSel >= UPGRADES.length && state.shopSel < REEF_INDEX())
         buySkill(SKILLS[state.shopSel - UPGRADES.length]!.id);
       else buyUpgrade(UPGRADES[state.shopSel]!.id);
     }
@@ -823,11 +885,11 @@ export function update(dt: number): void {
         const clean = r.neverStrained && !s.junk;
         const base = pointsFor(fish) * (fish.golden ? CONFIG.GOLDEN_MULT : 1);
         const pts = Math.round(base * (s.junk ? 1 : mult) * (clean ? CONFIG.CLEAN_CATCH_MULT : 1));
-        const heavy = fish.sizeT > 0.82 ? "  ★ a monster of its kind" : "";
+        const heavy = fish.sizeT >= TROPHY_SIZE_THRESHOLD ? "  ★ a monster of its kind" : "";
         const goldenTag = fish.golden ? "  ✨ golden" : "";
         const title = s.junk ? "Junk!"
                     : fish.golden ? "✨ Golden catch!"
-                    : (fish.sizeT > 0.82 ? "Trophy catch!" : "Landed!");
+                    : (fish.sizeT >= TROPHY_SIZE_THRESHOLD ? "Trophy catch!" : "Landed!");
         resolveCatch(s, true, title,
           s.junk ? s.name + " — " + fmtKg(fish.kg) + " of nothing"
                  : s.name + "  ·  " + fmtKg(fish.kg) + "  ·  +" + pts +

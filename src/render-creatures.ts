@@ -4,12 +4,15 @@ import {
   SPOOK_FLINCH_DURATION, SPOOK_FLINCH_SCALE,
   CRAB_DANCE_DURATION, CRAB_DANCE_FREQ, CRAB_DANCE_AMP,
   BITE_WRIGGLE_BODY_RATE, BITE_WRIGGLE_FIN_RATE,
-  LINE_VIBE_STRAIN_START, LINE_VIBE_MAX_AMP, LINE_VIBE_FREQ, LINE_VIBE_SEGMENTS
+  LINE_VIBE_STRAIN_START, LINE_VIBE_MAX_AMP, LINE_VIBE_FREQ, LINE_VIBE_SEGMENTS,
+  currentRodCosmetic
 } from "./config";
 import { state } from "./state";
 import { gear } from "./gear";
 import { clamp, lerp } from "./util";
-import type { CreatureDrawable } from "./types";
+import { creatureSpriteReady, creatureSpriteImage } from "./creature-sprites";
+import { JIG_SPRITE, jigSpriteReady, FLOAT_SPRITE, floatSpriteReady } from "./assets";
+import type { CreatureDrawable, AnySpecies, Species } from "./types";
 
 /* --- idle personality tells: pure computations read by both drawCreature()
    and drawShadow() (the silhouette view used while HIDE_FISH is on), so a
@@ -25,6 +28,9 @@ function idleFlinchK(f: CreatureDrawable): number {
 
 // A crab's occasional sideways shuffle/dance step: a short lateral offset that
 // fades in and out over the tic's lifetime, so it never pops at the edges.
+// Only drawCreature()'s full-color reveal calls this — drawShadow()'s generic
+// hidden-state silhouette deliberately doesn't, or the dance itself would be
+// a species tell (see generic-swim-silhouette).
 function crabDanceOffset(f: CreatureDrawable): number {
   const left = f.idleTicT || 0;
   if (f.species.shape !== "crab" || left <= 0) return 0;
@@ -79,9 +85,42 @@ function drawEye(x: number, y: number, r: number, blinking: boolean): void {
   ctx.beginPath(); ctx.arc(x + r * 0.22, y, r * 0.52, 0, Math.PI * 2); ctx.fill();
 }
 
+/* Whole-image idle bob for image-based species (fish-sprite-fallback-system)
+   — a static sprite can't do the per-vertex swim wave the procedural shapes
+   use, so this reuses the same body phase as a simple bob + lean instead,
+   enough to read as "alive" without needing per-species animation frames.
+   The outer transform (position, heading rotation/flip, flinch, dance,
+   spin) is already applied by the caller before this runs, so this only
+   needs to place the square sprite centered at the origin. */
+function drawCreatureSprite(id: string, L: number, body: number): void {
+  const img = creatureSpriteImage(id);
+  const bobY = Math.sin(body) * L * 0.05;
+  const lean = Math.cos(body) * 0.05;
+  ctx.save();
+  ctx.translate(0, bobY);
+  ctx.rotate(lean);
+  ctx.drawImage(img, -L / 2, -L / 2, L, L);
+  ctx.restore();
+}
+
+/* `length` sets the on-screen bounding box, but for sprite-backed species the
+   actual silhouette only fills some fraction of that square canvas, and that
+   fraction varies by species' source art — so equal `length` alone doesn't
+   guarantee equal visible size (measured directly, swim-shadow-scaling: e.g.
+   marlin/tigershark read visibly smaller than shorter species like angler/
+   napoleon despite a longer configured `length`). `visualScale` (config.ts,
+   set only on the handful of species actually measured to need it) corrects
+   for that, applied identically here and in drawShadow() so a species' shadow
+   and its full-color reveal are always the same size — never derived
+   separately, or they could silently drift apart. */
+function effectiveL(s: AnySpecies, sizeT: number): number {
+  const visualScale = (s as Species).visualScale ?? 1;
+  return s.length * (0.82 + 0.36 * sizeT) * visualScale;
+}
+
 export function drawCreature(f: CreatureDrawable, alpha: number, sizeOverride?: number): void {
   const s = f.species;
-  const L = sizeOverride || s.length * (0.82 + 0.36 * (f.sizeT || 0));
+  const L = sizeOverride || effectiveL(s, f.sizeT || 0);
   const H = L * 0.42;
   const body = f.bodyPhase !== undefined ? f.bodyPhase : (f.wobblePhase || 0);
   const fin  = f.finPhase !== undefined ? f.finPhase : body * 1.7;
@@ -112,6 +151,9 @@ export function drawCreature(f: CreatureDrawable, alpha: number, sizeOverride?: 
 
   if (f.golden) drawGoldenGlow(L, body, alpha);
 
+  if (creatureSpriteReady(s.id)) {
+    drawCreatureSprite(s.id, L, body);
+  } else {
   switch (s.shape) {
     case "fish": {
       const amp = H * 0.30;
@@ -551,6 +593,7 @@ export function drawCreature(f: CreatureDrawable, alpha: number, sizeOverride?: 
       break;
     }
   }
+  }
 
   if (f.golden) drawGoldenSparkle(L, H, body, alpha);
 
@@ -606,24 +649,17 @@ function shadowAlpha(y: number): number {
 
 export function drawShadow(f: CreatureDrawable, alphaOverride?: number, sizeOverride?: number): void {
   const s = f.species;
-  const L = sizeOverride || s.length * (0.82 + 0.36 * (f.sizeT || 0));
+  const L = sizeOverride || effectiveL(s, f.sizeT || 0);
   const H = L * 0.42;
   const body = f.bodyPhase || 0;
   const ang = f.angle !== undefined ? f.angle : (f.dir < 0 ? Math.PI : 0);
   const flip = Math.cos(ang) < 0 ? -1 : 1;
-  const flat = (s.shape === "crab" || s.shape === "boot" || s.shape === "can" || s.shape === "jelly");
 
-  const danceOffset = crabDanceOffset(f);
   const flinchK = idleFlinchK(f);
 
   ctx.save();
-  ctx.translate(f.x + danceOffset, f.y);
-  if (flat) {
-    ctx.scale(flip, 1);
-    if (s.shape === "jelly") ctx.rotate(f.idleSpin || 0);
-  } else {
-    ctx.rotate(ang); ctx.scale(1, flip);
-  }
+  ctx.translate(f.x, f.y);
+  ctx.rotate(ang); ctx.scale(1, flip);
   if (flinchK > 0) ctx.scale(1 + flinchK * SPOOK_FLINCH_SCALE, 1 - flinchK * SPOOK_FLINCH_SCALE * 0.7);
   // In the water the shadow fades with depth; in a UI panel the caller passes its
   // own alpha, because panel coordinates have nothing to do with how deep it swims.
@@ -637,105 +673,27 @@ export function drawShadow(f: CreatureDrawable, alphaOverride?: number, sizeOver
 
   if (f.golden) drawGoldenGlow(L, body, 1);
 
+  // Deliberately ONE shared, generic silhouette for every species (see
+  // generic-swim-silhouette's design.md) — a hidden/swimming fish must not be
+  // identifiable by shape, or by a species-specific motion tell either (no
+  // crabDanceOffset() here, unlike drawCreature()'s reveal). Size is the only
+  // signal, already governed by effectiveL() above. Tapered body + tail via
+  // the same swimPath() technique drawCreature() uses for fish/marlin/shark/
+  // angler, but always PROFILE.fish (the plainest of the four) and never a
+  // dorsal fin — both would be shape-tells, exactly what this silhouette
+  // exists to avoid (see fish-shaped-swim-silhouette's design.md). No extra
+  // idle wobble either: swimPath()'s own traveling wave already reads as
+  // "alive" on its own, same as it does for drawCreature().
   const amp = H * 0.28;
   const tailY = Math.sin(body) * amp;
+  ctx.beginPath();
+  ctx.moveTo(-L * 0.44, tailY);
+  ctx.lineTo(-L * 0.74, tailY - H * 0.85);
+  ctx.lineTo(-L * 0.60, tailY);
+  ctx.lineTo(-L * 0.74, tailY + H * 0.85);
+  ctx.closePath(); ctx.fill();
+  swimPath(L, H, body, amp, PROFILE.fish); ctx.fill();
 
-  switch (s.shape) {
-    case "fish": case "marlin": case "shark": case "angler": {
-      const prof = s.shape === "marlin" ? PROFILE.marlin
-                 : s.shape === "shark"  ? PROFILE.shark
-                 : s.shape === "angler" ? PROFILE.angler : PROFILE.fish;
-      ctx.beginPath();                                  // tail
-      ctx.moveTo(-L * 0.44, tailY);
-      ctx.lineTo(-L * 0.74, tailY - H * 0.85);
-      ctx.lineTo(-L * 0.60, tailY);
-      ctx.lineTo(-L * 0.74, tailY + H * 0.85);
-      ctx.closePath(); ctx.fill();
-      if (s.shape === "shark" || s.shape === "marlin") { // the fin that gives you a fright
-        ctx.beginPath();
-        ctx.moveTo(-L * 0.10, -H * 0.5);
-        ctx.quadraticCurveTo(L * 0.01, -H * 1.55, L * 0.16, -H * 0.48);
-        ctx.closePath(); ctx.fill();
-      }
-      swimPath(L, H, body, amp, prof); ctx.fill();
-      break;
-    }
-    case "puffer": {
-      const r = L * 0.36 * (1 + (f.puff || 0) * 0.55);
-      ctx.beginPath();
-      ctx.moveTo(-r * 0.9, 0); ctx.lineTo(-r * 1.5, -H * 0.45);
-      ctx.lineTo(-r * 1.3, 0); ctx.lineTo(-r * 1.5, H * 0.45);
-      ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-      break;
-    }
-    case "squid": {
-      ctx.lineWidth = Math.max(3, L * 0.05); ctx.lineCap = "round";
-      for (let i = 0; i < 6; i++) {
-        const off = (i - 2.5) * L * 0.06;
-        const swing = Math.sin(body * 1.5 + i * 0.7) * L * 0.10;
-        ctx.beginPath();
-        ctx.moveTo(-L * 0.2, off * 0.5);
-        ctx.quadraticCurveTo(-L * 0.42 + swing, off * 1.5, -L * 0.62 + swing, off * 2);
-        ctx.stroke();
-      }
-      ctx.beginPath(); ctx.ellipse(0, 0, L * 0.36, H * 0.55, 0, 0, Math.PI * 2); ctx.fill();
-      break;
-    }
-    case "ray": {
-      const flapT = Math.sin(body * 0.9);
-      [-1, 1].forEach((sgn) => {
-        ctx.beginPath();
-        ctx.moveTo(L * 0.16, sgn * H * 0.1);
-        ctx.quadraticCurveTo(-L * 0.02, sgn * H * 1.35 + flapT * sgn * H * 0.5,
-                             -L * 0.30, sgn * H * 1.05 + flapT * sgn * H * 0.8);
-        ctx.quadraticCurveTo(-L * 0.14, sgn * H * 0.28, -L * 0.20, sgn * H * 0.05);
-        ctx.closePath(); ctx.fill();
-      });
-      ctx.beginPath(); ctx.ellipse(0, 0, L * 0.3, H * 0.5, 0, 0, Math.PI * 2); ctx.fill();
-      break;
-    }
-    case "crab": {
-      ctx.lineWidth = Math.max(3, L * 0.055); ctx.lineCap = "round";
-      for (let i = 0; i < 3; i++) {
-        const lx = -L * 0.22 + i * L * 0.2, ph = Math.sin(body * 2.2 + i * 1.1);
-        ctx.beginPath(); ctx.moveTo(lx, H * 0.18); ctx.lineTo(lx - L * 0.16 + ph * L * 0.08, H * 0.64); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(lx, H * 0.18); ctx.lineTo(lx + L * 0.16 - ph * L * 0.08, H * 0.64); ctx.stroke();
-      }
-      ctx.beginPath(); ctx.ellipse(0, 0, L * 0.4, H * 0.52, 0, 0, Math.PI * 2); ctx.fill();
-      [-1, 1].forEach((sgn) => {
-        ctx.beginPath();
-        ctx.ellipse(sgn * L * 0.46, -H * 0.12, L * 0.16, H * 0.22, 0, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      break;
-    }
-    case "jelly": {
-      const pulse = Math.sin(body * 1.3);
-      const rw = L * 0.36 * (1 + pulse * 0.14), rh = L * 0.30 * (1 - pulse * 0.18);
-      ctx.lineWidth = Math.max(1.8, L * 0.022); ctx.lineCap = "round";
-      for (let i = 0; i < 6; i++) {
-        const off = (i - 2.5) * rw * 0.28, sway = Math.sin(body * 1.1 + i * 0.8) * L * 0.06;
-        ctx.beginPath();
-        ctx.moveTo(off, rh * 0.5);
-        ctx.quadraticCurveTo(off + sway, rh * 1.5, off + sway * 1.6, rh * 2.3);
-        ctx.stroke();
-      }
-      ctx.beginPath();
-      ctx.ellipse(0, 0, rw, rh, 0, Math.PI, Math.PI * 2);
-      ctx.lineTo(rw, rh * 0.35);
-      ctx.quadraticCurveTo(0, rh * 0.85, -rw, rh * 0.35);
-      ctx.closePath(); ctx.fill();
-      break;
-    }
-    default: {                                          // boot, can — vague dark lumps
-      ctx.rotate(Math.sin(body * 0.4) * 0.14);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, L * 0.34, H * 0.7, 0, 0, Math.PI * 2);
-      ctx.fill();
-      break;
-    }
-  }
   ctx.restore();
 }
 
@@ -787,6 +745,29 @@ export function drawFish(): void {
     drawCreature(f, 1);
   }
 }
+
+// Fixed on-screen size for the jig+hook sprite (process-jig-sprite) — kept
+// close to the native 14x38 pixel grid's own aspect ratio (see design.md)
+// rather than scaled with any live game value, so nearest-neighbor pixel art
+// never shimmers frame to frame. JIG_SPRITE_ANCHOR_FRAC is the fraction down
+// the sprite's own height where the body/hook junction sits (measured off
+// the source art's transparent padding) — see drawLineAndHook() for why that
+// has to line up with h.y.
+const JIG_SPRITE_W = 18;
+const JIG_SPRITE_H = 49;
+const JIG_SPRITE_ANCHOR_FRAC = 0.56;
+
+// Fixed on-screen size for the float/bobber sprite (process-float-sprite),
+// same fixed-size-not-scaled reasoning as the jig above. The sprite's own
+// round "ball" doesn't fill its full height — there's a separate eyelet/peg
+// drawn a few pixels above it — so FLOAT_SPRITE_BALL_CENTER_FRAC is where
+// the ball's own center sits within the sprite's height (measured off the
+// source art), which is what has to land on the old (floatX, floatY - 8)
+// anchor for the leader line and ripple rings (still keyed off floatY
+// directly) to stay put.
+const FLOAT_SPRITE_W = 22;
+const FLOAT_SPRITE_H = 23;
+const FLOAT_SPRITE_BALL_CENTER_FRAC = 0.547;
 
 /* Traces the rod-tip-to-lineEnd curve into the current path — a plain
    quadratic when the line is calm, or a jittered polyline that samples the
@@ -864,7 +845,12 @@ export function drawLineAndHook(): void {
   traceRodLine(tip.x, tip.y, cx, cy, lineEndX, lineEndY, vibeAmp);
   ctx.stroke();
 
-  ctx.strokeStyle = "rgba(232, 244, 255, 0.85)";
+  // Cosmetic-only: the pale main line stroke follows the same selected
+  // ROD_COSMETICS entry as the rod itself (drawDock(), render-scene.ts), so
+  // the two always change together. The dark under-stroke just above stays
+  // fixed — it exists purely for legibility against sky/water, not as part
+  // of the cosmetic.
+  ctx.strokeStyle = currentRodCosmetic(state.rodCosmetic).lineColor;
   ctx.lineWidth = 1.6;
   traceRodLine(tip.x, tip.y, cx, cy, lineEndX, lineEndY, vibeAmp);
   ctx.stroke();
@@ -894,10 +880,19 @@ export function drawLineAndHook(): void {
     ctx.lineTo(h.x, h.y);
     ctx.stroke();
 
-    ctx.fillStyle = "#e34b4b";
-    ctx.beginPath(); ctx.arc(floatX, floatY - 8, 11, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = "#f6f6f6";
-    ctx.beginPath(); ctx.arc(floatX, floatY - 8, 11, 0, Math.PI); ctx.fill();
+    // Float/bobber (process-float-sprite) — pixel-art sprite in place of the
+    // old two-arc primitive, aligned so the sprite's own ball center lands
+    // exactly where the old arcs' shared center was.
+    if (floatSpriteReady()) {
+      ctx.drawImage(FLOAT_SPRITE, floatX - FLOAT_SPRITE_W / 2,
+                    (floatY - 8) - FLOAT_SPRITE_H * FLOAT_SPRITE_BALL_CENTER_FRAC,
+                    FLOAT_SPRITE_W, FLOAT_SPRITE_H);
+    } else {
+      ctx.fillStyle = "#e34b4b";
+      ctx.beginPath(); ctx.arc(floatX, floatY - 8, 11, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = "#f6f6f6";
+      ctx.beginPath(); ctx.arc(floatX, floatY - 8, 11, 0, Math.PI); ctx.fill();
+    }
 
     ctx.strokeStyle = "rgba(200, 240, 255, 0.30)";
     ctx.lineWidth = 2;
@@ -911,11 +906,21 @@ export function drawLineAndHook(): void {
     ctx.globalAlpha = 1;
   }
 
-  // Lure + hook
-  ctx.fillStyle = h.jigT > 0 ? "#ffe08a" : "#9fd8ff";
-  ctx.beginPath(); ctx.ellipse(h.x, h.y - 2, 6, 9, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = "#dfe8f2"; ctx.lineWidth = 2.4;
-  ctx.beginPath(); ctx.arc(h.x, h.y + 10, 7, Math.PI * 0.15, Math.PI * 1.15); ctx.stroke();
+  // Lure + hook (process-jig-sprite) — pixel-art sprite in place of the old
+  // ellipse+arc primitive. JIG_SPRITE_ANCHOR_FRAC is where the body/hook
+  // junction sits within the sprite's own height (measured empirically off
+  // the source art), so h.y — which the physics/fish-attach code already
+  // treats as that junction — lines up with the drawn sprite instead of
+  // drifting from it.
+  if (jigSpriteReady()) {
+    ctx.drawImage(JIG_SPRITE, h.x - JIG_SPRITE_W / 2, h.y - JIG_SPRITE_H * JIG_SPRITE_ANCHOR_FRAC,
+                  JIG_SPRITE_W, JIG_SPRITE_H);
+  } else {
+    ctx.fillStyle = h.jigT > 0 ? "#ffe08a" : "#9fd8ff";
+    ctx.beginPath(); ctx.ellipse(h.x, h.y - 2, 6, 9, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#dfe8f2"; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.arc(h.x, h.y + 10, 7, Math.PI * 0.15, Math.PI * 1.15); ctx.stroke();
+  }
 
   // The catch is a shadow the instant it takes the lure — enough to judge its size
   // while you decide to strike — and is revealed in full only once you start pulling.

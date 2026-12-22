@@ -1,7 +1,8 @@
-import { UPGRADES, SKILLS, MAX_LEVEL, SKILL_MAX_LEVEL, ACHIEVEMENTS, SPECIES, blankStats } from "./config";
-import { state } from "./state";
+import { UPGRADES, SKILLS, MAX_LEVEL, SKILL_MAX_LEVEL, ACHIEVEMENTS, SPECIES, blankStats, ROD_COSMETICS } from "./config";
+import { state, HUD_SCALE_STEPS } from "./state";
 import { clamp } from "./util";
-import type { SaveData } from "./types";
+import type { SaveData, HudScale } from "./types";
+import { Preferences } from "@capacitor/preferences";
 
 /* ------------------------------ STORAGE --------------------------------- */
 // localStorage can throw outright (private mode, some file:// policies), so
@@ -18,14 +19,40 @@ export function blankSave(): SaveData {
   for (const k of SKILLS) sk[k.id] = 0;
   return { version: SAVE_VERSION, best: 0, coins: 0, upgrades: up, skills: sk,
            heaviest: 0, heaviestName: "", stats: blankStats(), achieved: {},
-           sessions: 0, lastPlayed: 0, unlocks: { channel: false } };
+           sessions: 0, lastPlayed: 0, unlocks: { reef: false, channel: false },
+           settings: { colorblind: false, reduceShake: false, hudScale: 1, muteMusic: false },
+           rodCosmetic: ROD_COSMETICS[0]!.id };
 }
 
-export function loadSave(): SaveData {
+export async function loadSave(): Promise<SaveData> {
   const save = blankSave();
+  let raw: string | null = null;
   try {
-    const raw = window.localStorage.getItem(SAVE_KEY);
-    if (!raw) return save;
+    raw = window.localStorage.getItem(SAVE_KEY);
+  } catch (e) { storageOK = false; }
+  if (!raw) {
+    // localStorage empty/unavailable — fall back to the native Preferences
+    // mirror persist() also writes (see that function), which can survive
+    // WebView storage getting reclaimed under pressure even when
+    // localStorage didn't. Only reached when localStorage has nothing, so
+    // this never adds latency to the common (localStorage-present) case —
+    // and it's exactly the scenario persist()'s mirror write exists for.
+    try {
+      const pref = await Preferences.get({ key: SAVE_KEY });
+      raw = pref.value;
+      // The fallback just proved native storage is reachable and holds a
+      // save, even though localStorage itself failed above — persist()'s
+      // `if (!storageOK) return` guard would otherwise permanently no-op for
+      // the rest of the session (including its own Preferences.set() mirror
+      // write, which was just shown to work), silently losing every catch/
+      // purchase/achievement made from here on. The JSON-parse try/catch
+      // below is still free to set storageOK back to false itself if the
+      // data this unlocked turns out to be corrupt.
+      if (raw) storageOK = true;
+    } catch (e) { /* Preferences unavailable (e.g. plain browser) — stay blank */ }
+  }
+  if (!raw) return save;
+  try {
     // The one trust boundary in the whole game: whatever is in localStorage
     // could be anything (an older save schema, a hand-edited value, garbage
     // from another origin's dev tools). Every field below is re-validated
@@ -83,8 +110,34 @@ export function loadSave(): SaveData {
     }
     if (isPositiveFiniteNumber(d.sessions)) save.sessions = Math.floor(d.sessions);
     if (isPositiveFiniteNumber(d.lastPlayed)) save.lastPlayed = d.lastPlayed;
-    if (d.unlocks && typeof d.unlocks === "object" && (d.unlocks as Record<string, unknown>).channel) {
-      save.unlocks.channel = true;
+    if (d.unlocks && typeof d.unlocks === "object") {
+      const u = d.unlocks as Record<string, unknown>;
+      if (u.channel) save.unlocks.channel = true;
+      if (u.reef) save.unlocks.reef = true;
+    }
+    if (d.settings && typeof d.settings === "object") {
+      const s = d.settings as Record<string, unknown>;
+      if (typeof s.colorblind === "boolean") save.settings.colorblind = s.colorblind;
+      if (typeof s.reduceShake === "boolean") save.settings.reduceShake = s.reduceShake;
+      if (typeof s.muteMusic === "boolean") save.settings.muteMusic = s.muteMusic;
+      // Only one of the three known steps is accepted — never an arbitrary
+      // number — so a hand-edited or stale-schema save can't hand render
+      // code a scale it wasn't built to expect.
+      if (typeof s.hudScale === "number" && HUD_SCALE_STEPS.includes(s.hudScale as HudScale)) {
+        save.settings.hudScale = s.hudScale as HudScale;
+      }
+    }
+    // The id must both match a defined cosmetic AND (for anything but the
+    // neutral default, whose achievementId is null) have its achievement
+    // already true in save.achieved — populated above, earlier in this same
+    // function — so a hand-edited or stale-schema save can never grant a
+    // cosmetic its achievement wasn't actually unlocked for. Falls back to
+    // ROD_COSMETICS[0]'s id (already blankSave()'s default) otherwise.
+    if (typeof d.rodCosmetic === "string") {
+      const cosmetic = ROD_COSMETICS.find(c => c.id === d.rodCosmetic);
+      if (cosmetic && (cosmetic.achievementId === null || save.achieved[cosmetic.achievementId])) {
+        save.rodCosmetic = cosmetic.id;
+      }
     }
   } catch (e) { storageOK = false; }   // unreadable or blocked — play on with a blank save
   return save;
@@ -103,14 +156,22 @@ function isPositiveFiniteNumber(v: unknown): v is number {
 export function persist(): void {
   if (!storageOK) return;
   try {
-    window.localStorage.setItem(SAVE_KEY, JSON.stringify({
+    const json = JSON.stringify({
       version: SAVE_VERSION,
       best: state.best, coins: state.coins, upgrades: state.upgrades,
       skills: state.skills,
       heaviest: state.heaviest, heaviestName: state.heaviestName,
       stats: state.stats, achieved: state.achieved,
       sessions: state.session.n, lastPlayed: Date.now(),
-      unlocks: state.unlocks
-    }));
+      unlocks: state.unlocks,
+      settings: state.settings,
+      rodCosmetic: state.rodCosmetic
+    });
+    window.localStorage.setItem(SAVE_KEY, json);
+    // Mirrored fire-and-forget write to native storage for extra on-device
+    // durability margin (WebView storage can be reclaimed under pressure).
+    // Not awaited and not a read path — awaiting here would make teardown
+    // writes (beforeunload/pagehide) racy against WebView process death.
+    void Preferences.set({ key: SAVE_KEY, value: json }).catch(() => {});
   } catch (e) { storageOK = false; }
 }
