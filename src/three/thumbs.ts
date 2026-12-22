@@ -10,7 +10,8 @@ import { creatureMaterial } from "./materials";
    photographed once by the main renderer and kept as a 2D canvas.          */
 
 const FRAMES = 8, SMALL = 128, LARGE = 256, PER_TICK = 8;
-const LARGE_KEPT = 12;               // big pictures are heavy: keep only the latest few species
+const LARGE_KEPT = 12;               // big pictures are heavy: keep only a few species
+const IDLE_TICKS = 60;               // and never throw out one that is still on screen
 /** Picture width in creature lengths, leaving room for fins and swimming. */
 export const THUMB_SPAN = 1.3;
 
@@ -23,7 +24,8 @@ export class Thumbs {
   private cam = new OrthographicCamera(-THUMB_SPAN / 2, THUMB_SPAN / 2, THUMB_SPAN / 2, -THUMB_SPAN / 2, 0.1, 10);
   private mat = creatureMaterial();
   private mesh = new Mesh(hiddenGeometry(), this.mat.material);
-  private large: string[] = [];
+  private large = new Map<string, number>();   // picture set -> tick it was last drawn
+  private tick = 0;
 
   constructor() {
     const key = new DirectionalLight("#fff4e0", 2.4);
@@ -38,22 +40,29 @@ export class Thumbs {
   /** The picture nearest to `phase`, or null while none has been taken yet.
       `species` null is the shape shown for a creature never caught. */
   get(species: AnySpecies | null, phase: number, pixels: number): HTMLCanvasElement | null {
-    const size = pixels > SMALL * 1.25 ? LARGE : SMALL, id = species?.id ?? "?", key = id + size;
+    const id = species?.id ?? "?";
+    const size = pixels > SMALL * 1.25 && this.claimLarge(id + LARGE) ? LARGE : SMALL, key = id + size;
     let list = this.shots.get(key);
-    if (!list) {
-      this.shots.set(key, list = []);
-      if (size === LARGE) {
-        this.large.push(key);
-        if (this.large.length > LARGE_KEPT) this.shots.delete(this.large.shift()!);
-      }
-    }
+    if (!list) this.shots.set(key, list = []);
     const turn = phase / (Math.PI * 2), frame = Math.floor((turn - Math.floor(turn)) * FRAMES) % FRAMES;
     if (!list[frame]) this.queue.set(key + ":" + frame, { key, species, frame, size });
     return list[frame] ?? list.find(Boolean) ?? null;
   }
 
+  /** Makes room for a big picture set, or says no when all places are in use. */
+  private claimLarge(key: string): boolean {
+    if (!this.large.has(key) && this.large.size >= LARGE_KEPT) {
+      const old = [...this.large].find(([, seen]) => this.tick - seen > IDLE_TICKS);
+      if (!old) return false;
+      this.large.delete(old[0]); this.shots.delete(old[0]);
+    }
+    this.large.set(key, this.tick);
+    return true;
+  }
+
   /** Takes a few waiting pictures. Runs before the main scene is drawn, which wipes them. */
   shoot(renderer: WebGLRenderer): void {
+    this.tick++;
     if (!this.queue.size) return;
     const gl = renderer.domElement, ratio = renderer.getPixelRatio();
     let n = 0;

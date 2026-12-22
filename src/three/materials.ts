@@ -99,8 +99,8 @@ export function creatureMaterial(): CreatureMaterial {
       transformed.z += wave * aMove.x;
       transformed.y += wave * aMove.x * 0.22;
       transformed.y += sin(uFlap - abs(position.z) * 3.0) * aMove.y;
-      transformed.z += sin(uPhase * 1.2 + (position.x + position.y) * 7.0 + position.z * 9.0) * aMove.z;
-      transformed.y += cos(uPhase * 1.0 + (position.x + position.y) * 6.0 + position.z * 11.0) * aMove.z * 0.7;`,
+      transformed.z += sin(uPhase + (position.x + position.y) * 7.0 + position.z * 9.0) * aMove.z;
+      transformed.y += cos(uPhase + (position.x + position.y) * 6.0 + position.z * 11.0) * aMove.z * 0.7;`,
     "attribute vec3 aMove; attribute vec2 aExtra; uniform float uPhase, uFlap, uPuff; varying float vGlow;", `
       outgoingLight += diffuseColor.rgb * uBoost;
       outgoingLight += diffuseColor.rgb * vGlow * (1.1 + 0.5 * sin(uTime * 3.0));

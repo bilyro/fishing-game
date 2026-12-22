@@ -19,7 +19,7 @@ const SIZE = 1.15;
 export const BACK = -150;            // how far behind the plane a creature may drift
 const FRONT = 30;
 const TURN_IN = 0.38;                // a swimming creature's nose turns slightly toward the viewer
-const PHASE_WRAP = Math.PI * 20;
+const PHASE_WRAP = Math.PI * 2;
 const FRONTAL = new Set(["crab", "seastar", "jelly", "boxjelly", "can"]);
 const LEVEL = new Set(["crab", "jelly", "boot", "can"]);
 
