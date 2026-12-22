@@ -1,4 +1,5 @@
-import { canvas, view, plantLakebed, selectSceneryForLocation, placeStars, placeClouds, placeCaustics, placeWaveBands, placeRain } from "./render-scene";
+import { canvas, view } from "./render-scene";
+import { resizeStage, stageLost, stageReady, startStage } from "./three/stage";
 import { CONFIG, BAITS, ROD_COSMETICS } from "./config";
 import { state, setPhase, HUD_SCALE_STEPS, nextLocation } from "./state";
 import { input, PAD, padHit, pointInRect } from "./input";
@@ -28,6 +29,7 @@ function resize(): void {
   const dpr = window.devicePixelRatio || 1;
   canvas.width  = Math.floor(Math.max(1, window.innerWidth) * dpr);
   canvas.height = Math.floor(Math.max(1, window.innerHeight) * dpr);
+  resizeStage(window.innerWidth, window.innerHeight);
 
   // Safe-area insets (notch, rounded corners, home-indicator bar) — read from
   // a hidden probe element in index.html whose padding is driven by the CSS
@@ -284,7 +286,6 @@ canvas.addEventListener("pointerdown", (e) => {
     const loc = locationToggleRect();
     if (pointInRect(loc, v.x, v.y)) {
       state.location = nextLocation();
-      selectSceneryForLocation(state.location);
       return;
     }
     // Fishing-mode toggle: same "swap and return" shape as the location
@@ -376,7 +377,7 @@ function frame(now: number): void {
   const dt = Math.max(0, Math.min((now - last) / 1000, 0.05));
   last = now;
   try {
-    update(dt);
+    if (stageReady() && !stageLost()) update(dt);
     render();
   } catch (err) {
     // A single bad frame must not permanently freeze the render loop (input
@@ -387,12 +388,11 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 
-plantLakebed();
-placeStars();
-placeClouds();
-placeCaustics();
-placeWaveBands();
-placeRain();
+// A phone can take the graphics away at any moment, usually while the app is
+// in the background. Hold the round until they come back.
+startStage(document.getElementById("world") as HTMLCanvasElement,
+  persist,
+  () => { last = performance.now(); });
 
 // stockLake()/resize()/the first frame don't depend on anything loadSave()
 // reads — stockLake() only keys off state.location (never touched by the

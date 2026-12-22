@@ -149,15 +149,16 @@ Press `L` any time. It keeps a lifetime record across every session:
 
 ## Tuning it
 
-Everything worth changing lives near the top of `js/config.js`:
+Everything worth changing lives near the top of `src/config.ts`:
 
 - **`CONFIG`** — `HIDE_FISH`, round length, cast range, sink and steering speeds, attract
   radius, jig cooldown and spook chance, reel physics, combo step.
 - **`SPECIES`** — one row per creature. Points, spawn `rarity`, `weight` range in kg, `ptsPerKg`, `depth` band,
   `range` across the lake, and the five numbers that define its fight:
   `zoneWidth`, `zoneSpeed`, `pull`, `grip`, `lungeEvery`.
-- **`SCENERY`** — the CC0 lakebed vectors; `plantLakebed()` places them.
-- **`ANGLER_POSE`** (`render-scene.ts`) — where the fisherman sprite sits, and where the game's own drawn rod leaves his grip.
+- **`src/three/decor.ts`** — what grows on the lakebed at each fishing spot.
+- **`src/three/creature-models.ts`** — the 3D model of every creature, one entry per species id.
+- **`src/palette.ts`** — sky and water colours by time of day, season, weather and spot.
 - **`UPGRADES` / `UPGRADE_COSTS`** — passive gear.
 - **`SKILLS` / `SKILL_COSTS`**, plus `CHUM_RADIUS`, `GRIP_SECONDS`, `HAUL_PROGRESS` — active skills.
 
@@ -169,37 +170,37 @@ Set `CONFIG.SEED` to any non-zero number to replay an identical lake.
 
 ## How it's built
 
-`index.html`, one committed file `js/game.js`, and one image asset,
-`assets/angler.png`. **Playing** needs nothing installed — that hasn't
-changed. Canvas 2D for everything, Web Audio oscillators for the sound (no
-audio files), and every creature drawn procedurally.
+`index.html` and one committed file, `js/game.js`. **Playing** needs nothing
+installed, nothing is downloaded while you play, and there are no image or
+audio files: every model is built in code and every sound is a Web Audio
+oscillator.
 
-The scenery — seaweed and rocks — is from the
-[Kenney Fish Pack](https://kenney.nl/assets/fish-pack), **CC0 / public
-domain**, shipped as *path data*: the shapes are pasted into the source as
-text and drawn through `Path2D`, so there is nothing to load for those, the
-file stays self-contained, and the plants can be tinted by depth and swayed
-by the current like anything else on the canvas.
+The page has two canvases, one on top of the other:
 
-The fisherman himself is this project's one actual image file — a pixel-art
-sprite from [*Old Man Likes to Fish*](https://danger-goose.itch.io/old-man-likes-to-fish-asset-pack)
-by Danger Goose (itch.io), free for personal and commercial use. `src/assets.ts`
-loads it non-blockingly (a missing or slow-loading file just means the
-figure doesn't draw for a frame or two, never a hung or blank game), and
-`drawAngler()` (`render-scene.ts`) draws one frame of it with `drawImage()` —
-the game's own rod and line are still drawn separately on top, animated the
-same way regardless of what's under them. Creatures deliberately stay
-procedural — their art generates their shadows, scales with their weight and
-animates, none of which a static sprite can do. A fixed
-1280×720 virtual coordinate space is letterboxed and scaled to any viewport, so it
-works from a phone to a 4K monitor. Simulation runs on clamped delta time, so it
-behaves identically at 30fps and 144fps.
+- **The lake** (`#world`) is real 3D, drawn with [three.js](https://threejs.org)
+  (MIT licence), which is bundled into `js/game.js`. `src/three/` builds the sky,
+  water, lakebed, dock, fisherman, tackle and creatures as low-poly meshes.
+- **The overlay** (`#game`) is Canvas 2D: HUD, menus, markers, the fishing line
+  and all input.
+
+The rules know nothing about 3D. They still run on a flat 1280×720 plane, and
+the camera is an off-axis one that keeps that plane pinned exactly to the
+overlay however the eye moves (`src/three/projection.ts`). Creatures drift
+nearer and further for show, always along the eye's own line of sight, so what
+you see is always where the rules say it is. `src/three/` reads the game state
+and never changes it, and never draws from the seeded random stream.
+
+The view is scaled to any window, from a phone to a 4K monitor. Simulation runs
+on clamped delta time, so it behaves the same at 30fps and 144fps, and
+`src/three/quality.ts` lowers resolution, shadows and plants on slow devices.
+A browser without WebGL 2 gets a message instead of the game.
 
 **Editing** the game is a different story: the source is TypeScript under
 `src/`, written as real ES modules (`import`/`export`, one file per concern —
-`config · scenery · util · audio · storage · state · gear · spawn · input ·
-update · achievements · shop-layout · render-scene · render-creatures ·
-render-hud · render-panels · logbook · boot`, plus `types.ts` for the shared
+`config · util · audio · storage · state · gear · spawn · input ·
+update · achievements · shop-layout · palette · rod · render-scene ·
+render-creatures · render-hud · render-panels · render · boot`, and the 3D side
+under `three/`, plus `types.ts` for the shared
 type definitions everything else imports). `js/game.js` is *generated* from
 that source — never hand-edited — because browsers refuse to resolve ES module
 imports over `file://`, so the one file `index.html` actually loads has to be
@@ -207,6 +208,7 @@ a single, plain, bundled script. To change the game:
 
 ```bash
 npm install      # once
+npm test         # camera maths, quality control, models, scenery
 npm run build    # tsc --noEmit, then bundles src/ into js/game.js
 ```
 

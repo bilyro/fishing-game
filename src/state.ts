@@ -82,7 +82,6 @@ export const state: GameState = {
   popups: [],
   pulses: [],                    // jig rings
   ink: 0,                        // screen-darkening from a squid, 0..1
-  scenery: [],                   // lakebed plants and rocks, placed once at boot
   needsRotate: false,            // portrait: the game is unplayable, ask for a turn
   phantomIn: rand(CONFIG.PHANTOM_MIN_GAP, CONFIG.PHANTOM_MAX_GAP),  // seconds to the next Phantom
   weather: "clear",               // flipped clear/storm by tickWeather(), update.ts
@@ -125,8 +124,8 @@ export const dayFrac = (): number => {
   return (state.time / CONFIG.DAY_SECONDS) % 1;
 };
 
-// Matches the darkest stretch of the drawSky()/drawWater() gradient (see
-// render-scene.ts's dayNight() curve) — dusk sits at dayFrac 0 and 0.5, full
+// Matches the darkest stretch of the sky and water colours (see
+// palette.ts's dayNight() curve) — dusk sits at dayFrac 0 and 0.5, full
 // night at 0.75, so this band is centred on 0.75.
 export const isNight = (): boolean => { const t = dayFrac(); return t > 0.55 && t < 0.95; };
 

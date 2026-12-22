@@ -1,4 +1,4 @@
-import { ctx, font, text, roundRect, tierColor, fitFontSize, worldBounds } from "./render-scene";
+import { ctx, font, text, sceneText, roundRect, tierColor, fitFontSize, fillScreen, worldBounds } from "./render-scene";
 import { drawCreature } from "./render-creatures";
 import { CONFIG, pointsFor, fmtKg, COMBO_POP_SCALE, COMBO_POP_DURATION } from "./config";
 import { state, PROMPTS, comboMult, isNight, isStorm, currentSeason } from "./state";
@@ -56,12 +56,12 @@ export function drawSteerPad(): void {
   const flip  = state.hook.x > CONFIG.VW - 220;
   const side  = flip ? -1 : 1;
   const align = flip ? "right" : "left";
-  text(depth + " m deep", state.hook.x + 26 * side, state.hook.y + 4, 20, "rgba(207,233,255,0.75)", align, 600);
-  text(dist + " m out",   state.hook.x + 26 * side, state.hook.y + 26, 18, "rgba(207,233,255,0.5)", align, 500);
+  sceneText(depth + " m deep", state.hook.x + 26 * side, state.hook.y + 4, 20, "rgba(225,241,255,0.95)", align, 600);
+  sceneText(dist + " m out",   state.hook.x + 26 * side, state.hook.y + 26, 18, "rgba(225,241,255,0.8)", align, 500);
   if (state.hook.cooldown <= 0 && live) {
     ctx.save();
     ctx.globalAlpha = 0.5 + Math.sin(state.time * 4) * 0.3;
-    text("TAP: jig", state.hook.x, state.hook.y - 26, 20, "#ffe08a", "center", 700);
+    sceneText("TAP: jig", state.hook.x, state.hook.y - 26, 20, "#ffe08a", "center", 700);
     ctx.restore();
   }
 }
@@ -96,21 +96,16 @@ function strainFlashColor(): string {
   return state.settings.colorblind ? "#e64ac9" : "#ff3b3b";
 }
 
-/* Same reasoning as drawTitleScrim()/drawShopScrim()/drawGameOverScrim()
-   (render-panels.ts / render.ts) — split out so it can run unclipped and
-   cover the full visible world width instead of stopping at the fixed
-   1280x720 box drawReelUI() itself is clipped to (extend-reel-panel-
-   fullscreen). Every other overlay phase already gets this full-width dim;
-   reeling never did, which read as inconsistent on any window wider than
-   16:9 — the fight panel sits in a dimmed pocket while the rest of the
-   window stays at full, undimmed brightness all the way to the pillarboxed
-   edges. Same rgba as drawGameOverScrim() — both are a dim thrown up mid-
-   round over live gameplay, not a standalone screen like title/shop. */
+/* Dims the lake during a fight so the panel reads, but leaves a clear pool
+   around the hooked creature: it is the thing worth looking at. */
 export function drawReelScrim(): void {
   if (state.phase !== "reeling") return;
-  const wb = worldBounds();
-  ctx.fillStyle = "rgba(3, 10, 20, 0.76)";
-  ctx.fillRect(wb.left, 0, wb.width, CONFIG.VH);
+  const wb = worldBounds(), x = state.hook.x + 20, y = state.hook.y + 20;
+  const g = ctx.createRadialGradient(x, y, 90, x, y, Math.max(420, wb.width * 0.55));
+  g.addColorStop(0, "rgba(3, 10, 20, 0)");
+  g.addColorStop(0.45, "rgba(3, 10, 20, 0.34)");
+  g.addColorStop(1, "rgba(3, 10, 20, 0.60)");
+  fillScreen(g);
 }
 
 export function drawReelUI(): void {
@@ -122,7 +117,7 @@ export function drawReelUI(): void {
   // SCORE/BEST/COMBO and the challenge chips moved into this panel's old
   // footprint there. A literal mirror to the left (barX around 80) turned
   // out to land the panel's derived panelX (barX-30, currently ~50) right on
-  // top of the dock/angler (drawDock() draws a 300-wide sprite starting at
+  // top of the dock/angler (three/dock.ts, which ends 300 units in from
   // the visible left edge) — hiding the fisherman for the whole fight, worse
   // than the collision this was meant to avoid. Placed just past the dock's
   // right edge instead, with the same ~30px clearance panelX already uses
@@ -178,44 +173,28 @@ export function drawReelUI(): void {
 
   if (r.flash > 0) {
     ctx.save(); ctx.globalAlpha = r.flash * 0.9;
-    text("IT FIGHTS BACK!", CONFIG.VW / 2, 190, 40, "#ff9d5f", "center", 800);
+    sceneText("IT FIGHTS BACK!", CONFIG.VW / 2, 190, 40, "#ff9d5f", "center", 800);
     ctx.restore();
   }
   if (r.strain > 0.75) {
     ctx.save();
     ctx.globalAlpha = 0.3 + Math.sin(state.time * 18) * 0.2;
-    ctx.fillStyle = strainFlashColor();
-    ctx.fillRect(0, 0, CONFIG.VW, CONFIG.VH);
+    fillScreen(strainFlashColor());
     ctx.restore();
   }
 }
 
 export function drawEffects(): void {
-  for (const p of state.particles) {
-    const a = clamp(p.life / p.max, 0, 1);
-    if (p.ring) {                                    // expanding surface ripple
-      ctx.globalAlpha = a * 0.75;
-      ctx.strokeStyle = p.color;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.stroke();
-      continue;
-    }
-    ctx.globalAlpha = a * 0.9;
-    ctx.fillStyle = p.color;
-    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
   for (const u of state.popups) {
     ctx.globalAlpha = clamp(1 - u.t / u.life, 0, 1);
-    text(u.text, u.x, u.y, 40, u.color, "center", 800);
+    sceneText(u.text, u.x, u.y, 40, u.color, "center", 800);
   }
   ctx.globalAlpha = 1;
 
   if (state.ink > 0) {                       // squid ink cloud
     ctx.save();
     ctx.globalAlpha = state.ink * 0.8;
-    ctx.fillStyle = "#150a22";
-    ctx.fillRect(0, 0, CONFIG.VW, CONFIG.VH);
+    fillScreen("#150a22");
     ctx.restore();
   }
 }
@@ -344,7 +323,7 @@ function hudText(
   str: string, x: number, y: number, size: number, color: string,
   align?: CanvasTextAlign, weight?: number
 ): void {
-  text(str, x, y, size * state.settings.hudScale, color, align, weight);
+  sceneText(str, x, y, size * state.settings.hudScale, color, align, weight);
 }
 
 export function drawHUD(season: ReturnType<typeof currentSeason>): void {
@@ -361,7 +340,7 @@ export function drawHUD(season: ReturnType<typeof currentSeason>): void {
   const bestY = scoreNumberY + 30 * hs;
   const comboY = bestY + 36 * hs;
 
-  hudText("SCORE", CONFIG.VW - 32, 48, 18, "rgba(207,233,255,0.6)", "right", 700);
+  hudText("SCORE", CONFIG.VW - 32, 48, 18, "rgba(225,241,255,0.85)", "right", 700);
   hudText(String(state.round.score), CONFIG.VW - 32, scoreNumberY, 46, "#ffffff", "right", 800);
   hudText("BEST " + state.best, CONFIG.VW - 32, bestY, 18, "rgba(207,233,255,0.55)", "right", 600);
 
@@ -385,18 +364,18 @@ export function drawHUD(season: ReturnType<typeof currentSeason>): void {
   // Left column: same "fixed first line, scaled gap below it" shape as the
   // right column above.
   const timeNumberY = 48 + 44 * hs;
-  hudText("TIME", 32, 48, 18, "rgba(207,233,255,0.6)", "left", 700);
+  hudText("TIME", 32, 48, 18, "rgba(225,241,255,0.85)", "left", 700);
   hudText(String(t), 32, timeNumberY, 46, t <= 10 ? "#ff7a7a" : "#ffffff", "left", 800);
   // Top centre: clear of the score, the clock and the reel panel in every phase.
   // Keyboard-shortcut hint — meaningless with no keyboard, so skip it on touch.
   if (!isCoarsePointer) {
     hudText((audio.muted ? "M unmute" : "M mute") + "   ·   H how to play   ·   L logbook",
-         CONFIG.VW / 2, 44, 17, "rgba(207,233,255,0.45)", "center", 600);
+         CONFIG.VW / 2, 44, 17, "rgba(225,241,255,0.8)", "center", 600);
   }
   // A second, quieter line right under it — same top-center column, same
   // reasoning ("clear of the score, the clock and the reel panel in every
   // phase"), just shorter still, so it never needs its own clearance check.
-  hudText(conditionsText(season), CONFIG.VW / 2, 66, 14, "rgba(207,233,255,0.5)", "center", 600);
+  hudText(conditionsText(season), CONFIG.VW / 2, 66, 14, "rgba(225,241,255,0.85)", "center", 600);
 
   // 📖 LOGBOOK icon-button (add-logbook-touch-access) — see
   // logbookHudButtonRect()'s doc comment for its exact placement reasoning

@@ -7,6 +7,7 @@
     "build": "tsc --noEmit && node esbuild.config.js",
     "watch": "node esbuild.config.js --watch",
     "typecheck": "tsc --noEmit",
+    "test": "node scripts/test.js",
     "cap:copy": "node scripts/sync-web.js",
     "cap:sync": "npm run build && npm run cap:copy && npx cap sync"
   },
@@ -16,11 +17,13 @@
     "@capacitor/core": "^8.5.0",
     "@capacitor/ios": "^8.5.0",
     "@fission-ai/openspec": "^1.8.0",
+    "@types/three": "^0.188.0",
     "esbuild": "^0.24.0",
     "typescript": "^5.6.0"
   },
   "dependencies": {
     "@capacitor/app": "^8.1.1",
-    "@capacitor/preferences": "^8.0.1"
+    "@capacitor/preferences": "^8.0.1",
+    "three": "^0.188.0"
   }
 }

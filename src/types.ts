@@ -128,18 +128,10 @@ export interface Species {
       the SPECIES array literal, by config.ts. Present on every entry by the
       time any other module can observe it. */
   points: number;
-  /** Undefined ⇒ 1 (no adjustment). `length` sets the on-screen bounding box
-      (see effectiveL(), render-creatures.ts), but a sprite's actual silhouette
-      only fills some fraction of that square canvas, and that fraction varies
-      per species' art — so equal `length` doesn't mean equal visible size.
-      This corrects specific species measured (swim-shadow-scaling) to read
-      as smaller than a meaningfully shorter species despite a longer
-      `length`; it's a visual-only correction, not a gameplay/hitbox one. */
-  visualScale?: number;
 }
 
 /* The Phantom is not a SPECIES entry (see config.ts) — it shares only the
-   handful of fields drawCreature()/drawShadow() actually read. */
+   handful of fields the creature models actually read. */
 export interface PhantomSpecies {
   id: "phantom";
   shape: CreatureShape;
@@ -165,7 +157,7 @@ export interface Weighed {
 
 export type Mood = "roam" | "interested" | "spooked";
 
-/** The subset of a live creature that drawCreature()/drawShadow() actually
+/** The subset of a live creature that the creature drawing code actually
     read. Real Fish instances satisfy this; several render call sites also
     build one-off objects just to reuse the same art (the reel panel, the
     catch banner, the title-screen roster, the logbook) and only ever fill in
@@ -545,20 +537,6 @@ export interface Pulse {
   big?: boolean;
 }
 
-export interface SceneryItem {
-  key: string;
-  plant: boolean;
-  x: number;
-  y: number;
-  scale: number;
-  alpha: number;
-  sink: number;
-  phase: number;
-  bend: number;
-  flip: boolean;
-  depth: number;
-}
-
 export type LogTab = "howto" | "creatures" | "tank" | "achievements";
 
 /* ---------------------------- ACCESSIBILITY -------------------------------- */
@@ -630,7 +608,6 @@ export interface GameState {
   popups: Popup[];
   pulses: Pulse[];
   ink: number;
-  scenery: SceneryItem[];
   needsRotate: boolean;
   phantomIn: number;
   /** "clear" | "storm" — flipped by tickWeather(), update.ts, whenever
@@ -665,7 +642,7 @@ export interface GameState {
       top of render(), render.ts, as a rendering-time translate; never affects
       any coordinate used for hit-testing or game logic. */
   shakeMag: number;
-  /** Eased 0..1 rod-bend amount — see getRodTip() in render-scene.ts and
+  /** Eased 0..1 rod-bend amount — see getRodTip() in rod.ts and
       updateRig() in update.ts. Persists across state.reel going null so the
       rod can relax back to its resting curve instead of snapping straight. */
   rodBend: number;
@@ -677,7 +654,7 @@ export interface GameState {
       boot.ts's pointerdown handler) cycles through, skipping anything not
       yet unlocked. Read by pickSpecies() (spawn.ts) — species are now a
       strict partition across locations, not an additive filter — and by
-      drawSky()/drawWater() (render-scene.ts) for the water tint. Switching
+      palette.ts for the water tint. Switching
       it only takes effect the next time the lake is (re)stocked — see
       stockLake(), spawn.ts, called from startRound(), update.ts. */
   location: Location;
@@ -699,7 +676,7 @@ export interface GameState {
       player would expect it to stick around, the same way gear/skill
       purchases persist. Defaults to ROD_COSMETICS[0]'s (neutral,
       always-unlocked) id. Read by currentRodCosmetic() (config.ts) at the two
-      hardcoded-color sites it replaces: drawDock() (render-scene.ts) and
+      hardcoded-color sites it replaces: three/dock.ts and
       drawLineAndHook() (render-creatures.ts). Set by a chip click on the
       logbook's Achievements tab (rodCosmeticChipAt(), render.ts; wired in
       boot.ts's pointerdown handler), only for entries whose achievement is
@@ -741,12 +718,6 @@ export interface SaveData {
       `achieved` map, so a hand-edited or stale save can never grant an
       unearned cosmetic — falls back to ROD_COSMETICS[0]'s id otherwise. */
   rodCosmetic: string;
-}
-
-/* -------------------------------- SCENERY ---------------------------------- */
-
-export interface SceneryArt {
-  img: HTMLImageElement;
 }
 
 export interface View {

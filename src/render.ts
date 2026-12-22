@@ -1,5 +1,7 @@
-import { ctx, canvas, view, text, font, roundRect, drawSky, drawWater, drawRain, drawDock, worldBounds, dayNight } from "./render-scene";
-import { drawFish, drawLineAndHook, drawCreature, drawShadow } from "./render-creatures";
+import { ctx, canvas, view, text, font, roundRect, fillScreen } from "./render-scene";
+import { dayNight } from "./palette";
+import { drawStage, stageLost, stageReady } from "./three/stage";
+import { drawFishMarkers, drawLineAndHook, drawCreature, drawUnknown } from "./render-creatures";
 import { drawCastMeter, drawSteerPad, drawReelUI, drawReelScrim, drawHUD, drawBanner, drawEffects } from "./render-hud";
 import { drawTitle, drawTitleScrim, drawShop, drawShopScrim, drawHelp, drawHelpScrim, drawSettings, drawSettingsScrim, logbookTabRect, LOGBOOK_TABS, LOGBOOK_TAB_LABELS, drawHowToPanel, drawBevelPanel } from "./render-panels";
 import { CONFIG, SPECIES, ACHIEVEMENTS, ROD_COSMETICS, fmtWhen, fmtKg, COIN_FLY_DURATION, COIN_FLY_COUNT } from "./config";
@@ -127,9 +129,9 @@ function drawLogbookCreatures(): void {
 
       const shape = { x: colX + 54, y: ry, dir: 1, species: sp, sizeT: 0.5,
                       bodyPhase: state.time * 2 + i, finPhase: state.time * 3 + i, puff: 0 };
-      if (got) drawCreature(shape, 1, Math.min(iconCap, sp.length * 0.5));
+      if (got) drawCreature(shape, 1, clamp(sp.length * 0.5, iconCap * 0.8, iconCap));
       // never landed — a shape you have yet to name
-      else drawShadow(shape, 0.22, Math.min(iconCap, sp.length * 0.5));
+      else drawUnknown(shape, 0.3, clamp(sp.length * 0.5, iconCap * 0.8, iconCap));
 
       text(got ? sp.name : "? ? ?", colX + 94, ry + 6, 17,
            got ? "#ffffff" : "rgba(207,233,255,0.35)", "left", got ? 600 : 500);
@@ -348,7 +350,7 @@ function drawLogbookTank(): void {
   ctx.clip();                    // belt-and-suspenders: keeps every fish on-panel
 
   list.forEach((sp, i) => {
-    const iconR = Math.min(30, laneH * 0.42, sp.length * 0.42);
+    const iconR = clamp(sp.length * 0.62, 38, 120) / 2;
     const phase = i * 2.399;                   // golden-angle spacing — keeps species out of sync
     // Each species' own speed stat flavors its drift, but sp.speed is tuned
     // for the in-lake sim (tens to hundreds of px/sec) — scaled directly this
@@ -367,7 +369,7 @@ function drawLogbookTank(): void {
 
     drawCreature({ x: x, y: y, dir: dir, species: sp, sizeT: 0.5,
                    bodyPhase: state.time * 2 + i, finPhase: state.time * 3 + i, puff: 0 },
-                 1, iconR);
+                 1, iconR * 2);
   });
   ctx.restore();
 }
@@ -389,9 +391,7 @@ function drawLogbookHowTo(): void {
    drawTitleScrim()/drawShopScrim() (render-panels.ts). */
 function drawLogbookScrim(): void {
   if (!state.logOpen) return;
-  const wb = worldBounds();
-  ctx.fillStyle = "#04090f";                 // opaque, same reason
-  ctx.fillRect(wb.left, 0, wb.width, CONFIG.VH);
+  fillScreen("#04090f");                 // opaque, same reason
 }
 
 function drawLogbook(): void {
@@ -636,9 +636,7 @@ function withEntityClip(fn: () => void): void {
    reasoning. */
 function drawGameOverScrim(): void {
   if (state.phase !== "over") return;
-  const wb = worldBounds();
-  ctx.fillStyle = "rgba(3, 10, 20, 0.76)";
-  ctx.fillRect(wb.left, 0, wb.width, CONFIG.VH);
+  fillScreen("rgba(3, 10, 20, 0.76)");
 }
 
 /* Same idea, for drawPaused(). state.phase can flip to "paused" from almost
@@ -650,169 +648,90 @@ function drawGameOverScrim(): void {
    just needs to itself run unclipped at that same late point. */
 function drawPausedScrim(): void {
   if (state.phase !== "paused") return;
-  const wb = worldBounds();
-  ctx.fillStyle = "rgba(3, 10, 20, 0.7)";
-  ctx.fillRect(wb.left, 0, wb.width, CONFIG.VH);
+  fillScreen("rgba(3, 10, 20, 0.7)");
 }
 
 export function render(): void {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  // Safety base clear — drawSky()/drawWater() below paint the full visible
-  // world width themselves (extend-backdrop-scene-into-bars) and should
-  // cover every physical pixel with no gaps, but this guards against any
-  // stray 1px rounding gap at the very edge.
-  ctx.fillStyle = "#05080f";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.setTransform(view.scale, 0, 0, view.scale, view.offX, view.offY);
-
-  // Camera shake, rendering-time only: a tiny decaying offset set by a lunge
-  // in creatureTrait() (update.ts) and decayed there every frame. Deterministic
-  // in time rather than drawn from the seeded RNG, so it never perturbs the
-  // reproducible random stream game logic depends on. This never touches
-  // `view` or any world coordinate — input.ts's hit-testing reads those
-  // unshaken, so a shake mid-fight cannot affect what a click/tap resolves to.
-  // Wraps drawSky()/drawWater() too (not just the entities below) so a lunge
-  // shakes the whole picture uniformly, same as before this change.
-  ctx.save();
-  // Reduce Screen Shake (state.settings.reduceShake) scales the magnitude down
-  // to a small fraction right here, at the one rendering-time read site, rather
-  // than touching where shakeMag is set or decayed (update.ts) — the lunge
-  // trigger and decay stay intact, only how visible the resulting offset is
-  // changes.
-  const shakeMag = state.settings.reduceShake ? state.shakeMag * REDUCED_SHAKE_MULT : state.shakeMag;
-  if (shakeMag > 0.02) {
-    ctx.translate(Math.sin(state.time * 53) * shakeMag,
-                  Math.cos(state.time * 47) * shakeMag);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!stageReady()) {
+    drawNotice("This game needs 3D graphics", "Your browser has WebGL turned off or does not support it.",
+               "Turn on hardware acceleration, or try another browser.");
+    return;
   }
+  if (stageLost()) { drawNotice("One moment…", "Your device paused the graphics. The round is on hold until they return."); return; }
 
-  // dayNight()/currentSeason() each mix several colors from scratch and were
-  // getting called independently (with identical inputs) by skyColors(),
-  // waterColors() and conditionsText() — up to 3-4x this same work every
-  // single frame. Computed once here instead and threaded through as
-  // parameters to whatever below needs them (codebase-cleanup-audit-fixes).
-  const dn = dayNight();
+  // Camera shake: a small decaying offset set by a lunge (update.ts). Both
+  // layers get the same one, and `view` itself is never touched, so a shake
+  // mid-fight cannot change what a tap lands on. Driven by the clock rather
+  // than the seeded RNG, which only the rules may draw from.
+  const shakeMag = state.settings.reduceShake ? state.shakeMag * REDUCED_SHAKE_MULT : state.shakeMag;
+  const shaking = shakeMag > 0.02 ? shakeMag : 0;
+  const cam = {
+    scale: view.scale,
+    offX: view.offX + Math.sin(state.time * 53) * shaking * view.scale,
+    offY: view.offY + Math.cos(state.time * 47) * shaking * view.scale
+  };
+
   const season = currentSeason();
+  // The logbook and help screens are opaque, so the lake can rest behind them.
+  drawStage(cam, canvas.width, canvas.height, dayNight(), season, state.logOpen || state.helpOpen);
 
-  // drawSky()/drawWater() paint across the full visible world width — wider
-  // than the real 1280x720 viewport on any non-16:9 window — so they run
-  // BEFORE the entity clip below, not inside it. drawLogbookScrim() is NOT
-  // called here despite being the same kind of function — see its call site
-  // further down for why. drawTitleScrim()/drawShopScrim() used to run here
-  // too, but that painted the dimming overlay UNDER drawDock()/the fish
-  // drawn just below, so the dock and any visible fish showed through at
-  // full brightness on the title/shop screens — see their own call site,
-  // right after drawDock(), for the fix.
-  drawSky(dn, season);
-  drawWater(dn, season);
+  ctx.save();
+  ctx.setTransform(cam.scale, 0, 0, cam.scale, cam.offX, cam.offY);
 
-  // Clip everything below to the virtual 1280x720 viewport — on any window
-  // aspect ratio other than exactly 16:9 (most real devices), the canvas
-  // physically extends past the scaled/centered virtual world, and without
-  // this clip, entities allowed to wander slightly outside it (e.g. fish,
-  // see update.ts's xMin/xMax margin) become visible in that pillarboxed
-  // dead space (fix-pillarbox-fish-leak). Split into several blocks with a
-  // few things unclipped in between — drawDock() (extend-dock-to-screen-edge,
-  // anchored to the visible left edge, which can be left of virtual x=0 on a
-  // wide window) and this function's own scrim helpers (drawGameOverScrim()
-  // etc. — see each one's own doc comment for exactly why it sits where it
-  // does). Splitting keeps today's draw order intact throughout (e.g. fish
-  // still drawn — and clipped — first, so they never cover the dock).
-  // drawRotatePrompt() below is deliberately drawn AFTER all of this, all the
-  // way outside — it's full screen-space by design (see its own doc
-  // comment), and would get clipped down to the small virtual-viewport
-  // rectangle if it stayed inside this scope, even after resetting to
-  // identity transform (clip regions persist in device space across
-  // transform changes).
-  withEntityClip(() => {
-    drawRain();
-    drawFish();
-  });
+  // Markers and panels are clipped to the 1280x720 play area. The dimming
+  // layers are not: they cover the whole window. Each one is drawn right
+  // before the screen it belongs to, over everything that came earlier.
+  withEntityClip(() => { drawFishMarkers(); });
 
-  drawDock();
-
-  // Title/Shop's darkening overlay — unclipped, covers the full visible
-  // world width, and (fix-title-shop-scrim-dock-fish-regression) has to run
-  // AFTER drawDock() (and the fish/rain drawn just above it), not before —
-  // otherwise the dock and any visible fish paint on TOP of the dim and show
-  // at full brightness against an otherwise-dimmed scene. Each is a no-op
-  // outside its own phase, so calling both unconditionally is fine. Same
-  // "unclipped scrim right before its own next clipped content, but after
-  // the dock" shape drawGameOverScrim() below uses.
   drawTitleScrim();
   drawShopScrim();
-
-  // Unclipped, same reason as drawGameOverScrim() just below — covers the
-  // full visible world width, not just the withEntityClip() rectangle the
-  // reel panel itself is about to draw inside (extend-reel-panel-fullscreen).
   drawReelScrim();
 
   withEntityClip(() => {
     drawLineAndHook();
-    drawEffects();
     drawCastMeter();
     drawSteerPad();
-    drawReelUI();
+  });
+  drawEffects();
+  drawReelUI();
+  withEntityClip(() => {
     drawHUD(season);
     drawBanner();
     drawTitle();
   });
 
   drawGameOverScrim();
-
   withEntityClip(() => {
     drawGameOver();
     drawShop();
     drawUnlockToast();
   });
 
-  // Help and Settings are both modals on top of whatever the current phase
-  // already drew (Help can open over live gameplay — H has no phase
-  // restriction; Settings can only open during the title screen, but
-  // drawTitle() still draws its buttons/text unconditionally whenever
-  // phase==="ready", regardless of settingsOpen) — same "must paint after
-  // everything else" situation drawLogbookScrim() below is in, and for the
-  // same reason: calling these early (with drawTitleScrim()/drawShopScrim())
-  // would let that later-drawn content poke through on top of them
-  // (extend-help-settings-scrim). They can never both be open at once, so
-  // both scrims sit together here, followed by one clip for both screens'
-  // (unchanged) content.
   drawHelpScrim();
   drawSettingsScrim();
-
   withEntityClip(() => {
     drawHelp();
     drawSettings();
   });
 
-  // The logbook can open over ANY other phase (title, gameplay, shop —
-  // KeyL toggles it regardless), and its background is specifically meant
-  // to paint OVER whatever else this frame already drew above (e.g. the
-  // title screen's PLAY/THE DOCK buttons) — unlike drawTitleScrim()/
-  // drawShopScrim(), which only ever need to sit UNDER their own screen's
-  // own foreground content, drawn later in this same function. Calling
-  // drawLogbookScrim() up with those two (rather than here) let it paint
-  // too early, before drawTitle() ran — the title buttons then drew on top
-  // of the logbook's background and poked through (extend-logbook-scrim,
-  // caught during testing). Kept unclipped so it can still cover a
-  // pillarboxed edge, but positioned here — right before drawLogbook()'s
-  // own (clipped) content — to preserve the original "logbook covers
-  // everything drawn before it" paint order.
   drawLogbookScrim();
+  withEntityClip(() => { drawLogbook(); });
 
-  withEntityClip(() => {
-    drawLogbook();
-  });
-
-  // drawPausedScrim() has to run after literally everything, including the
-  // logbook above (state.logOpen isn't cleared by the pause transition) —
-  // see its own doc comment.
   drawPausedScrim();
+  withEntityClip(() => { drawPaused(); });
 
-  withEntityClip(() => {
-    drawPaused();
-  });
-
-  ctx.restore();  // undo shake
+  ctx.restore();
 
   drawRotatePrompt();
+}
+
+/** A plain full-screen message for when the lake cannot be drawn. */
+function drawNotice(title: string, ...lines: string[]): void {
+  ctx.fillStyle = "#05080f";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(view.scale, 0, 0, view.scale, view.offX, view.offY);
+  text(title, CONFIG.VW / 2, 330, 40, "#ffffff", "center", 800);
+  lines.forEach((l, i) => text(l, CONFIG.VW / 2, 376 + i * 32, 22, "rgba(207,233,255,0.8)", "center", 500));
 }

@@ -226,7 +226,7 @@ export const SPECIES: Species[] = [
     weight:[0.9, 4.2], ptsPerKg:22, length:60, color:"#f2d06b", accent:"#8a6c1f", speed:44,
     depth:[400, 540], range:[0.32, 1.0], bitePower:0.62,
     zoneWidth:0.26, zoneSpeed:0.165, pull:1.00, grip:1.00, lungeEvery:3.0,
-    trait:"inflate", tier:"Tricky", junk:false, location:"reef", points:0, visualScale:1.1 },
+    trait:"inflate", tier:"Tricky", junk:false, location:"reef", points:0 },
   { id:"boxjelly", name:"Box Jellyfish", shape:"jelly", rarity:7,
     weight:[0.5, 2.0], ptsPerKg:26, length:46, color:"#c9f2e8", accent:"#5fb89e", speed:30,
     depth:[400, 600], range:[0.34, 1.0], bitePower:0.60,
@@ -256,17 +256,17 @@ export const SPECIES: Species[] = [
     weight:[20, 70], ptsPerKg:3.4, length:130, color:"#7a8a6a", accent:"#3a4530", speed:118,
     depth:[440, 630], range:[0.50, 1.0], bitePower:0.44,
     zoneWidth:0.205, zoneSpeed:0.208, pull:0.78, grip:1.14, lungeEvery:2.2,
-    trait:"lunge", tier:"Tough", junk:false, location:"reef", points:0, visualScale:1.25 },
+    trait:"lunge", tier:"Tough", junk:false, location:"reef", points:0 },
   { id:"marlin", name:"Blue Marlin", shape:"marlin", rarity:4,
     weight:[35, 120], ptsPerKg:2.4, length:118, color:"#4d8fd6", accent:"#123b6b", speed:132,
     depth:[430, 610], range:[0.58, 1.0], bitePower:0.40,
     zoneWidth:0.200, zoneSpeed:0.210, pull:0.78, grip:1.12, lungeEvery:2.3,
-    trait:"lunge", tier:"Brutal", junk:false, location:"channel", points:0, visualScale:1.2 },
+    trait:"lunge", tier:"Brutal", junk:false, location:"channel", points:0 },
   { id:"ray", name:"Manta Ray", shape:"ray", rarity:3,
     weight:[60, 220], ptsPerKg:1.6, length:134, color:"#3f4f6b", accent:"#e6eef8", speed:74,
     depth:[500, 670], range:[0.50, 1.0], bitePower:0.42,
     zoneWidth:0.195, zoneSpeed:0.215, pull:0.74, grip:1.14, lungeEvery:2.2,
-    trait:"glide", tier:"Brutal", junk:false, location:"channel", points:0, visualScale:1.1 },
+    trait:"glide", tier:"Brutal", junk:false, location:"channel", points:0 },
   { id:"angler", name:"Lantern Angler", shape:"angler", rarity:2.5,
     weight:[6, 26], ptsPerKg:16, length:96, color:"#3f5b6b", accent:"#a8f0d8", speed:38,
     depth:[600, 690], range:[0.62, 1.0], bitePower:0.34,
@@ -678,7 +678,7 @@ export const SHARK_DRIVE_BASE = 0.95, SHARK_DRIVE_AMP = 0.08;
 // Subtle, species-scoped idle animation layered on top of the shared body
 // wobble every fish already has, only while roaming (mood "roam") — see the
 // `isRoam`-gated lines inside updateFish()'s per-shape drive block, update.ts,
-// and the matching reads in drawCreature()/drawShadow(), render-creatures.ts.
+// and the matching reads in three/creatures.ts.
 export const CRAB_DANCE_CHANCE = 0.06;        // chance/sec a roaming crab starts a shuffle step
 export const CRAB_DANCE_DURATION = 0.6;       // seconds a shuffle step lasts
 export const CRAB_DANCE_AMP = 5;              // sideways shuffle distance, px
@@ -693,7 +693,7 @@ export const JELLY_IDLE_SPIN_RATE = 0.35;     // slow ambient bell rotation whil
 // flinch — a visual beat distinct from the sustained bolt-away steering that
 // TURN_RATE_SPOOKED/PITCH_SPOOKED already drive. See the two mood="spooked"
 // transitions inside jig(), update.ts, and idleFlinchK()/its use in
-// drawCreature()/drawShadow(), render-creatures.ts.
+// three/creatures.ts.
 export const SPOOK_FLINCH_DURATION = 0.22;    // seconds the flinch pose lasts, decaying from 1 to 0
 export const SPOOK_FLINCH_SCALE = 0.22;       // squash/stretch magnitude at the flinch's peak
 
@@ -738,8 +738,8 @@ export const SHAKE_LUNGE_MAG = 6;         // starting offset, virtual px
 export const SHAKE_DECAY = 30;            // px/sec the offset falls by
 
 /* ------------------------- ROD & LINE TENSION FX -------------------------- */
-// The rod tip and the line both react to fight tension — see render-scene.ts's
-// getRodTip() (bend) and render-creatures.ts's drawLineAndHook() (vibration).
+// The rod tip and the line both react to fight tension — see
+// rod.ts's getRodTip() (bend) and render-creatures.ts's drawLineAndHook() (vibration).
 // state.rodBend is the only smoothed value; strain itself already eases via
 // STRAIN_RATE/STRAIN_RECOVER above, so the vibration amplitude reads it directly.
 
@@ -830,7 +830,7 @@ export const ACHIEVEMENTS: Achievement[] = [
 /* Cosmetic-only rod/line color unlocks, each tied to one achievement above —
    picking one changes nothing about how a round plays, just how the rod and
    line look while fishing (the two hardcoded strokeStyle sites this replaces:
-   drawDock(), render-scene.ts, and drawLineAndHook(), render-creatures.ts).
+   three/dock.ts, and drawLineAndHook(), render-creatures.ts).
    ROD_COSMETICS[0] is the always-available neutral default (achievementId:
    null), reusing the original hardcoded colors exactly, so every save — even
    one with nothing unlocked — has a valid pick. Six trophy picks chosen for
@@ -858,7 +858,7 @@ export const ROD_COSMETICS: RodCosmetic[] = [
     falling back to the neutral default (ROD_COSMETICS[0]) if the id doesn't
     match anything — the same "never trust a stored id blindly" spirit as
     loadSave()'s field-by-field validation (storage.ts), just reusable at
-    render time too, where drawDock()/drawLineAndHook() call it every frame. */
+    render time too, where three/dock.ts and drawLineAndHook() call it every frame. */
 export function currentRodCosmetic(id: string): RodCosmetic {
   return ROD_COSMETICS.find(c => c.id === id) || ROD_COSMETICS[0]!;
 }
@@ -938,67 +938,7 @@ export const CHALLENGES: Challenge[] = [
     test: s => s.rounds >= 3 }
 ];
 
-/* ------------------------- SKY & WATER ATMOSPHERE FX ---------------------- */
-// Stars, drifting clouds, the lakebed's caustic shimmer, and surface ripple
-// rings. All animated off state.time — see drawSky()/drawWater() and their
-// helpers in render-scene.ts, and the ring branch of Particle handling in
-// update.ts/render-hud.ts. Positions for stars/clouds/caustics are rolled
-// once (placeStars()/placeClouds()/placeCaustics(), render-scene.ts) from the
-// seeded RNG, same placed-once pattern as plantLakebed().
-
-// Stars — fade in with the night portion of dayNight(), never a hard cutoff.
-export const STAR_COUNT = 46;
-export const STAR_MIN_R = 0.6;
-export const STAR_MAX_R = 1.7;
-export const STAR_TWINKLE_SPEED = 1.6;    // rad/sec phase advance per star
-export const STAR_TWINKLE_DEPTH = 0.6;    // how far brightness swings around its base
-
-// Clouds — slow parallax drift, tinted from the current sky-blend colour so
-// they read as part of the mood rather than pasted on top of it.
-export const CLOUD_COUNT = 3;
-export const CLOUD_SPEED_MIN = 5;         // px/sec drift, virtual units
-export const CLOUD_SPEED_MAX = 11;
-export const CLOUD_Y_MIN = 36;
-export const CLOUD_Y_MAX = 132;
-export const CLOUD_SCALE_MIN = 0.8;
-export const CLOUD_SCALE_MAX = 1.6;
-export const CLOUD_ALPHA = 0.30;
-export const CLOUD_TINT_MIX = 0.6;        // how far toward white the sky-mood colour is mixed
-
-// Caustic shimmer — thin bright streaks drifting across the lakebed, clipped
-// to its shape, dimmed by nightT the same way the bed colour itself darkens.
-export const CAUSTIC_COUNT = 10;
-export const CAUSTIC_SPEED = 18;          // px/sec horizontal drift
-export const CAUSTIC_ALPHA = 0.16;        // peak opacity before night-dimming
-export const CAUSTIC_NIGHT_DIM = 0.85;    // fraction of alpha removed at full night
-export const CAUSTIC_FLICKER_SPEED = 2.2; // rad/sec shimmer flicker
-
-// Wave bands (add-water-wave-bands) — a handful of soft undulating,
-// horizontally-drifting bands layered over the water body higher up than
-// the caustics (which stay pinned to the lakebed). Kept subtle: this is a
-// shimmer layer, not the visual focus, and it sits in the same depth range
-// as the jig/float/fish.
-export const WAVE_BAND_COUNT = 4;
-export const WAVE_BAND_ALPHA = 0.05;       // peak stroke opacity
-export const WAVE_BAND_AMP_MIN = 5;        // px, vertical undulation amplitude
-export const WAVE_BAND_AMP_MAX = 11;
-export const WAVE_BAND_WAVELEN_MIN = 220;  // px, along-x sine wavelength
-export const WAVE_BAND_WAVELEN_MAX = 420;
-export const WAVE_BAND_DRIFT_MIN = 10;     // px/sec horizontal drift
-export const WAVE_BAND_DRIFT_MAX = 26;
-export const WAVE_BAND_Y_MARGIN = 12;      // px kept clear at the very top edge
-
-// Rain — light streaks fading in/out with a storm (state.rainAlpha, see
-// state.ts's isStorm() and update.ts's tickWeather()). Positions rolled once
-// by placeRain(), same placed-once pattern as stars/clouds/caustics above.
-export const RAIN_COUNT = 90;
-export const RAIN_SPEED_MIN = 520;        // px/sec fall speed, virtual units
-export const RAIN_SPEED_MAX = 760;
-export const RAIN_LEN_MIN = 14;
-export const RAIN_LEN_MAX = 24;
-export const RAIN_SLANT = 5;              // px sideways drift per streak length, gives it a wind angle
-export const RAIN_ALPHA = 0.32;           // peak opacity at full storm intensity — light rain, not a screen effect
-
+/* ------------------------------ SURFACE FX -------------------------------- */
 // Surface ripple rings — fired alongside addSplash() wherever something
 // breaks the surface (see spawn.ts's addRipple(), update.ts's call sites).
 export const RIPPLE_RING_COUNT = 2;       // concentric rings per splash
@@ -1025,7 +965,7 @@ export const JUNK_SPLASH_COUNT = 5;       // a boot or a can barely disturbs the
 export const JUNK_SPLASH_POWER = 55;      // ...compared to CONFIG's real-catch numbers above
 
 /* ------------------------- ANGLER IDLE ANIMATION -------------------------- */
-// The dock figure's slow standing sway — see drawAngler() in render-scene.ts.
+// The dock figure's slow standing sway — see three/dock.ts.
 // Same "slow ambient drift" scale as JELLY_IDLE_SPIN_RATE/PUFFER_IDLE_PUFF_FREQ
 // above, just much smaller in amplitude since it's a whole figure, not a fin.
 export const ANGLER_IDLE_SWAY_RATE = 0.35; // rad/s phase advance for the weight-shift sway

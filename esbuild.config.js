@@ -31,7 +31,8 @@ const options = {
   target: "es2020",
   platform: "browser",
   sourcemap: false,
-  legalComments: "none",
+  minify: true,          // three.js is most of the bundle
+  legalComments: "eof",  // keeps three.js's MIT notice in the shipped file
   logLevel: "info",
   plugins: [
     {

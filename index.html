@@ -16,7 +16,10 @@
     color: #e8eef7;
     font-family: ui-sans-serif, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
-  #game {
+  #world, #game {
+    position: fixed;
+    top: 0;
+    left: 0;
     display: block;
     width: 100vw;
     height: 100vh;
@@ -29,7 +32,8 @@
 </head>
 <body>
 <div id="safe-area-probe" style="position:fixed;top:0;left:0;width:0;height:0;padding-top:env(safe-area-inset-top);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);visibility:hidden;pointer-events:none;"></div>
+<canvas id="world"></canvas>
 <canvas id="game"></canvas>
-<script src="js/game.js?v=1787559241218"></script>
+<script src="js/game.js?v=1797960497214"></script>
 </body>
 </html>

@@ -58,6 +58,13 @@ This was adopted deliberately: the alternative was hand-drawing weed beds that
 were visibly worse, and the rejected option — sprite sheets for the fish — would
 have cost the swimming animation, the weight-scaled sizing and the shadow system.
 
+**Amendment (v2.0.0)**: three.js (MIT) is the one permitted runtime library. It is
+bundled into the committed `js/game.js` with its licence notice, pinned by
+`package-lock.json`, and never loaded from a CDN. The lake is drawn in 3D with it;
+HUD, menus and input stay Canvas 2D. Every model, creatures and scenery alike, is
+built in code, so the ban on image, model and audio files stands without
+exception. Any further library needs its own amendment.
+
 ### III. Playable in Sixty Seconds
 A first-time player MUST be able to understand the goal and complete a full
 catch attempt within one minute, with on-screen instruction only — no manual,
@@ -88,7 +95,8 @@ script; it never described the source.
 
 - Language: TypeScript (source, under `src/`) compiled to HTML5 + CSS + plain
   JavaScript (runtime, `index.html` + `js/game.js`), ES2020 target, no polyfills.
-- Rendering: single `<canvas>` element, Canvas 2D context, `requestAnimationFrame`.
+- Rendering: a WebGL 2 `<canvas>` for the lake under a Canvas 2D one for HUD and
+  input, both driven by one `requestAnimationFrame` loop.
 - Audio: Web Audio API oscillators, created lazily on first user gesture.
 - Persistence: `localStorage` only, with all reads/writes wrapped in try/catch so
   the game still runs when storage is blocked (private browsing, `file://` policy).
@@ -123,7 +131,7 @@ Any plan that violates a principle MUST record the violation and its justificati
 in the plan's Complexity Tracking section, or be revised to comply. Amendments
 require editing this file, bumping the version below, and noting the change in the
 affected plan. Reviews verify: the artifact still opens from disk with zero
-install, no runtime dependencies, no console errors, `tsc` clean, delta-time
+install, no runtime downloads, no console errors, `tsc` clean, delta-time
 simulation.
 
-**Version**: 1.3.0 | **Ratified**: 2026-08-04 | **Last Amended**: 2026-08-07
+**Version**: 2.0.0 | **Ratified**: 2026-08-04 | **Last Amended**: 2026-12-22

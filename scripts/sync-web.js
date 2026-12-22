@@ -1,7 +1,7 @@
 // Populates www/ — the folder Capacitor's `cap sync` copies into the native
 // iOS/Android projects — from the real build output. Not a build step itself:
 // run `npm run build` first so js/game.js is current, then this just copies
-// the three things a native shell needs (index.html, js/, assets/) into a
+// the two things a native shell needs (index.html, js/) into a
 // dedicated directory, instead of pointing Capacitor at the repo root (which
 // would bundle node_modules/, .git/, openspec/, and every .ts source file
 // into the shipped app).
@@ -25,6 +25,5 @@ fs.rmSync(wwwDir, { recursive: true, force: true });
 fs.mkdirSync(wwwDir, { recursive: true });
 fs.copyFileSync(path.join(root, "index.html"), path.join(wwwDir, "index.html"));
 copyDir(path.join(root, "js"), path.join(wwwDir, "js"));
-copyDir(path.join(root, "assets"), path.join(wwwDir, "assets"));
 
-console.log("www/ synced from index.html, js/, assets/");
+console.log("www/ synced from index.html, js/");

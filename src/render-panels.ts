@@ -1,4 +1,4 @@
-import { ctx, font, text, roundRect, tierColor, worldBounds, fitFontSize } from "./render-scene";
+import { ctx, font, text, roundRect, tierColor, fillScreen, fitFontSize } from "./render-scene";
 import { wrapToWidth } from "./render-hud";
 import {
   CONFIG, UPGRADES, SKILLS, BAITS, MAX_LEVEL, SKILL_MAX_LEVEL, ACHIEVEMENTS, fmtKg,
@@ -315,12 +315,10 @@ export function drawTitleScrim(): void {
   if (state.phase !== "ready") return;
   const enterE = clamp(state.titleEnterT / TITLE_ENTER_DURATION, 0, 1);
   const enter = enterE * enterE * (3 - 2 * enterE);
-  const wb = worldBounds();
   ctx.save();
   ctx.globalAlpha = enter;
-  ctx.fillStyle = state.location === "reef" ? "rgba(4, 16, 13, 0.72)"
-                 : state.location === "channel" ? "rgba(3, 8, 24, 0.72)" : "rgba(3, 10, 20, 0.72)";
-  ctx.fillRect(wb.left, 0, wb.width, CONFIG.VH);
+  fillScreen(state.location === "reef" ? "rgba(4, 16, 13, 0.42)"
+                 : state.location === "channel" ? "rgba(3, 8, 24, 0.42)" : "rgba(3, 10, 20, 0.42)");
   ctx.restore();
 }
 
@@ -518,9 +516,7 @@ export function shopBackRect(): { x: number; y: number; w: number; h: number } {
    animation to replicate here, unlike the title screen. */
 export function drawShopScrim(): void {
   if (state.phase !== "shop") return;
-  const wb = worldBounds();
-  ctx.fillStyle = "rgba(3, 10, 20, 0.86)";
-  ctx.fillRect(wb.left, 0, wb.width, CONFIG.VH);
+  fillScreen("rgba(3, 10, 20, 0.86)");
 }
 
 export function drawShop(): void {
@@ -789,14 +785,12 @@ export function drawShop(): void {
    H key has no phase restriction, unlike Settings), so — same lesson as
    drawLogbookScrim() — this has to be called from render() AFTER all normal
    phase content (HUD, dock, title, etc.) has drawn, not grouped with the
-   early drawSky()/drawTitleScrim()/drawShopScrim() calls, or that content
+   early drawTitleScrim()/drawShopScrim() calls, or that content
    would draw on top of this and poke through. */
 export function drawHelpScrim(): void {
   if (!state.helpOpen) return;
-  const wb = worldBounds();
-  ctx.fillStyle = "#04090f";                 // opaque: a full reference screen, not a HUD
+  fillScreen("#04090f");                 // opaque: a full reference screen, not a HUD
                                              // — at 0.86 the title type bled through
-  ctx.fillRect(wb.left, 0, wb.width, CONFIG.VH);
 }
 
 export function drawHelp(): void {
@@ -955,13 +949,11 @@ function drawSettingsRowLabel(row: number, head: string, blurb: string, maxBlurb
    not the simpler one drawTitleScrim()/drawShopScrim() are in. */
 export function drawSettingsScrim(): void {
   if (!state.settingsOpen) return;
-  const wb = worldBounds();
   // Translucent wash + an opaque card on top — same visual language as
   // drawGameOver() (render.ts), reused here instead of drawHelp()'s flat
   // opaque full-screen treatment, so a short options list reads as one
   // deliberate card instead of floating loose on an empty screen.
-  ctx.fillStyle = "rgba(3, 10, 20, 0.76)";
-  ctx.fillRect(wb.left, 0, wb.width, CONFIG.VH);
+  fillScreen("rgba(3, 10, 20, 0.76)");
 }
 
 export function drawSettings(): void {
