@@ -41,12 +41,19 @@ import type { Fish, RoamingFish, Reel, Species, Mood } from "./types";
 
 const isMood = (m: Mood, target: Mood): boolean => m === target;
 
+/** Swings the lure back to where it hangs from the rod between casts. */
+function hangLure(dt: number): void {
+  const h = state.hook, k = Math.min(1, dt * 5);
+  h.x = lerp(h.x, CONFIG.ROD_X, k);
+  h.y = lerp(h.y, CONFIG.WATER_TOP - 40, k);
+}
+
 export function startRound(): void {
   const r = state.round;
   r.timeLeft = CONFIG.ROUND_SECONDS;
   r.score = 0; r.catches = []; r.endPending = false; r.started = true; r.combo = 0;
   state.newRecord = false;
-  state.hook.x = 640; state.hook.y = CONFIG.WATER_TOP - 40;
+  state.hook.x = CONFIG.ROD_X; state.hook.y = CONFIG.WATER_TOP - 40;
   state.hook.targetX = 640; state.hook.targetY = CONFIG.DEFAULT_DEPTH;
   state.hook.fish = null; state.hook.cooldown = 0; state.hook.jigT = 0;
   state.reel = null; state.banner = null; state.ink = 0;
@@ -763,6 +770,7 @@ export function update(dt: number): void {
 
   switch (state.phase) {
     case "aiming": {
+      hangLure(dt);
       // Power sweeps up and back down; release at the distance you want.
       if (input.pressed) {
         state.cast.power += state.cast.dir * CONFIG.CHARGE_SPEED * dt;
@@ -905,8 +913,7 @@ export function update(dt: number): void {
 
     case "resolving": {
       state.banner!.t += dt;
-      h.y = lerp(h.y, CONFIG.WATER_TOP - 40, Math.min(1, dt * 5));
-      h.x = lerp(h.x, CONFIG.ROD_X, Math.min(1, dt * 5));
+      hangLure(dt);
       consumePress(); consumeRelease();
       if (state.banner!.t >= CONFIG.BANNER_SECONDS) {
         state.banner = null;
