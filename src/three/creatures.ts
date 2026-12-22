@@ -27,7 +27,7 @@ export const creatureLength = (s: AnySpecies, sizeT: number): number => s.length
 
 /** How far a model leans to show its best side. */
 export function displayRoll(s: AnySpecies): number {
-  return s.shape === "ray" ? 0.85 : s.shape === "squid" ? 0.35 : 0.08;
+  return s.shape === "ray" ? 0.85 : s.id === "hammer" ? 0.55 : s.shape === "squid" ? 0.35 : 0.08;
 }
 export const facesViewer = (s: AnySpecies): boolean => FRONTAL.has(s.id);
 

@@ -48,14 +48,16 @@ export class GeoBuilder {
 
     const tri = [new Vector3(), new Vector3(), new Vector3()];
     const center = new Vector3(), c = new Color();
+    // Lofted bodies are painted a whole panel (two triangles) at a time, so
+    // stripes and bellies get clean edges.
+    const panel = source.userData.panels ? 6 : 3;
     for (let i = 0; i + 2 < p.count; i += 3) {
-      center.set(0, 0, 0);
-      for (let k = 0; k < 3; k++) {
-        tri[k]!.fromBufferAttribute(p, i + k).applyMatrix4(m);
-        center.add(tri[k]!);
+      for (let k = 0; k < 3; k++) tri[k]!.fromBufferAttribute(p, i + k).applyMatrix4(m);
+      if (i % panel === 0) {
+        center.set(0, 0, 0);
+        for (let k = 0; k < panel; k++) center.add(new Vector3().fromBufferAttribute(p, i + k).applyMatrix4(m));
+        c.set(typeof paint === "string" ? paint : paint(center.multiplyScalar(1 / panel)));
       }
-      center.multiplyScalar(1 / 3);
-      c.set(typeof paint === "string" ? paint : paint(center));
       for (const v of tri) {
         this.pos.push(v.x, v.y, v.z);
         this.col.push(c.r, c.g, c.b);
@@ -115,7 +117,9 @@ export function loft(stations: Station[], sides = 8): BufferGeometry {
       out.push(...mid, ...(flip ? p : q), ...(flip ? q : p));
     }
   }
-  return fromTriangles(out);
+  const g = fromTriangles(out);
+  g.userData.panels = true;
+  return g;
 }
 
 /** A tapering tube through points. */

@@ -29,16 +29,20 @@ interface FishOptions {
   /** Body outline: `blunt` pushes the deepest point toward the head. */
   blunt?: number; tail?: "fork" | "fan" | "point"; tailSize?: number;
   dorsal?: "sail" | "low" | "ribbon"; pattern?: (t: number, c: Vector3, base: string) => string;
+  /** Eel-shaped: the same thickness nearly all the way along. */
+  long?: boolean;
   eye?: number; extra?: (b: GeoBuilder, mv: (v: Vector3) => V3) => void;
 }
 
 function fish(s: AnySpecies, o: FishOptions): BufferGeometry {
   const b = new GeoBuilder(), mv = swim(o.amp ?? 0.16);
   const back = o.back ?? dark(s.color, 0.18), belly = o.belly ?? light(s.color, 0.5), fin = o.fin ?? s.accent;
-  const x0 = -0.30, x1 = 0.5, n = 10, H = o.height / 2, W = o.width / 2, e = o.blunt ?? 0.62;
-  const profile = (t: number) => Math.pow(Math.sin(Math.PI * Math.pow(clamp(t, 0.015, 0.985), e)), 0.75);
+  const x0 = -0.30, x1 = 0.5, n = 15, H = o.height / 2, W = o.width / 2, e = o.blunt ?? 1.3;
+  const profile = (t: number) => o.long
+    ? Math.min(1, 0.25 + t * 2.4, 0.42 + (1 - t) * 4.5)
+    : Math.pow(Math.sin(Math.PI * Math.pow(clamp(t, 0.02, 0.98), e)), 0.68);
   const stations: Station[] = Array.from({ length: n + 1 }, (_, i) => {
-    const t = i / n, p = Math.max(profile(t), t < 0.5 ? 0.2 : 0.1);
+    const t = i / n, p = Math.max(profile(t), t < 0.5 ? 0.24 : 0.16);
     return { x: x0 + (x1 - x0) * t, up: H * p, down: H * p * 0.95, side: W * p };
   });
   const paint: Paint = (c) => {
@@ -50,7 +54,7 @@ function fish(s: AnySpecies, o: FishOptions): BufferGeometry {
 
   const ts = o.tailSize ?? 1, th = Math.max(0.12, o.height * 0.55) * ts, tx = x0 + 0.03;
   if (o.tail === "fan") b.fan([[tx, 0, 0], [tx - 0.10, th, 0], [tx - 0.20, th * 0.72, 0], [tx - 0.225, 0, 0], [tx - 0.20, -th * 0.72, 0], [tx - 0.10, -th, 0]], fin, { move: mv });
-  else if (o.tail === "point") b.fan([[tx + 0.05, H * 0.3, 0], [tx - 0.23, 0, 0], [tx + 0.05, -H * 0.3, 0]], fin, { move: mv });
+  else if (o.tail === "point") b.fan([[tx + 0.05, H * 0.3, 0], [tx - 0.21, 0, 0], [tx + 0.05, -H * 0.3, 0]], fin, { move: mv });
   else {
     b.fan([[tx, 0.02, 0], [tx - 0.21, th, 0], [tx - 0.12, 0, 0]], fin, { move: mv });
     b.fan([[tx, -0.02, 0], [tx - 0.12, 0, 0], [tx - 0.21, -th, 0]], dark(fin, 0.12), { move: mv });
@@ -58,12 +62,12 @@ function fish(s: AnySpecies, o: FishOptions): BufferGeometry {
 
   const d = o.dorsal ?? "sail";
   if (d === "ribbon") {
-    b.fan([[0.24, H * 0.7, 0], [0.12, H * 1.9, 0], [-0.10, H * 1.9, 0], [x0, H * 0.9, 0], [x0, 0, 0]], fin, { move: mv });
-    b.fan([[0.02, -H * 0.7, 0], [-0.10, -H * 1.7, 0], [x0, -H * 0.9, 0], [x0, 0, 0]], dark(fin, 0.1), { move: mv });
+    b.fan([[0.26, H * 0.8, 0], [0.18, H * 1.55, 0], [-0.10, H * 1.7, 0], [x0, H * 1.0, 0], [x0, 0, 0]], fin, { move: mv });
+    b.fan([[0.02, -H * 0.8, 0], [-0.08, -H * 1.45, 0], [x0, -H * 0.9, 0], [x0, 0, 0]], dark(fin, 0.1), { move: mv });
   } else {
     const k = d === "sail" ? 1 : 0.55;
-    b.fan([[0.20, H * 0.80, 0], [0.09, H * (0.95 + 0.62 * k), 0], [-0.08, H * (0.90 + 0.45 * k), 0], [-0.20, H * 0.55, 0], [0, H * 0.4, 0]], fin, { move: mv });
-    b.fan([[0.0, -H * 0.85, 0], [-0.09, -H * (0.9 + 0.5 * k), 0], [-0.19, -H * 0.5, 0]], dark(fin, 0.1), { move: mv });
+    b.fan([[0.20, H * 0.80, 0], [0.09, H * (0.95 + 0.62 * k), 0], [-0.08, H * (0.90 + 0.45 * k), 0], [-0.21, H * 0.36, 0], [0, H * 0.3, 0]], fin, { move: mv });
+    b.fan([[0.0, -H * 0.85, 0], [-0.09, -H * (0.9 + 0.5 * k), 0], [-0.20, -H * 0.32, 0], [-0.05, -H * 0.3, 0]], dark(fin, 0.1), { move: mv });
   }
   for (const side of [-1, 1]) {
     b.fan([[0.19, -H * 0.12, side * W * 0.92], [0.05, -H * 0.05, side * (W + 0.09)], [0.03, -H * 0.55, side * (W + 0.08)], [0.13, -H * 0.42, side * W * 0.9]],
@@ -104,9 +108,9 @@ function shark(s: AnySpecies, o: SharkOptions): BufferGeometry {
     for (let i = 0; i < 4; i++) b.add(new BoxGeometry(0.005, H * 0.62, 0.004), dark(s.color, 0.55), { at: [0.225 + i * 0.022, 0.0, k * W * (0.985 - i * 0.035)], rot: [0, 0, -0.18] });
   }
   if (o.hammer) {
-    b.add(loft([{ x: -0.15, up: 0.017, down: 0.014, side: 0.03 }, { x: 0, up: 0.03, down: 0.025, side: 0.044 }, { x: 0.15, up: 0.017, down: 0.014, side: 0.03 }], 8),
+    b.add(loft([{ x: -0.19, up: 0.018, down: 0.014, side: 0.036 }, { x: 0, up: 0.034, down: 0.026, side: 0.052 }, { x: 0.19, up: 0.018, down: 0.014, side: 0.036 }], 8),
           (c) => (c.y < -0.004 ? belly : s.color), { at: [0.455, 0.012, 0], rot: [0, Math.PI / 2, 0] });
-    for (const k of [-1, 1]) b.add(new SphereGeometry(0.017, 7, 5), "#0d1118", { at: [0.465, 0.015, k * 0.152] });
+    for (const k of [-1, 1]) b.add(new SphereGeometry(0.017, 7, 5), "#0d1118", { at: [0.465, 0.015, k * 0.192] });
   } else eyes(b, 0.375, H * 0.24, W * 0.60, 0.0135, 0, o.glow ?? "#dfe7ec");
   if (o.teeth) {
     b.add(new BoxGeometry(0.10, 0.012, W * 1.0), "#5a1c24", { at: [0.392, -H * 0.36, 0], rot: [0, 0, 0.14] });
@@ -215,8 +219,8 @@ function squid(s: AnySpecies, kind: Mollusc, glow = false): BufferGeometry {
           { move: (v) => [0, 0, Math.pow(clamp((neck - v.x) / reach, 0, 1.2), 1.4) * 0.055], extra: glow ? (v) => [0, clamp((neck - v.x) / reach, 0, 1)] : [0, 0] });
   }
   if (glow) for (let i = 0; i < 6; i++) for (const k of [-1, 1]) b.add(new SphereGeometry(0.011, 5, 4), "#e0c6ff", { at: [0.02 + i * 0.065, 0.015, k * (0.103 - Math.max(0, i - 2) * 0.018)], extra: [0, 1.6] });
-  const ex = kind === "octopus" ? 0.12 : neck - 0.02;
-  eyes(b, ex, kind === "octopus" ? 0.105 : 0.015, kind === "octopus" ? 0.095 : 0.075, 0.032);
+  const ex = kind === "octopus" ? 0.09 : neck - 0.02;
+  eyes(b, ex, kind === "octopus" ? 0.10 : 0.015, kind === "octopus" ? 0.145 : 0.075, 0.034);
   return b.build();
 }
 
@@ -264,7 +268,7 @@ function jelly(s: AnySpecies, box: boolean): BufferGeometry {
 
 function crab(s: AnySpecies): BufferGeometry {
   const b = new GeoBuilder();
-  b.add(loft([{ x: -0.27, up: 0.03, down: 0.04, side: 0.09 }, { x: -0.15, up: 0.11, down: 0.07, side: 0.18 }, { x: 0.15, up: 0.11, down: 0.07, side: 0.18 }, { x: 0.27, up: 0.03, down: 0.04, side: 0.09 }], 9),
+  b.add(loft([{ x: -0.27, up: 0.03, down: 0.04, side: 0.09 }, { x: -0.15, up: 0.15, down: 0.08, side: 0.18 }, { x: 0.15, up: 0.15, down: 0.08, side: 0.18 }, { x: 0.27, up: 0.03, down: 0.04, side: 0.09 }], 9),
         (c) => (c.y < -0.02 ? light(s.color, 0.45) : c.y > 0.07 ? light(s.color, 0.12) : s.color));
   for (const k of [-1, 1]) {
     for (let i = 0; i < 3; i++) {
@@ -341,14 +345,14 @@ const BUILD: Record<string, (s: AnySpecies) => BufferGeometry> = {
   trout: (s) => fish(s, { height: 0.25, width: 0.14, back: "#57866f", belly: "#f4ead8", fin: "#c98a6a", pattern: (t, c, b) => (Math.abs(c.y) < 0.035 ? s.accent : c.y > 0.05 && Math.sin(t * 60 + c.y * 90) > 0.6 ? "#2d4a3f" : b) }),
   bluegill: (s) => fish(s, { height: 0.42, width: 0.15, back: "#2c5a78", belly: "#f2a04a", fin: "#2c5a78", tail: "fan", tailSize: 0.8, pattern: (t, c, b) => (c.y > -0.05 && Math.sin(t * 40) > 0.55 ? "#3a7598" : t > 0.66 && t < 0.72 && c.y > 0 ? "#15202a" : b) }),
   damsel: (s) => fish(s, { height: 0.38, width: 0.15, back: "#1c54b8", belly: "#5fb0ff", fin: "#ffd23f", tailSize: 0.8, pattern: (t, _c, b) => (t < 0.16 ? "#ffd23f" : b) }),
-  napoleon: (s) => fish(s, { height: 0.40, width: 0.20, blunt: 0.95, back: "#2c5f78", belly: "#8fd0c0", fin: "#2f8f8a", tail: "fan", tailSize: 0.7, dorsal: "low",
+  napoleon: (s) => fish(s, { height: 0.40, width: 0.20, blunt: 1.7, back: "#2c5f78", belly: "#8fd0c0", fin: "#2f8f8a", tail: "fan", tailSize: 0.7, dorsal: "low",
     pattern: (t, c, b) => (t > 0.76 && Math.sin(c.y * 90 + c.x * 50) > 0.3 ? s.accent : Math.sin(t * 44) * Math.cos(c.y * 40) > 0.6 ? "#69c0b0" : b),
-    extra: (b) => { b.add(new IcosahedronGeometry(1, 1), "#3f8aa0", { at: [0.31, 0.155, 0], scale: [0.10, 0.075, 0.07] }); for (const k of [-0.022, 0.022]) b.add(new BoxGeometry(0.05, 0.03, 0.10), "#e8a088", { at: [0.475, k - 0.03, 0] }); } }),
-  eel: (s) => fish(s, { height: 0.11, width: 0.085, amp: 0.30, back: s.accent, belly: "#fff7b0", fin: s.accent, tail: "point", dorsal: "ribbon", eye: 0.015, pattern: (t, c, b) => (Math.sin(t * 40) > 0.75 && c.y < 0.03 ? "#fffbe0" : b),
-    extra: (b, mv) => { for (let i = 0; i < 7; i++) for (const k of [-1, 1]) b.add(new SphereGeometry(0.009, 5, 4), "#9ffcff", { at: [0.30 - i * 0.085, 0.005, k * 0.041], move: mv, extra: [0, 1.4] }); } }),
-  moray: (s) => fish(s, { height: 0.15, width: 0.10, amp: 0.28, back: "#2c4a2c", belly: "#a8b86a", fin: "#54713a", tail: "point", dorsal: "ribbon", eye: 0.017, pattern: (t, c, b) => (Math.sin(t * 52 + c.y * 30) * Math.cos(c.y * 80 + t * 21) > 0.25 ? "#d2c26a" : b),
+    extra: (b) => { b.add(new IcosahedronGeometry(1, 1), "#3f8aa0", { at: [0.30, 0.135, 0], scale: [0.14, 0.105, 0.075] }); for (const k of [-0.022, 0.022]) b.add(new BoxGeometry(0.05, 0.03, 0.10), "#e8a088", { at: [0.475, k - 0.03, 0] }); } }),
+  eel: (s) => fish(s, { height: 0.085, width: 0.07, long: true, amp: 0.30, back: s.accent, belly: "#fff7b0", fin: s.accent, tail: "point", dorsal: "ribbon", eye: 0.015, pattern: (t, c, b) => (Math.sin(t * 40) > 0.75 && c.y < 0.03 ? "#fffbe0" : b),
+    extra: (b, mv) => { for (let i = 0; i < 7; i++) for (const k of [-1, 1]) b.add(new SphereGeometry(0.009, 5, 4), "#9ffcff", { at: [0.30 - i * 0.085, 0.005, k * 0.034], move: mv, extra: [0, 1.4] }); } }),
+  moray: (s) => fish(s, { height: 0.125, width: 0.09, long: true, amp: 0.28, back: "#2c4a2c", belly: "#a8b86a", fin: "#54713a", tail: "point", dorsal: "ribbon", eye: 0.017, pattern: (t, c, b) => (Math.sin(t * 52 + c.y * 30) * Math.cos(c.y * 80 + t * 21) > 0.25 ? "#d2c26a" : b),
     extra: (b) => { b.add(new BoxGeometry(0.10, 0.012, 0.05), "#611f2a", { at: [0.445, -0.022, 0] }); for (let i = 0; i < 4; i++) for (const k of [-1, 1]) b.add(new ConeGeometry(0.005, 0.022, 3), "#ffffff", { at: [0.415 + i * 0.02, -0.012, k * 0.021], rot: [Math.PI, 0, 0] }); } }),
-  lantern_ghost: (s) => fish(s, { height: 0.28, width: 0.13, back: "#0d5c56", belly: "#0b3d44", fin: "#7ffff0", eye: 0.05, pattern: (t, _c, b) => (Math.sin(t * 30) > 0.8 ? "#8ffff2" : b),
+  lantern_ghost: (s) => fish(s, { height: 0.27, width: 0.14, back: "#0d5c56", belly: "#0b3d44", fin: "#7ffff0", eye: 0.05, pattern: (t, _c, b) => (Math.sin(t * 30) > 0.8 ? "#8ffff2" : b),
     extra: (b, mv) => { for (let i = 0; i < 8; i++) for (const k of [-1, 1]) b.add(new SphereGeometry(0.012, 5, 4), "#b8fff6", { at: [0.32 - i * 0.075, -0.05 + Math.abs(i - 3) * 0.008, k * (0.060 - Math.abs(i - 3) * 0.007)], move: mv, extra: [0, 2] }); } }),
   jelly: (s) => jelly(s, false), boxjelly: (s) => jelly(s, true),
   crab, hermitcrab: hermit, seastar,
