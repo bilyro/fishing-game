@@ -21,3 +21,21 @@ test("a display capped at 30 Hz gets its quality back", () => {
 test("a long stall is ignored", () => {
   const g = new QualityGovernor(); feed(g, () => 16.7, 3); g.sample(5000); feed(g, () => 16.7, 3); assert.equal(g.level, 0);
 });
+
+const run = (g: QualityGovernor, seconds: number, msAt: (level: number) => number) => {
+  for (let t = 0; t < seconds * 1000;) { const ms = msAt(g.level); g.sample(ms); t += ms; }
+};
+
+test("a busy start-up does not cost detail for good", () => {
+  const g = new QualityGovernor();
+  run(g, 12, (l) => 60 - l * 8);
+  assert.ok(g.level > 1);
+  run(g, 120, () => 16.7);
+  assert.equal(g.level, 0);
+});
+
+test("a level that proved too slow is not tried again", () => {
+  const g = new QualityGovernor(), seen: number[] = [];
+  run(g, 240, (l) => { if (seen[seen.length - 1] !== l) seen.push(l); return l < 2 ? 30 - l * 4 : 16; });
+  assert.deepEqual(seen, [0, 1, 2, 1, 2]);
+});
