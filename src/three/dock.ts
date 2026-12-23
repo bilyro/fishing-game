@@ -4,7 +4,7 @@ import {
 } from "three";
 import type { ShaderMaterial } from "three";
 import { ANGLER_IDLE_SWAY_AMP, ANGLER_IDLE_SWAY_RATE, CONFIG, currentRodCosmetic, TREASURE_SINK } from "../config";
-import { currentBait } from "../gear";
+import { baitTaken, currentBait } from "../gear";
 import { state } from "../state";
 import { clamp, lerp, mixHex } from "../util";
 import { getRodTip, LURE_HANG, LURE_RING, ROD_CTRL } from "../rod";
@@ -123,7 +123,7 @@ export class DockScene {
     const bait = currentBait().picture, pace = bait === "spinner" ? 9 : 4;
     this.bait.place(bait, frameAt(t * (h.jigT > 0 ? 16 : pace), ART[bait]!.n), toWorldX(idle ? CONFIG.ROD_X + 3 : h.x), toWorldY(idle ? LURE_HANG : h.y - LURE_RING), 0,
                     BAIT_SIZE, idle || state.phase === "aiming" ? -1 : 1, this.baitTilt + jig + Math.sin(t * 1.4) * 0.09);
-    if (h.fish) this.bait.mesh.visible = false;          // swallowed
+    if (baitTaken()) this.bait.mesh.visible = false;          // swallowed
     const sunk = state.round.chest;
     this.chest.mesh.visible = false;
     if (sunk) this.chest.place("chest", 0, toWorldX(sunk.x), toWorldY(chestY(sunk.t)), 0, CHEST_SIZE, 1, sunk.t < TREASURE_SINK ? Math.sin(sunk.t * 4) * 0.16 : 0);

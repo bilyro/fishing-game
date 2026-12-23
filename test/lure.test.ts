@@ -32,3 +32,19 @@ test("reeling all the way in brings the lure back to the rod", async () => {
   assert.equal(state.phase, "aiming");
   assert.ok(nearRod(state.hook), `${state.hook.x}, ${state.hook.y}`);
 });
+
+test("the bait stays in the fish's mouth until the catch has been shown", async () => {
+  const { SPECIES } = await import("../src/config");
+  const { baitTaken } = await import("../src/gear");
+  const { setPhase, state } = await import("../src/state");
+  const { loseFish, resolveCatch, startRound } = await import("../src/update");
+  const trout = SPECIES.find((s) => s.id === "trout")!;
+  startRound();
+  assert.equal(baitTaken(), false);
+  resolveCatch(trout, true, "Landed!", "", 69, 2.9, true, false, 4);
+  assert.equal(baitTaken(), true);
+  setPhase("aiming");
+  assert.equal(baitTaken(), false);
+  loseFish(trout, "Line snapped!", "", true);
+  assert.equal(baitTaken(), false);
+});

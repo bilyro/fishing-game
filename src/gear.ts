@@ -47,3 +47,6 @@ export function haulBonus(reel: Reel): number {
 // live shop levels — see config.ts's provideLiveLevelLookups comment for why
 // this indirection exists instead of a direct import.
 provideLiveLevelLookups(lvl, skillLevel);
+
+/** True while a fish has the bait in its mouth, from the bite until it has been shown off. */
+export const baitTaken = (): boolean => !!state.hook.fish || (state.phase === "resolving" && !!state.banner?.landed);

@@ -1,3 +1,4 @@
+import { baitTaken } from "./gear";
 import { ctx, sceneText } from "./render-scene";
 import {
   CONFIG, CHUM_RADIUS,
@@ -106,7 +107,7 @@ export function drawLineAndHook(): void {
   // Between rounds the line just hangs from the rod.
   const idle = state.phase === "ready" || state.phase === "shop" || state.phase === "over";
   const lineEndX = idle ? CONFIG.ROD_X + 3 : inWater ? floatX : h.x;
-  const lineEndY = idle ? LURE_HANG : inWater ? floatY : h.y - (h.fish ? 0 : LURE_RING);   // a hooked fish has it in its mouth
+  const lineEndY = idle ? LURE_HANG : inWater ? floatY : h.y - (baitTaken() ? 0 : LURE_RING);   // a hooked fish has it in its mouth
 
   // The rod tip itself may be bent by fight tension (state.rodBend, eased in
   // update.ts) — read the same live tip/tangent the rod is actually drawn
