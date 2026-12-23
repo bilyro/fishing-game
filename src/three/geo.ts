@@ -2,9 +2,7 @@ import { BufferAttribute, BufferGeometry, Color, Matrix4, Vector3 } from "three"
 
 /* --------------------------------- GEO -----------------------------------
    Builds one merged, vertex-coloured, flat-shaded mesh out of simple parts.
-   Extra per-vertex numbers tell the creature shader how each point moves:
-     move  = (swim wave, up/down flap, trailing curl)
-     extra = (how much it inflates, glow)                                   */
+   `move` says how far each point sways: the plant shader reads its x.       */
 
 /** Small private generator: scenery never touches the game's seeded RNG. */
 export function makeRandom(seed: number): (a?: number, b?: number) => number {
@@ -18,20 +16,17 @@ export function makeRandom(seed: number): (a?: number, b?: number) => number {
 }
 
 type V3 = [number, number, number];
-type V2 = [number, number];
 export type Paint = string | ((center: Vector3) => string);
 
 export interface PartOptions {
   at?: V3; rot?: V3; scale?: V3 | number;
   move?: (v: Vector3) => V3;
-  extra?: V2 | ((v: Vector3) => V2);
 }
 
 export class GeoBuilder {
   private pos: number[] = [];
   private col: number[] = [];
   private mov: number[] = [];
-  private ext: number[] = [];
 
   add(source: BufferGeometry, paint: Paint, o: PartOptions = {}): this {
     const g = source.index ? source.toNonIndexed() : source;
@@ -62,7 +57,6 @@ export class GeoBuilder {
         this.pos.push(v.x, v.y, v.z);
         this.col.push(c.r, c.g, c.b);
         this.mov.push(...(o.move ? o.move(v) : [0, 0, 0]));
-        this.ext.push(...(typeof o.extra === "function" ? o.extra(v) : o.extra ?? [0, 0]));
       }
     }
     source.dispose();
@@ -80,7 +74,6 @@ export class GeoBuilder {
     const g = fromTriangles(this.pos);
     g.setAttribute("color", new BufferAttribute(new Float32Array(this.col), 3));
     g.setAttribute("aMove", new BufferAttribute(new Float32Array(this.mov), 3));
-    g.setAttribute("aExtra", new BufferAttribute(new Float32Array(this.ext), 2));
     g.computeVertexNormals();
     g.computeBoundingBox();
     g.computeBoundingSphere();

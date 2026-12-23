@@ -8,36 +8,31 @@ import { state } from "./state";
 import { gear } from "./gear";
 import { getRodTip } from "./rod";
 import { clamp } from "./util";
-import { creatureThumb } from "./three/stage";
-import { THUMB_SPAN } from "./three/thumbs";
+import { drawPicture } from "./three/sprites";
 import type { CreatureDrawable } from "./types";
 
 /* ------------------------- CREATURES, 2D SIDE -----------------------------
-   The creatures themselves are 3D models (three/creatures.ts). What stays
+   The creatures in the lake are drawn by three/creatures.ts. What stays
    here is what sits on top of them: mood markers, the golden glow, the line,
    and the small pictures of creatures used by menus and the fight panel.   */
 
 /** A picture of a creature in a panel, `L` virtual units long. */
 export function drawCreature(f: CreatureDrawable, alpha: number, L: number): void {
-  drawPicture(f, alpha, L, true);
+  drawInPanel(f, alpha, L, true);
 }
 
 /** The pale stand-in for a creature the player has never landed. */
 export function drawUnknown(f: CreatureDrawable, alpha: number, L: number): void {
-  drawPicture(f, alpha, L, false);
+  drawInPanel(f, alpha, L, false);
 }
 
-function drawPicture(f: CreatureDrawable, alpha: number, L: number, known: boolean): void {
-  const w = L * THUMB_SPAN;
-  const shot = creatureThumb(known ? f.species : null, f.bodyPhase || 0, w * view.scale);
+function drawInPanel(f: CreatureDrawable, alpha: number, L: number, known: boolean): void {
   ctx.save();
   ctx.translate(f.x, f.y);
   if (f.golden) drawGoldenGlow(L, f.bodyPhase || 0, alpha);
-  if (shot) {
-    if (f.dir < 0) ctx.scale(-1, 1);
-    ctx.globalAlpha *= alpha;
-    ctx.drawImage(shot, -w / 2, -w / 2, w, w);
-  }
+  if (f.dir < 0) ctx.scale(-1, 1);
+  ctx.globalAlpha *= alpha;
+  drawPicture(ctx, known ? f.species : null, f.bodyPhase || 0, L, f.puff || 0, view.scale);
   ctx.restore();
 }
 

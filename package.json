@@ -4,6 +4,7 @@
   "private": true,
   "description": "Dockside — a browser fishing mini-game. Dev toolchain only; playing the game needs no install.",
   "scripts": {
+    "art": "node scripts/build-art.js",
     "build": "tsc --noEmit && node esbuild.config.js",
     "watch": "node esbuild.config.js --watch",
     "typecheck": "tsc --noEmit",

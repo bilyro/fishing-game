@@ -1,9 +1,9 @@
 import { AdditiveBlending, Color, DoubleSide, FrontSide, MeshLambertMaterial, ShaderMaterial, Vector4 } from "three";
-import type { WebGLProgramParametersWithUniforms } from "three";
+import type { Texture, WebGLProgramParametersWithUniforms } from "three";
 import { CONFIG } from "../config";
 
 /* ------------------------------ MATERIALS --------------------------------
-   Everything is a flat-shaded Lambert material. Below the waterline a shared
+   Scenery is flat-shaded Lambert; creatures are pictures with their own patch. Below the waterline a shared
    patch fades it into the same water gradient the backdrop is painted with,
    so distance reads as murk and nothing ever ends at a visible edge.       */
 
@@ -52,7 +52,7 @@ function patch(shader: WebGLProgramParametersWithUniforms, own: Uniforms, vertex
       varying vec3 vWorld;
       ${WATER_GLSL}
       ${CAUSTIC_GLSL}
-      ${tint ? "uniform float uDark, uFade, uGolden, uInWater, uBoost; uniform vec3 uTintColor; varying float vGlow;" : ""}`)
+      ${tint ? "uniform float uDark, uFade, uGolden, uInWater, uLit; uniform vec3 uTintColor;" : ""}`)
     .replace("#include <opaque_fragment>", `
       ${tint}
       float under = ${tint ? "uInWater *" : ""} step(vWorld.y, 0.0);
@@ -74,41 +74,45 @@ export function sceneMaterial(o: { sway?: boolean; caustics?: boolean } = {}): M
   return m;
 }
 
-export interface CreatureUniforms {
-  uPhase: { value: number }; uFlap: { value: number }; uPuff: { value: number };
+export interface SpriteUniforms {
+  uMap: { value: Texture | null };
+  /** Frame width and height in pixels, which frame, and how many there are. */
+  uSheet: { value: Vector4 };
   /** 1 = hidden silhouette, 0 = true colours. */
   uDark: { value: number }; uTintColor: { value: Color };
   /** 1 = solid, 0 = dissolved into the water. */
   uFade: { value: number };
-  uGolden: { value: number }; uInWater: { value: number }; uBoost: { value: number };
+  uGolden: { value: number }; uInWater: { value: number }; uLit: { value: number };
 }
 
-export interface CreatureMaterial { material: MeshLambertMaterial; u: CreatureUniforms; }
+export const spriteUniforms = (): SpriteUniforms => ({
+  uMap: { value: null }, uSheet: { value: new Vector4(1, 1, 0, 1) }, uDark: { value: 0 },
+  uTintColor: { value: new Color("#04101c") }, uFade: { value: 1 }, uGolden: { value: 0 },
+  uInWater: { value: 1 }, uLit: { value: 0 }
+});
 
-export function creatureMaterial(): CreatureMaterial {
-  const u: CreatureUniforms = {
-    uPhase: { value: 0 }, uFlap: { value: 0 }, uPuff: { value: 0 }, uDark: { value: 0 },
-    uTintColor: { value: new Color("#04101c") }, uFade: { value: 1 }, uGolden: { value: 0 },
-    uInWater: { value: 1 }, uBoost: { value: 0 }
-  };
-  const material = new MeshLambertMaterial({ vertexColors: true, flatShading: true, side: DoubleSide });
-  material.onBeforeCompile = (s) => patch(s, u as unknown as Uniforms, `
-      vGlow = aExtra.y;
-      transformed *= 1.0 + uPuff * aExtra.x;
-      float wave = sin(uPhase + position.x * 3.6);
-      transformed.z += wave * aMove.x;
-      transformed.y += wave * aMove.x * 0.22;
-      transformed.y += sin(uFlap - abs(position.z) * 3.0) * aMove.y;
-      transformed.z += sin(uPhase + (position.x + position.y) * 7.0 + position.z * 9.0) * aMove.z;
-      transformed.y += cos(uPhase + (position.x + position.y) * 6.0 + position.z * 11.0) * aMove.z * 0.7;`,
-    "attribute vec3 aMove; attribute vec2 aExtra; uniform float uPhase, uFlap, uPuff; varying float vGlow;", `
-      outgoingLight += diffuseColor.rgb * uBoost;
-      outgoingLight += diffuseColor.rgb * vGlow * (1.1 + 0.5 * sin(uTime * 3.0));
-      vec3 shape = uTintColor * (0.7 + 0.9 * clamp(dot(outgoingLight, vec3(0.33)) / max(dot(diffuseColor.rgb, vec3(0.33)), 0.02), 0.0, 1.0));
+/** Turns a Lambert material into one that shows a frame of pixel art. */
+export function patchSprite(material: MeshLambertMaterial, u: SpriteUniforms, lit: boolean): void {
+  u.uLit.value = lit ? 1 : 0;
+  u.uInWater.value = lit ? 0 : 1;
+  material.onBeforeCompile = (s) => {
+    patch(s, u as unknown as Uniforms, "vSheet = uv;", "varying vec2 vSheet;", `
+      outgoingLight = mix(diffuseColor.rgb, outgoingLight * 1.2, uLit);
+      vec3 shape = uTintColor * (0.7 + 0.5 * dot(diffuseColor.rgb, vec3(0.33)));
       outgoingLight = mix(outgoingLight, outgoingLight * vec3(1.25, 0.95, 0.4) + vec3(0.42, 0.26, 0.03), uGolden * (0.55 + 0.2 * sin(uTime * 4.0)));
       outgoingLight = mix(outgoingLight, shape, uDark);`, false);
-  material.customProgramCacheKey = () => "creature";
-  return { material, u };
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec2 vSheet; uniform sampler2D uMap; uniform vec4 uSheet;")
+      // Blends only across the seam between two art pixels, so they look crisp
+      // at any size or angle without shimmering.
+      .replace("#include <map_fragment>", `
+        vec2 px = vSheet * uSheet.xy, wide = max(fwidth(px), 1e-4), seam = floor(px + 0.5);
+        px = clamp(seam + clamp((px - seam) / wide, -0.5, 0.5), vec2(0.5), uSheet.xy - 0.5);
+        vec4 art = texture2D(uMap, vec2((px.x + uSheet.z * uSheet.x) / (uSheet.x * uSheet.w), px.y / uSheet.y));
+        if (art.a < 0.02) discard;
+        diffuseColor = sRGBTransferEOTF(vec4(art.rgb / art.a, art.a));`);
+  };
+  material.customProgramCacheKey = () => "sprite";
 }
 
 /** A soft round glow for a flat quad: sun, moon and lantern. */

@@ -157,7 +157,7 @@ Everything worth changing lives near the top of `src/config.ts`:
   `range` across the lake, and the five numbers that define its fight:
   `zoneWidth`, `zoneSpeed`, `pull`, `grip`, `lungeEvery`.
 - **`src/three/decor.ts`** — what grows on the lakebed at each fishing spot.
-- **`src/three/creature-models.ts`** — the 3D model of every creature, one entry per species id.
+- **`art/`** — the drawing of every creature and of the fisherman (see `art/README.md`).
 - **`src/palette.ts`** — sky and water colours by time of day, season, weather and spot.
 - **`UPGRADES` / `UPGRADE_COSTS`** — passive gear.
 - **`SKILLS` / `SKILL_COSTS`**, plus `CHUM_RADIUS`, `GRIP_SECONDS`, `HAUL_PROGRESS` — active skills.
@@ -172,14 +172,15 @@ Set `CONFIG.SEED` to any non-zero number to replay an identical lake.
 
 `index.html` and one committed file, `js/game.js`. **Playing** needs nothing
 installed, nothing is downloaded while you play, and there are no image or
-audio files: every model is built in code and every sound is a Web Audio
-oscillator.
+audio files: the lake is built in code, the creatures and the fisherman are
+pixel art packed inside the script, and every sound is a Web Audio oscillator.
 
 The page has two canvases, one on top of the other:
 
 - **The lake** (`#world`) is real 3D, drawn with [three.js](https://threejs.org)
   (MIT licence), which is bundled into `js/game.js`. `src/three/` builds the sky,
-  water, lakebed, dock, fisherman, tackle and creatures as low-poly meshes.
+  water, lakebed, dock and tackle as low-poly meshes, and stands the pixel-art
+  creatures and fisherman in it (`src/three/sprites.ts`).
 - **The overlay** (`#game`) is Canvas 2D: HUD, menus, markers, the fishing line
   and all input.
 
@@ -208,7 +209,8 @@ a single, plain, bundled script. To change the game:
 
 ```bash
 npm install      # once
-npm test         # camera maths, quality control, models, scenery
+npm test         # camera maths, quality control, pictures, scenery
+npm run art      # only after changing art/: redraws the creatures (needs Chrome)
 npm run build    # tsc --noEmit, then bundles src/ into js/game.js
 ```
 

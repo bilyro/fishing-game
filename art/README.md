@@ -1,0 +1,23 @@
+# The art
+
+The creatures and the fisherman are original pixel art, made in code: each one
+is sculpted from simple shapes in `creatures/<id>.ts` (or `fisherman.ts`), then
+`kit.ts` photographs the sculpture and redraws it as pixel art, 8 frames each.
+
+```bash
+npm run art      # needs Chrome or Chromium; writes src/three/art-data.ts
+npm run art -- clown trout   # redraws only these
+npm run build
+```
+
+Set `CHROME` to the browser's path if it isn't found. Only drawing needs a
+browser: the pictures are packed into `src/three/art-data.ts`, so building and
+playing never do.
+
+- `creatures/<id>.ts`: `id` matches `SPECIES` in `src/config.ts`, `make` builds the
+  sculpture (nose at x = +0.5, tail toward -x, y up), `move` bends it for each frame,
+  `rot` turns it toward the viewer, `ppl` is pixels per body length.
+- `sharks.ts`: helpers the sharks share.
+- `puffer_big` is the pufferfish blown up.
+- `shadow.ts` is the one shape every hidden creature wears.
+- Glow: an emissive material with intensity above 1. See-through: `userData.alpha`.

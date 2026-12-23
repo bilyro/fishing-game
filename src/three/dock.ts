@@ -8,15 +8,18 @@ import { state } from "../state";
 import { mixHex } from "../util";
 import { getRodTip, ROD_CTRL } from "../rod";
 import { toWorldX, toWorldY } from "./projection";
-import { GeoBuilder, loft, makeRandom, tube } from "./geo";
+import { GeoBuilder, loft, makeRandom } from "./geo";
 import { glowMaterial, sceneMaterial } from "./materials";
+import { Sprite } from "./sprites";
 
 /* --------------------------------- DOCK ----------------------------------
    The pier, the fisherman, and his tackle: rod, float and lure.            */
 
 const DECK_Y = 34;
 const ANGLER_X = toWorldX(196);
-const HAND = { x: 40, y: 58 };                 // rod hand, relative to the angler's feet
+const HAND = { x: 32.5, y: 57.5 };             // rod hand, relative to the angler's feet: art/fisherman.ts
+const ANGLER_Z = 6;                            // his picture stands just in front of the rod butt
+const BREATH = [0, 1, 2, 3], BLINK = 4, BLINK_EVERY = 4.3, BLINK_FOR = 0.13;
 const FIGHT_LEAN = 0.10;
 const ROD_SIDES = 5, ROD_SEGS = 12;
 
@@ -47,38 +50,6 @@ function buildDock(): BufferGeometry {
   return b.build();
 }
 
-function buildAngler(): BufferGeometry {
-  const b = new GeoBuilder();
-  const skin = "#e6a883", coat = "#f08a24", coatDark = "#c96a14", beard = "#f3f1ea", hat = "#27566b", boot = "#4b3526", trousers = "#36506a";
-  for (const s of [-1, 1]) {
-    b.add(new CylinderGeometry(7, 6.4, 24, 7), trousers, { at: [s * 1.5, 21, s * 9] });
-    b.add(new CylinderGeometry(7.6, 8, 14, 7), boot, { at: [s * 1.5, 8, s * 9] });
-    b.add(new BoxGeometry(20, 7, 13), boot, { at: [s * 1.5 + 5, 3.5, s * 9] });
-  }
-  b.add(loft([{ x: 0, up: 15, down: 17, side: 18 }, { x: 14, up: 16, down: 18, side: 19 }, { x: 30, up: 13, down: 14, side: 18 }, { x: 38, up: 7, down: 8, side: 9 }], 9),
-        (c) => (c.y < 36 ? coatDark : coat), { at: [0, 30, 0], rot: [0, 0, Math.PI / 2] });
-  b.add(new CylinderGeometry(18.6, 18.6, 4, 9), "#5a3a22", { at: [1, 39, 0], scale: [0.95, 1, 1] });
-  // Arms reach forward to the rod grip.
-  const hand: [number, number, number] = [HAND.x, HAND.y, 0];
-  b.add(tube([[2, 62, 17], [17, 49, 18], [HAND.x - 13, HAND.y - 7, 4]], 7, 5.4, 7), coat);
-  b.add(tube([[2, 62, -17], [20, 54, -14], [HAND.x - 3, HAND.y - 1, -3]], 7, 5.4, 7), coatDark);
-  b.add(new IcosahedronGeometry(5.6, 1), skin, { at: [HAND.x - 11, HAND.y - 6, 3] });
-  b.add(new IcosahedronGeometry(5.6, 1), skin, { at: hand });
-  // Head: face, nose, beard, beanie
-  b.add(new IcosahedronGeometry(13, 1), skin, { at: [5, 82, 0], scale: [1, 1.05, 0.95] });
-  b.add(new IcosahedronGeometry(3.6, 1), "#d98a6a", { at: [19, 82, 0] });
-  b.add(new IcosahedronGeometry(12.5, 1), beard, { at: [9, 72, 0], scale: [0.95, 0.98, 1.02] });
-  b.add(new BoxGeometry(4, 3, 15), beard, { at: [17.4, 77.6, 0] });
-  for (const s of [-1, 1]) {
-    b.add(new SphereGeometry(1.7, 6, 5), "#1b2128", { at: [16.4, 86, s * 5.4] });
-    b.add(new BoxGeometry(2.4, 1.8, 6), beard, { at: [16.8, 90, s * 5.4], rot: [s * 0.15, 0, 0] });
-  }
-  b.add(new CylinderGeometry(8.5, 14.4, 14, 9), hat, { at: [3, 99, 0], rot: [0, 0, 0.08] });
-  b.add(new CylinderGeometry(14.8, 14.8, 5.5, 9), "#3d7d95", { at: [4, 92, 0], rot: [0, 0, 0.08] });
-  b.add(new IcosahedronGeometry(4.6, 1), "#e9f1f4", { at: [2, 108, 0] });
-  return b.build();
-}
-
 function buildFloat(): BufferGeometry {
   return new GeoBuilder()
     .add(new IcosahedronGeometry(9.5, 2), (c) => (c.y > 0.8 ? "#ef3f3a" : c.y > -1.4 ? "#1d2530" : "#fbfbf6"))
@@ -98,7 +69,8 @@ function buildLure(): BufferGeometry {
 
 export class DockScene {
   readonly group = new Group();
-  private angler: Mesh;
+  private angler = new Sprite(true);
+  private anglerShadow: Mesh;
   private float: Mesh;
   private lure: Mesh;
   private rodGeo = new BufferGeometry();
@@ -108,11 +80,12 @@ export class DockScene {
 
   constructor() {
     const mat = sceneMaterial(), dock = new Mesh(buildDock(), mat);
-    this.angler = new Mesh(buildAngler(), mat);
-    this.angler.position.set(ANGLER_X, DECK_Y, 0);
+    // A flat picture throws no proper shadow, so an unseen body does it for him.
+    this.anglerShadow = new Mesh(new CylinderGeometry(13, 17, 104, 8), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+    this.anglerShadow.position.set(ANGLER_X, DECK_Y + 52, 0);
     this.float = new Mesh(buildFloat(), mat);
     this.lure = new Mesh(buildLure(), new MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: "#3a2a10" }));
-    dock.castShadow = dock.receiveShadow = this.angler.castShadow = this.angler.receiveShadow = true;
+    dock.castShadow = dock.receiveShadow = this.anglerShadow.castShadow = true;
 
     this.rodGeo.setAttribute("position", new BufferAttribute(new Float32Array((ROD_SEGS + 1) * ROD_SIDES * 3), 3));
     const idx: number[] = [];
@@ -130,15 +103,15 @@ export class DockScene {
     this.lamp.position.set(lx, ly, lz); this.lampGlow.position.set(lx, ly, lz);
     this.lampGlow.material.uniforms.uColor!.value.set("#ff9c3a");
     this.lampGlow.renderOrder = 15;
-    this.group.add(dock, this.angler, rod, this.float, this.lure, this.lamp, this.lampGlow);
+    this.group.add(dock, this.anglerShadow, this.angler.mesh, rod, this.float, this.lure, this.lamp, this.lampGlow);
   }
 
   update(dn: number): void {
     const h = state.hook, t = state.time;
     // The angler leans back into a fight and shifts his weight when idle.
     const tilt = -Math.sin(t * ANGLER_IDLE_SWAY_RATE * 2.4) * ANGLER_IDLE_SWAY_AMP + state.rodBend * FIGHT_LEAN;
-    this.angler.rotation.set(0, -0.16, tilt);
-    this.angler.scale.y = 1 + Math.sin(t * 1.9) * 0.006;
+    const frame = t % BLINK_EVERY < BLINK_FOR ? BLINK : BREATH[Math.floor(t * 2.2) % BREATH.length]!;
+    this.angler.place("fisherman", frame, ANGLER_X, DECK_Y, ANGLER_Z, 1, 1, tilt);
     const c = Math.cos(tilt), s = Math.sin(tilt);
     this.updateRod(ANGLER_X + HAND.x * c - HAND.y * s, DECK_Y + HAND.x * s + HAND.y * c);
     this.rodMat.color.set(currentRodCosmetic(state.rodCosmetic).rodColor);

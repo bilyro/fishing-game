@@ -2,7 +2,6 @@ import { PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 import { CONFIG } from "../config";
 import { state } from "../state";
 import { clamp } from "../util";
-import type { AnySpecies } from "../types";
 import type { SeasonInfo } from "../palette";
 import { skyColors, waterColors } from "../palette";
 import { EYE_Z, FAR, NEAR, frustumFor, visibleRect } from "./projection";
@@ -13,7 +12,7 @@ import { Decor } from "./decor";
 import { DockScene } from "./dock";
 import { Creatures } from "./creatures";
 import { Effects } from "./effects";
-import { Thumbs } from "./thumbs";
+import { loadSprites } from "./sprites";
 
 /* -------------------------------- STAGE ----------------------------------
    Owns the WebGL canvas that sits under the 2D one: renderer, camera and the
@@ -30,7 +29,6 @@ class Stage {
   private dock = new DockScene();
   private creatures = new Creatures();
   private effects = new Effects();
-  readonly thumbs = new Thumbs();
   private eyeX = 0;
   private eyeY = 105;
   private last = 0;
@@ -43,6 +41,7 @@ class Stage {
     this.camera.matrixAutoUpdate = true;
     this.scene.add(this.decor.group, this.dock.group, this.creatures.group, this.effects.group);
     this.applyLevel();
+    loadSprites();
   }
 
   resize(cssW: number, cssH: number): void {
@@ -62,7 +61,6 @@ class Stage {
   draw(view: Overlay, canvasW: number, canvasH: number, dn: number, season: SeasonInfo, covered: boolean): void {
     const now = performance.now(), ms = now - this.last, dt = clamp(ms / 1000, 0, 0.05);
     this.last = now;
-    this.thumbs.shoot(this.renderer);
     if (covered) return;
     if (this.governor.sample(ms)) this.applyLevel();
 
@@ -119,8 +117,6 @@ export const stageReady = (): boolean => stage !== null;
 export const stageLost = (): boolean => lost;
 export const resizeStage = (w: number, h: number): void => { stage?.resize(w, h); };
 export const drawStage = (...a: Parameters<Stage["draw"]>): void => { stage?.draw(...a); };
-export const creatureThumb = (s: AnySpecies | null, phase: number, pixels: number): HTMLCanvasElement | null =>
-  stage?.thumbs.get(s, phase, pixels) ?? null;
 /** Counters for tests and tuning. */
 export const stageInfo = (): { calls: number; triangles: number } | null =>
   stage && { calls: stage.renderer.info.render.calls, triangles: stage.renderer.info.render.triangles };
