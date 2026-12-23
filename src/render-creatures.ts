@@ -5,7 +5,7 @@ import {
   currentRodCosmetic
 } from "./config";
 import { state } from "./state";
-import { getRodTip } from "./rod";
+import { getRodTip, LURE_HANG, LURE_RING } from "./rod";
 import { clamp } from "./util";
 
 /* ------------------------- CREATURES, 2D SIDE -----------------------------
@@ -106,7 +106,7 @@ export function drawLineAndHook(): void {
   // Between rounds the line just hangs from the rod.
   const idle = state.phase === "ready" || state.phase === "shop" || state.phase === "over";
   const lineEndX = idle ? CONFIG.ROD_X + 3 : inWater ? floatX : h.x;
-  const lineEndY = idle ? CONFIG.WATER_TOP - 28 : inWater ? floatY : h.y;
+  const lineEndY = idle ? LURE_HANG : inWater ? floatY : h.y - (h.fish ? 0 : LURE_RING);   // a hooked fish has it in its mouth
 
   // The rod tip itself may be bent by fight tension (state.rodBend, eased in
   // update.ts) — read the same live tip/tangent the rod is actually drawn
@@ -162,14 +162,14 @@ export function drawLineAndHook(): void {
   if (inWater) {
     // Leader: float straight down to the lure, fading out with depth so it
     // doesn't read as a second rigid rod through the water.
-    const leaderGrad = ctx.createLinearGradient(floatX, floatY, h.x, h.y);
+    const leaderGrad = ctx.createLinearGradient(floatX, floatY, h.x, h.y - LURE_RING);
     leaderGrad.addColorStop(0, "rgba(232, 244, 255, 0.55)");
-    leaderGrad.addColorStop(1, "rgba(232, 244, 255, 0.10)");
+    leaderGrad.addColorStop(1, "rgba(232, 244, 255, 0.35)");
     ctx.strokeStyle = leaderGrad;
     ctx.lineWidth = 1.3;
     ctx.beginPath();
     ctx.moveTo(floatX, floatY);
-    ctx.lineTo(h.x, h.y);
+    ctx.lineTo(h.x, h.y - LURE_RING);
     ctx.stroke();
 
 

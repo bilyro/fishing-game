@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { PHANTOM, SPECIES } from "../src/config";
-import { MAN_PICTURES } from "../src/outfits";
+import { PHANTOM, SPECIES, ROD_COSMETICS } from "../src/config";
+import { MAN_PICTURES, RODS, TACKLE_PICTURES } from "../src/outfits";
 import { ART } from "../src/three/art-data";
 import { frameAt, pictureFor, puffScale, turnToward } from "../src/three/sprites";
 
@@ -26,7 +26,7 @@ for (const s of SPECIES) {
 }
 
 test("every picture in art/ belongs to something", () => {
-  const known = new Set([...SPECIES.map((s) => s.id), "puffer_big", "shadow", "shadow_big", "chest", "chest_open", "seat", ...MAN_PICTURES]);
+  const known = new Set([...SPECIES.map((s) => s.id), "puffer_big", "shadow", "shadow_big", "chest", "chest_open", "seat", ...MAN_PICTURES, ...TACKLE_PICTURES]);
   assert.deepEqual(Object.keys(ART).filter((id) => !known.has(id)), []);
 });
 
@@ -59,4 +59,8 @@ test("3D code never draws from the seeded game RNG", () => {
     const src = fs.readFileSync("src/three/" + f, "utf8");
     for (const m of src.matchAll(/import \{([^}]*)\} from "\.\.\/util"/g)) assert.doesNotMatch(m[1]!, /\b(rng|rand|initSeed)\b/, f);
   }
+});
+
+test("every rod in the logbook has its own picture", () => {
+  assert.deepEqual([...RODS], ROD_COSMETICS.map((c) => c.id));
 });

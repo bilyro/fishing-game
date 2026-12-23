@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CONFIG } from "../src/config";
+import { LURE_HANG, LURE_RING } from "../src/rod";
 
 // The game modules look for a page as they load, so give them a bare one.
 const el = { getContext: () => null, addEventListener() {}, style: {} };
@@ -11,7 +12,7 @@ Object.assign(globalThis, {
 });
 
 const nearRod = (h: { x: number; y: number }) =>
-  Math.abs(h.x - CONFIG.ROD_X) < 2 && Math.abs(h.y - (CONFIG.WATER_TOP - 40)) < 2;
+  Math.abs(h.x - CONFIG.ROD_X) < 2 && Math.abs(h.y - (LURE_HANG + LURE_RING)) < 2;
 
 test("the lure hangs from the rod when a round starts", async () => {
   const { state } = await import("../src/state");

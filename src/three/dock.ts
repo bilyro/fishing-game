@@ -1,16 +1,17 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry,
-  Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, SphereGeometry, TorusGeometry
+  BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry,
+  Mesh, MeshBasicMaterial, PlaneGeometry
 } from "three";
 import type { ShaderMaterial } from "three";
 import { ANGLER_IDLE_SWAY_AMP, ANGLER_IDLE_SWAY_RATE, CONFIG, currentRodCosmetic, TREASURE_SINK } from "../config";
 import { state } from "../state";
-import { mixHex } from "../util";
-import { getRodTip, ROD_CTRL } from "../rod";
+import { clamp, lerp, mixHex } from "../util";
+import { getRodTip, LURE_HANG, LURE_RING, ROD_CTRL } from "../rod";
 import { toWorldX, toWorldY } from "./projection";
-import { GeoBuilder, loft, makeRandom } from "./geo";
+import { GeoBuilder, makeRandom } from "./geo";
 import { glowMaterial, sceneMaterial } from "./materials";
-import { Sprite } from "./sprites";
+import { frameAt, Ribbon, Sprite } from "./sprites";
+import { ART } from "./art-data";
 import { chestY } from "../bonus";
 import { manPicture } from "../outfits";
 
@@ -25,7 +26,9 @@ const ANGLER_Z = 6;                            // his picture stands just in fro
 const BREATH = [0, 1, 2, 3], BLINK = 4, BLINK_EVERY = 4.3, BLINK_FOR = 0.13;
 const FIGHT_LEAN = 0.16;
 const CHEST_SIZE = 62;
-const ROD_SIDES = 5, ROD_SEGS = 12;
+const ROD_LENGTH = 115, ROD_STEPS = 24;          // the rod picture's length: art/tackle.ts
+const REEL_AT = 36;                            // how far up the rod the reel hangs
+const WORM_SIZE = 1.3;
 
 function buildDock(): BufferGeometry {
   const b = new GeoBuilder(), rnd = makeRandom(3);
@@ -60,17 +63,6 @@ function buildFloat(): BufferGeometry {
     .add(new CylinderGeometry(1.3, 1.3, 13, 5), "#fbd24e", { at: [0, 13, 0] }).build();
 }
 
-function buildLure(): BufferGeometry {
-  const b = new GeoBuilder();
-  b.add(loft([{ x: -11, up: 1, down: 1, side: 1 }, { x: -5, up: 5, down: 5, side: 5 }, { x: 3, up: 6, down: 6, side: 6 }, { x: 10, up: 2, down: 2, side: 2 }], 7),
-        (c) => (c.y > 2 ? "#ff5a3c" : "#ffd84d"), { rot: [0, 0, Math.PI / 2], at: [0, 2, 0] });
-  for (const s of [-1, 1]) b.add(new SphereGeometry(1.7, 6, 5), "#10151c", { at: [2.4, 7, s * 4.6] });
-  b.add(new TorusGeometry(6.4, 1.1, 5, 12, Math.PI * 1.25), "#e6edf3", { at: [-1, -14, 0], rot: [0, 0, Math.PI * 0.95] });
-  b.add(new CylinderGeometry(1, 1, 8, 5), "#e6edf3", { at: [5.2, -10.5, 0] });
-  for (let i = 0; i < 6; i++) b.add(new ConeGeometry(1.5, 14, 3), i % 2 ? "#fff3b0" : "#ff9d5c", { at: [Math.cos(i) * 3, -13, Math.sin(i) * 3], rot: [0.12 * Math.sin(i), 0, Math.PI + 0.12 * Math.cos(i)] });
-  return b.build();
-}
-
 export class DockScene {
   readonly group = new Group();
   private angler = new Sprite(true);
@@ -78,9 +70,10 @@ export class DockScene {
   private chest = new Sprite(false);
   private anglerShadow: Mesh;
   private float: Mesh;
-  private lure: Mesh;
-  private rodGeo = new BufferGeometry();
-  private rodMat = new MeshLambertMaterial({ flatShading: true });
+  private rod = new Ribbon(ROD_STEPS);
+  private reel = new Sprite(true);
+  private worm = new Sprite(false);
+  private wormTilt = 0;
   private lamp: Mesh;
   private lampGlow: Mesh<PlaneGeometry, ShaderMaterial>;
 
@@ -90,18 +83,7 @@ export class DockScene {
     this.anglerShadow = new Mesh(new CylinderGeometry(13, 17, 104, 8), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
     this.anglerShadow.position.set(ANGLER_X, DECK_Y + 52, 0);
     this.float = new Mesh(buildFloat(), mat);
-    this.lure = new Mesh(buildLure(), new MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: "#3a2a10" }));
     dock.castShadow = dock.receiveShadow = this.anglerShadow.castShadow = true;
-
-    this.rodGeo.setAttribute("position", new BufferAttribute(new Float32Array((ROD_SEGS + 1) * ROD_SIDES * 3), 3));
-    const idx: number[] = [];
-    for (let i = 0; i < ROD_SEGS; i++) for (let k = 0; k < ROD_SIDES; k++) {
-      const a = i * ROD_SIDES + k, c = i * ROD_SIDES + (k + 1) % ROD_SIDES;
-      idx.push(a, c, a + ROD_SIDES, c, c + ROD_SIDES, a + ROD_SIDES);
-    }
-    this.rodGeo.setIndex(idx);
-    const rod = new Mesh(this.rodGeo, this.rodMat);
-    rod.frustumCulled = false;
 
     const lx = toWorldX(290), ly = DECK_Y + 91, lz = -110;
     this.lamp = new Mesh(new IcosahedronGeometry(6.5, 1), new MeshBasicMaterial({ color: "#ffd98a" }));
@@ -109,7 +91,7 @@ export class DockScene {
     this.lamp.position.set(lx, ly, lz); this.lampGlow.position.set(lx, ly, lz);
     this.lampGlow.material.uniforms.uColor!.value.set("#ff9c3a");
     this.lampGlow.renderOrder = 15;
-    this.group.add(dock, this.anglerShadow, this.angler.mesh, this.seat.mesh, this.chest.mesh, rod, this.float, this.lure, this.lamp, this.lampGlow);
+    this.group.add(dock, this.anglerShadow, this.angler.mesh, this.seat.mesh, this.chest.mesh, this.rod.mesh, this.reel.mesh, this.float, this.worm.mesh, this.lamp, this.lampGlow);
   }
 
   update(dn: number): void {
@@ -123,7 +105,6 @@ export class DockScene {
     this.seat.place("seat", 0, ANGLER_X, DECK_Y, ANGLER_Z + 0.5, 1, 1, 0);
     const hx = HAND.x - HIP.x, hy = HAND.y - HIP.y;
     this.updateRod(ANGLER_X + HIP.x + hx * c - hy * s, DECK_Y + HIP.y + hx * s + hy * c);
-    this.rodMat.color.set(currentRodCosmetic(state.rodCosmetic).rodColor);
 
     const night = 1 - dn, lit = 0.25 + 0.75 * night;
     (this.lamp.material as MeshBasicMaterial).color.set("#8a7a58").lerp(new Color("#ffe2a0"), lit);
@@ -135,30 +116,40 @@ export class DockScene {
     this.float.position.set(toWorldX(h.x), 8 - (biting ? Math.sin(t * 30) * 6 : Math.sin(t * 2.2) * 2), 0);
     this.float.rotation.set(0, 0, biting ? Math.sin(t * 21) * 0.35 : Math.sin(t * 1.6) * 0.12);
     const idle = state.phase === "ready" || state.phase === "shop" || state.phase === "over";
-    if (idle) this.lure.position.set(toWorldX(CONFIG.ROD_X + 3), 26, 0);
-    else this.lure.position.set(toWorldX(h.x), toWorldY(h.y), 0);
+    // The worm hangs by its hook's ring, trails behind when it is moved and jumps when jigged.
+    const drag = state.phase !== "waiting" ? 0 : clamp((h.x - h.targetX) * 0.012, -0.45, 0.45), jig = h.jigT > 0 ? Math.sin(t * 26) * 0.3 : 0;
+    this.wormTilt = lerp(this.wormTilt, drag, 0.15);
+    this.worm.place("worm", frameAt(t * (h.jigT > 0 ? 16 : 4), ART.worm!.n), toWorldX(idle ? CONFIG.ROD_X + 3 : h.x), toWorldY(idle ? LURE_HANG : h.y - LURE_RING), 0,
+                    WORM_SIZE, idle || state.phase === "aiming" ? -1 : 1, this.wormTilt + jig + Math.sin(t * 1.4) * 0.09);
+    if (h.fish) this.worm.mesh.visible = false;          // swallowed
     const sunk = state.round.chest;
     this.chest.mesh.visible = false;
     if (sunk) this.chest.place("chest", 0, toWorldX(sunk.x), toWorldY(chestY(sunk.t)), 0, CHEST_SIZE, 1, sunk.t < TREASURE_SINK ? Math.sin(sunk.t * 4) * 0.16 : 0);
-    this.lure.rotation.set(0, h.jigT > 0 ? t * 14 : t * 0.9, Math.sin(t * 1.4) * 0.12);
   }
 
   private updateRod(hx: number, hy: number): void {
     const tip = getRodTip(state.rodBend);
     const cx = toWorldX(ROD_CTRL.x), cy = toWorldY(ROD_CTRL.y), tx = toWorldX(tip.x), ty = toWorldY(tip.y);
-    const p = this.rodGeo.getAttribute("position") as BufferAttribute;
     // The butt pokes out a little behind the hands.
     const bl = Math.hypot(cx - hx, cy - hy) || 1, sx = hx - (cx - hx) / bl * 16, sy = hy - (cy - hy) / bl * 16;
-    for (let i = 0; i <= ROD_SEGS; i++) {
-      const k = i / ROD_SEGS, m = 1 - k;
-      const x = m * m * sx + 2 * m * k * cx + k * k * tx, y = m * m * sy + 2 * m * k * cy + k * k * ty;
-      const dx = 2 * m * (cx - sx) + 2 * k * (tx - cx), dy = 2 * m * (cy - sy) + 2 * k * (ty - cy), d = Math.hypot(dx, dy) || 1;
-      const r = i <= 2 ? 3.4 : 2.3 - 1.5 * k;
-      for (let j = 0; j < ROD_SIDES; j++) {
-        const a = (j / ROD_SIDES) * Math.PI * 2, n = Math.cos(a) * r;
-        p.setXYZ(i * ROD_SIDES + j, x - (dy / d) * n, y + (dx / d) * n, Math.sin(a) * r);
-      }
-    }
-    p.needsUpdate = true;
+    const at = (k: number): { x: number; y: number } => {
+      const m = 1 - k;
+      return { x: m * m * sx + 2 * m * k * cx + k * k * tx, y: m * m * sy + 2 * m * k * cy + k * k * ty };
+    };
+    // Distances along the curve, so the picture is spread evenly over it.
+    const far = [0];
+    for (let i = 1, a = at(0); i <= ROD_STEPS; i++) { const b = at(i / ROD_STEPS); far.push(far[i - 1]! + Math.hypot(b.x - a.x, b.y - a.y)); a = b; }
+    const along = (d: number): { x: number; y: number; dx: number; dy: number } => {
+      const want = d / ROD_LENGTH * far[ROD_STEPS]!, inside = clamp(want, 0, far[ROD_STEPS]!);
+      let i = 1; while (i < ROD_STEPS && far[i]! < inside) i++;
+      const k = (i - 1 + (inside - far[i - 1]!) / (far[i]! - far[i - 1]!)) / ROD_STEPS, p = at(k);
+      const vx = 2 * (1 - k) * (cx - sx) + 2 * k * (tx - cx), vy = 2 * (1 - k) * (cy - sy) + 2 * k * (ty - cy), v = Math.hypot(vx, vy) || 1;
+      const over = want - inside;                          // the tip ring sits just past the end
+      return { x: p.x + vx / v * over, y: p.y + vy / v * over, dx: vx / v, dy: vy / v };
+    };
+    const id = currentRodCosmetic(state.rodCosmetic).id, seat = along(REEL_AT);
+    this.rod.place("rod_" + id, 3, along);
+    const turn = state.phase === "reeling" ? state.time * 11 : 0;
+    this.reel.place("reel_" + id, frameAt(turn, ART["reel_" + id]!.n), seat.x, seat.y, 3.5, 1, 1, Math.atan2(seat.dy, seat.dx));
   }
 }

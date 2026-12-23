@@ -168,7 +168,7 @@ Everything worth changing lives near the top of `src/config.ts`:
   `zoneWidth`, `zoneSpeed`, `pull`, `grip`, `lungeEvery`.
 - **`src/three/decor.ts`** — what grows on the lakebed at each fishing spot.
 - **`TREASURE_*` / `WANTED_*`** — how often chests come and what they and the wanted fish pay.
-- **`src/outfits.ts`** — hats, coats and their prices.
+- **`src/outfits.ts`** — hats, coats and their prices, and the list of rods.
 - **`art/`** — the drawing of every creature, the fisherman and the chest (see `art/README.md`).
 - **`src/palette.ts`** — sky and water colours by time of day, season, weather and spot.
 - **`UPGRADES` / `UPGRADE_COSTS`** — passive gear.

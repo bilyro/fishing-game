@@ -1,4 +1,4 @@
-import { DoubleSide, LinearFilter, Mesh, MeshLambertMaterial, NoColorSpace, PlaneGeometry, Texture } from "three";
+import { BufferAttribute, BufferGeometry, DoubleSide, Float32BufferAttribute, LinearFilter, Mesh, MeshLambertMaterial, NoColorSpace, PlaneGeometry, Texture } from "three";
 import { clamp } from "../util";
 import type { AnySpecies } from "../types";
 import { ART } from "./art-data";
@@ -86,6 +86,40 @@ export class Sprite {
     m.position.set(x + ox * c - oy * n, y + ox * n + oy * c, z);
     m.scale.set((a.w / a.ppl) * sx, (a.h / a.ppl) * sy, 1);
     m.visible = s.ready;
+  }
+}
+
+/** One picture bent along a curve, like the rod: its x runs along the curve. */
+export class Ribbon {
+  readonly mesh: Mesh;
+  private u: SpriteUniforms = spriteUniforms();
+  private at: BufferAttribute;
+
+  constructor(private segments: number) {
+    const g = new BufferGeometry(), uv: number[] = [], up: number[] = [], idx: number[] = [];
+    for (let i = 0; i <= segments; i++) {
+      uv.push(i / segments, 1, i / segments, 0); up.push(0, 0, 1, 0, 0, 1);
+      if (i < segments) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    this.at = new BufferAttribute(new Float32Array((segments + 1) * 6), 3);
+    g.setAttribute("position", this.at); g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+    g.setAttribute("normal", new Float32BufferAttribute(up, 3)); g.setIndex(idx);
+    const m = new MeshLambertMaterial({ side: DoubleSide, transparent: true, depthWrite: true });
+    patchSprite(m, this.u, true);
+    this.mesh = new Mesh(g, m); this.mesh.frustumCulled = false;
+  }
+
+  /** `curve` gives the point and unit direction at a distance, in the picture's units, along the curve. */
+  place(id: string, z: number, curve: (d: number) => { x: number; y: number; dx: number; dy: number }): void {
+    const a = ART[id]!, s = sheet(id), w = a.w / a.ppl, top = a.y + a.h / a.ppl / 2, low = a.y - a.h / a.ppl / 2;
+    this.u.uMap.value = s.texture; this.u.uSheet.value.set(a.w, a.h, 0, 1);
+    for (let i = 0; i <= this.segments; i++) {
+      const p = curve(a.x + (i / this.segments - 0.5) * w);
+      this.at.setXYZ(i * 2, p.x - p.dy * top, p.y + p.dx * top, z);
+      this.at.setXYZ(i * 2 + 1, p.x - p.dy * low, p.y + p.dx * low, z);
+    }
+    this.at.needsUpdate = true;
+    this.mesh.visible = s.ready;
   }
 }
 

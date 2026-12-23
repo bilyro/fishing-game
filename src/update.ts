@@ -28,6 +28,7 @@ import {
 } from "./config";
 import { claimWanted, missingWanted, pickWanted, rollChest, tickChest } from "./bonus";
 import type { Outfit } from "./outfits";
+import { LURE_HANG, LURE_RING } from "./rod";
 import { gear, lvl, skillLevel, skillCost, upgradeCost, haulBonus } from "./gear";
 import { state, setPhase, comboMult, inRound, isStorm } from "./state";
 import { sfxCast, sfxJig, sfxBite, sfxLand, sfxSnap, sfxWhiff, sfxSpook, sfxLunge } from "./audio";
@@ -46,7 +47,7 @@ const isMood = (m: Mood, target: Mood): boolean => m === target;
 function hangLure(dt: number): void {
   const h = state.hook, k = Math.min(1, dt * 5);
   h.x = lerp(h.x, CONFIG.ROD_X, k);
-  h.y = lerp(h.y, CONFIG.WATER_TOP - 40, k);
+  h.y = lerp(h.y, LURE_HANG + LURE_RING, k);
 }
 
 export function startRound(): void {
@@ -54,7 +55,7 @@ export function startRound(): void {
   r.timeLeft = CONFIG.ROUND_SECONDS;
   r.score = 0; r.catches = []; r.endPending = false; r.started = true; r.combo = 0;
   state.newRecord = false;
-  state.hook.x = CONFIG.ROD_X; state.hook.y = CONFIG.WATER_TOP - 40;
+  state.hook.x = CONFIG.ROD_X; state.hook.y = LURE_HANG + LURE_RING;
   state.hook.targetX = 640; state.hook.targetY = CONFIG.DEFAULT_DEPTH;
   state.hook.fish = null; state.hook.cooldown = 0; state.hook.jigT = 0;
   state.reel = null; state.banner = null; state.ink = 0;

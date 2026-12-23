@@ -69,12 +69,13 @@ const creatures = fs.readdirSync(path.join(root, "art/creatures")).filter((f) =>
 const mod = { exports: {} };
 new Function("module", esbuild.transformSync(fs.readFileSync(path.join(root, "src/outfits.ts"), "utf8"), { loader: "ts", format: "cjs" }).code)(mod);
 const men = mod.exports.MAN_PICTURES;
-const everything = [...creatures, "shadow", "shadow_big", "chest", "chest_open", "seat", ...men];
+const tackle = mod.exports.TACKLE_PICTURES;
+const everything = [...creatures, "shadow", "shadow_big", "chest", "chest_open", "seat", ...men, ...tackle];
 
 function draw(tmp, names) {
   fs.mkdirSync(tmp);
   const ids = names.filter((n) => creatures.includes(n)), has = (n) => names.includes(n);
-  const entry = `import {sheet} from "./kit"; import {fisherman, seat} from "./fisherman"; import {chest} from "./chest"; import {shadow, shadowBig} from "./shadow";
+  const entry = `import {sheet} from "./kit"; import {fisherman, seat} from "./fisherman"; import {rod, reel, worm} from "./tackle"; import {chest} from "./chest"; import {shadow, shadowBig} from "./shadow";
     ${ids.map((id, i) => `import c${i} from "./creatures/${id}";`).join("\n")}
     const b64 = (d) => { let s = ""; for (let i = 0; i < d.length; i += 8192) s += String.fromCharCode(...d.subarray(i, i + 8192)); return btoa(s); };
     const out = [];
@@ -84,6 +85,7 @@ function draw(tmp, names) {
       for (const c of [${[...ids.map((_, i) => "c" + i), ...(has("shadow") ? ["shadow"] : []), ...(has("shadow_big") ? ["shadowBig"] : [])]}]) add(c.id, sheet(c));
       ${["chest", "chest_open"].filter(has).map((n) => `add("${n}", chest(${n === "chest_open"}));`).join(" ")}
       ${has("seat") ? `add("seat", seat());` : ""}
+      ${tackle.filter(has).map((n) => `add("${n}", ${n.split("_")[0]}(${JSON.stringify(n.split("_")[1])}));`).join(" ")}
       ${men.filter(has).map((n) => `add("${n}", fisherman(${n.split("_").slice(1).map((p) => JSON.stringify(p)).join(", ")}));`).join("\n      ")}
       text = JSON.stringify(out);
     } catch (e) { text = "ERROR " + e.stack; }

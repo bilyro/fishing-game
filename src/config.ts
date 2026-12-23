@@ -846,7 +846,7 @@ export const ACHIEVEMENTS: Achievement[] = [
    holds the selected id; currentRodCosmetic() below resolves it defensively. */
 export const ROD_COSMETICS: RodCosmetic[] = [
   { id:"classic",   achievementId:null,        name:"Classic",
-    rodColor:"#d9a851", lineColor:"rgba(232, 244, 255, 0.85)" },
+    rodColor:"#b5602a", lineColor:"rgba(232, 244, 255, 0.85)" },
   { id:"predator",  achievementId:"monster",   name:"Predator",
     rodColor:"#6b7580", lineColor:"rgba(198, 214, 226, 0.85)" },
   { id:"gilded",    achievementId:"goldrush",  name:"Gilded",

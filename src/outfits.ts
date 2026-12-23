@@ -23,3 +23,7 @@ export const COATS: readonly Outfit[] = [
 /** The picture of the fisherman, from the hips up, wearing these. "seat" is the rest of him. */
 export const manPicture = (hat: string, coat: string): string => `man_${hat}_${coat}`;
 export const MAN_PICTURES: readonly string[] = HATS.flatMap((h) => COATS.map((c) => manPicture(h.id, c.id)));
+
+/** Every rod has a picture of itself and of its reel: one for each ROD_COSMETICS entry. */
+export const RODS: readonly string[] = ["classic", "predator", "gilded", "abyssal", "crimson", "leviathan"];
+export const TACKLE_PICTURES: readonly string[] = [...RODS.flatMap((r) => ["rod_" + r, "reel_" + r]), "worm"];
