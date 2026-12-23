@@ -255,14 +255,8 @@ export interface InputState {
   pressed: boolean;
   justPressed: boolean;
   justReleased: boolean;
-  hitTitleShop: boolean;
   dx: number;
   dy: number;
-  btn: number;
-  px: number;
-  py: number;
-  stepX: number;
-  stepY: number;
 }
 
 export interface Pad {
@@ -279,7 +273,6 @@ export interface PadButton {
   dy: number;
   cx: number;
   cy: number;
-  glyph: string;
 }
 
 /* -------------------------------- AUDIO ------------------------------------ */
@@ -309,7 +302,6 @@ export interface Skill {
   icon: GearIcon;
   blurb: string;
   detail: (lv: number) => string;
-  help: string;
 }
 
 /* ----------------------------- TACKLE BOX ---------------------------------- */
@@ -370,6 +362,8 @@ export interface Achievement {
   name: string;
   desc: string;
   test: (s: Stats) => boolean;
+  /** How far along it is, as [have, need], for those that count something. */
+  goal?: (s: Stats) => [number, number];
 }
 
 /** A cosmetic-only rod/line color pair, unlocked by landing a specific
@@ -468,6 +462,10 @@ export interface Banner {
   t: number;
   kg?: number;
   golden?: boolean;
+  points?: number;
+  /** The combo multiplier these points were paid at. */
+  mult?: number;
+  clean?: boolean;
 }
 
 export interface CatchRecord {
@@ -537,7 +535,8 @@ export interface Pulse {
   big?: boolean;
 }
 
-export type LogTab = "howto" | "creatures" | "tank" | "achievements";
+export type LogTab = "creatures" | "tank" | "achievements" | "howto";
+export type ShopTab = "gear" | "skills" | "bait" | "places";
 
 /* ---------------------------- ACCESSIBILITY -------------------------------- */
 // A player-facing preferences bundle, distinct from baitId/location above:
@@ -550,16 +549,15 @@ export type HudScale = 0.85 | 1 | 1.2;
 
 export interface Settings {
   /** Swaps TIER_COLOR for TIER_COLOR_CB (render-scene.ts's tierColor()) and the
-      reel panel's strain/zone colors (drawReelUI(), render-hud.ts) for a
+      reel panel's strain/zone colors (drawFight(), render-hud.ts) for a
       blue/orange-leaning pair that does not rely on red-vs-green alone. */
   colorblind: boolean;
   /** Scales state.shakeMag down at its render-time read site (render.ts) rather
       than touching where it's set (update.ts) or decayed — see shakeMag's own
       doc comment on GameState below. */
   reduceShake: boolean;
-  /** Multiplies the font size at a handful of primary HUD readouts (SCORE,
-      TIME, the challenge chips, the reel prompt) — see drawHUD()/
-      drawChallengeChips(), render-hud.ts. One of HUD_SCALE_STEPS, state.ts. */
+  /** Multiplies the size of the words and numbers in the HUD, render-hud.ts.
+      One of HUD_SCALE_STEPS, state.ts. */
   hudScale: HudScale;
   /** Silences only the ambient background music (the drone/blips started by
       audio.ts's startAmbience()) — read by scheduleMutePoll()/scheduleBlip()
@@ -591,15 +589,17 @@ export interface GameState {
   upgrades: Partial<Record<string, number>>;
   unlocks: { reef: boolean; channel: boolean };
   /** Current Tackle Box pick (see Bait, above) — session-only, never saved,
-      defaults to BAITS[0]'s (neutral) id. Set directly by a chip click in
-      boot.ts's pointerdown handler; read by currentBait(), gear.ts. */
+      defaults to BAITS[0]'s (neutral) id. Set on the
+      shop's Bait tab; read by currentBait(), gear.ts. */
   baitId: string;
   earned: number;
-  shopSel: number;
+  /** Which page of the shop is showing. */
+  shopTab: ShopTab;
   newRecord: boolean;
-  helpOpen: boolean;
   logOpen: boolean;
   logTab: LogTab;
+  /** Page within the logbook tab, from 0. */
+  logPage: number;
   stats: Stats;
   achieved: Partial<Record<string, boolean>>;
   unlockQueue: UnlockQueueItem[];
@@ -626,12 +626,12 @@ export interface GameState {
   rainAlpha: number;
   /** Seconds since the title screen last became visible — drives its
       one-time fade/drop-in. Reset to 0 by setPhase() whenever the phase
-      becomes "ready"; see drawTitle(), render-panels.ts. */
+      becomes "ready"; see drawTitle(), screen-menus.ts. */
   titleEnterT: number;
   /** Seconds since the game-over coin award last started animating — drives
       the coin-fly/count-up on the "Coins banked" line. Reset to 0 by
-      setPhase() whenever the phase becomes "over"; see drawGameOver(),
-      render.ts. */
+      setPhase() whenever the phase becomes "over"; see drawRoundOver(),
+      screen-menus.ts. */
   coinFlyT: number;
   /** Seconds since the combo multiplier last actually increased — drives its
       punch-scale pop. Reset to 0 in resolveCatch(), update.ts, whenever the
@@ -650,8 +650,7 @@ export interface GameState {
       as baitId above. Defaults to "dock" (free, the starting location).
       "reef" and "channel" require the matching state.unlocks flag to have
       been bought in the shop first — see nextLocation() below, which the
-      title-screen toggle (locationToggleRect(), render-panels.ts; wired in
-      boot.ts's pointerdown handler) cycles through, skipping anything not
+      title-screen button cycles through, skipping anything not
       yet unlocked. Read by pickSpecies() (spawn.ts) — species are now a
       strict partition across locations, not an additive filter — and by
       palette.ts for the water tint. Switching
@@ -664,8 +663,7 @@ export interface GameState {
       whole session (see dayFrac(), state.ts), keeping lighting, the
       NIGHT_BITE_BONUS bite check (gear.ts), and DAY_NIGHT_TIER_MULT spawn
       weighting (spawn.ts) all consistent with the chosen mode. Toggled on
-      the title screen (fishingModeToggleRect(), render-panels.ts; wired in
-      boot.ts's pointerdown handler), cycling auto → day → night → auto. */
+      the title screen, cycling auto → day → night → auto. */
   fishingMode: "auto" | "day" | "night";
   /** Accessibility preferences — persisted (see SaveData.settings below),
       unlike baitId/location above. Defaults set in state.ts. */
@@ -677,17 +675,14 @@ export interface GameState {
       purchases persist. Defaults to ROD_COSMETICS[0]'s (neutral,
       always-unlocked) id. Read by currentRodCosmetic() (config.ts) at the two
       hardcoded-color sites it replaces: three/dock.ts and
-      drawLineAndHook() (render-creatures.ts). Set by a chip click on the
-      logbook's Achievements tab (rodCosmeticChipAt(), render.ts; wired in
-      boot.ts's pointerdown handler), only for entries whose achievement is
+      drawLineAndHook() (render-creatures.ts). Set on the
+      logbook's Awards tab, only for entries whose achievement is
       already unlocked. */
   rodCosmetic: string;
   /** The ⚙ SETTINGS overlay's own open/closed flag — same "own boolean,
       frozen underneath, closes only on an explicit control" shape as
-      helpOpen/logOpen above, but never persisted (it's just which screen is
-      showing, not a preference). Opened only from the title screen
-      (state.phase === "ready"); see settingsButtonRect(), render-panels.ts,
-      and boot.ts's pointerdown/keydown handlers. */
+      logOpen above, but never persisted (it's just which screen is
+      showing, not a preference). Opened from the title and the pause menu. */
   settingsOpen: boolean;
 }
 

@@ -1,22 +1,17 @@
 import { canvas, view } from "./render-scene";
 import { resizeStage, stageLost, stageReady, startStage } from "./three/stage";
-import { CONFIG, BAITS, ROD_COSMETICS } from "./config";
-import { state, setPhase, HUD_SCALE_STEPS, nextLocation } from "./state";
-import { input, PAD, padHit, pointInRect } from "./input";
-import { openShop, update } from "./update";
-import {
-  titleShopRect, locationToggleRect, fishingModeToggleRect, logbookTabRect, baitChipAt, shopBackRect,
-  LOGBOOK_TABS, settingsButtonRect, settingsCloseRect, settingsTogglePillRect, settingsScalePillRect, howToPlayButtonRect,
-  logbookButtonRect
-} from "./render-panels";
-import { logbookHudButtonRect } from "./render-hud";
-import { shopCardAt } from "./shop-layout";
+import { CONFIG } from "./config";
+import { state, setPhase, menuOpen, inRound, openLog } from "./state";
+import { input, press, release, letGo, padHit, resizePad, steerAt } from "./input";
+import { pauseRound, resumeRound, update } from "./update";
+import { moveFocus, pressFocus, resizeUi, tap, ui } from "./ui";
+import { LOG_TABS } from "./screen-logbook";
+import { SHOP_TABS } from "./screen-shop";
 import { ensureAudio, audio } from "./audio";
 import { loadSave, persist } from "./storage";
 import { pickSessionChallenges } from "./achievements";
 import { stockLake } from "./spawn";
-import { render, rodCosmeticChipAt } from "./render";
-import { clamp } from "./util";
+import { render } from "./render";
 import { App } from "@capacitor/app";
 
 /* -------------------------------- BOOT ---------------------------------- */
@@ -59,11 +54,9 @@ function resize(): void {
   view.offX = insetLeft + (availW - CONFIG.VW * scale) / 2;
   view.offY = insetTop  + (availH - CONFIG.VH * scale) / 2;
 
-  // Grow the steering pad on small screens until it clears the platform minimum.
-  // cssPerVirtual converts a virtual unit to a CSS pixel at the current size.
-  const cssPerVirtual = scale / dpr;
-  PAD.s = clamp(CONFIG.MIN_TOUCH_PX / cssPerVirtual, PAD.base, 140);
-  PAD.y = CONFIG.VH - (PAD.s * 3 + PAD.gap * 2) - 26;
+  // The HUD and menus use the whole safe area, not just the 16:9 lake.
+  resizeUi(insetLeft, insetTop, availW, availH);
+  resizePad(ui.scale / dpr, ui.H);
 
   // Portrait leaves the letterboxed game about a quarter of the screen, which is
   // unplayable — ask for a turn rather than pretend it fits.
@@ -89,283 +82,131 @@ function tryLockLandscape(): void {
   } catch (e) { /* unsupported — the rotate prompt covers it */ }
 }
 
-function toVirtual(clientX: number, clientY: number): { x: number; y: number } {
-  const rect = canvas.getBoundingClientRect();
-  const dpr = window.devicePixelRatio || 1;
-  return {
-    x: ((clientX - rect.left) * dpr - view.offX) / view.scale,
-    y: ((clientY - rect.top) * dpr - view.offY) / view.scale
-  };
+function toUi(e: PointerEvent): { x: number; y: number } {
+  const rect = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  return { x: ((e.clientX - rect.left) * dpr - ui.offX) / ui.scale, y: ((e.clientY - rect.top) * dpr - ui.offY) / ui.scale };
 }
 
 window.addEventListener("resize", resize);
 window.addEventListener("orientationchange", resize);
+// An iPhone fills in its safe area a moment after the last of those events when
+// the app starts, so measure again whenever the probe's padding changes.
+if (safeAreaProbe && "ResizeObserver" in window) {
+  new ResizeObserver(resize).observe(safeAreaProbe, { box: "border-box" });
+}
+
+/* ------------------------------ KEYBOARD ---------------------------------- */
+
+const ARROWS: Record<string, [number, number]> = {
+  ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1],
+  ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0]
+};
+
+/** Closes the topmost thing. False when there is nothing to go back from. */
+function goBack(): boolean {
+  if (state.settingsOpen) state.settingsOpen = false;
+  else if (state.logOpen) state.logOpen = false;
+  else if (state.phase === "shop" || state.phase === "over") setPhase("ready");
+  else if (inRound()) pauseRound();
+  else return false;
+  return true;
+}
+
+/** Opens a logbook tab, or closes the logbook if that is where it already is. */
+function toggleLog(tab: "creatures" | "howto"): void {
+  if (state.settingsOpen) return;
+  if (state.logOpen && state.logTab === tab) { state.logOpen = false; return; }
+  letGo(); openLog(tab);
+}
+
+/** Q and E step through the tabs of the shop or the logbook. */
+function stepTab(d: number): void {
+  const step = <T,>(list: readonly (readonly [T, string])[], on: T): T =>
+    list[(list.findIndex((t) => t[0] === on) + d + list.length) % list.length]![0];
+  if (state.settingsOpen) return;
+  if (state.logOpen) openLog(step(LOG_TABS, state.logTab));
+  else if (state.phase === "shop") state.shopTab = step(SHOP_TABS, state.shopTab);
+}
 
 window.addEventListener("keydown", (e) => {
-  if (e.code === "Space") {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const arrow = ARROWS[e.code], onTitle = state.phase === "ready" && !state.logOpen && !state.settingsOpen;
+  if (e.code === "Space" || e.code === "Enter") {
     e.preventDefault();                      // never scroll the page
     ensureAudio();
-    // Swallowed while the settings overlay is open — otherwise a Space press
-    // meant to be read by nothing would fall through to update.ts's "ready"
-    // phase branch and start a round underneath the panel.
-    if (!e.repeat && !state.settingsOpen) { input.pressed = true; input.justPressed = true; }
+    if (e.repeat || state.needsRotate) return;
+    if (menuOpen()) pressFocus(); else press();
   }
-  // S is WASD "down" everywhere, but on the title screen there is no lure to
-  // steer, so it opens the shop there. Checked first, or the movement branch
-  // below would swallow it.
-  else if (e.code === "KeyS" && state.phase === "ready" && !state.helpOpen && !state.logOpen && !state.settingsOpen) {
-    e.preventDefault(); ensureAudio(); openShop(false);
-  }
-  // ⚙ SETTINGS: C ("configure") opens it from the title screen the same way S
-  // opens the shop, and closes it again from anywhere it's open — chosen over
-  // the letters already claimed by Space/S/M/H//L/arrows (see the other
-  // branches below and above).
-  else if (e.code === "KeyC" && state.phase === "ready" && !state.helpOpen && !state.logOpen) {
-    e.preventDefault(); state.settingsOpen = !state.settingsOpen;
-  }
-  // Explicit close-only control for the settings overlay, same idea as the
-  // shop's Escape-to-title just below — never closes on any other key or on
-  // a stray click elsewhere in the panel (see boot.ts's pointerdown handler).
-  else if (e.code === "Escape" && state.settingsOpen) {
-    e.preventDefault(); state.settingsOpen = false;
-  }
-  // The shop otherwise has no way back to the title screen short of starting
-  // a round — Escape backs out the same way the on-screen BACK button does.
-  // Always "ready", not state.prevPhase: when the shop was opened from the
-  // game-over screen, prevPhase is "over," whose only action loops straight
-  // back into the shop — a dead end, not a way out to the title.
-  else if (e.code === "Escape" && state.phase === "shop") {
-    e.preventDefault(); setPhase("ready");
-  }
-  // The logbook has no lure to steer while it's open, so arrow keys cycle its
-  // tab instead. Checked first, or the movement branch below would swallow it
-  // and also leave input.dx/stepX set for whenever the round resumes.
-  else if   ((e.code === "ArrowLeft" || e.code === "ArrowRight") && state.logOpen) {
+  else if (e.code === "KeyS" && onTitle) { ensureAudio(); setPhase("shop"); }
+  else if (arrow) {
     e.preventDefault();
-    const idx = LOGBOOK_TABS.indexOf(state.logTab);
-    const step = e.code === "ArrowRight" ? 1 : -1;
-    state.logTab = LOGBOOK_TABS[(idx + step + LOGBOOK_TABS.length) % LOGBOOK_TABS.length]!;
+    if (menuOpen()) moveFocus(...arrow);
+    else if (arrow[0]) input.dx = arrow[0]; else input.dy = arrow[1];
   }
-  else if   (e.code === "ArrowUp"    || e.code === "KeyW") { e.preventDefault(); input.dy = -1; if (!e.repeat) input.stepY = -1; }
-  else if   (e.code === "ArrowDown"  || e.code === "KeyS") { e.preventDefault(); input.dy =  1; if (!e.repeat) input.stepY =  1; }
-  else if   (e.code === "ArrowLeft"  || e.code === "KeyA") { e.preventDefault(); input.dx = -1; if (!e.repeat) input.stepX = -1; }
-  else if   (e.code === "ArrowRight" || e.code === "KeyD") { e.preventDefault(); input.dx =  1; if (!e.repeat) input.stepX =  1; }
-  else if   (e.code === "KeyM") { audio.muted = !audio.muted; }
-  else if   ((e.code === "KeyH" || e.code === "Slash") && !state.settingsOpen) {
-    state.helpOpen = !state.helpOpen; state.logOpen = false;
+  else if (e.repeat) return;
+  else if (e.code === "Escape" || e.code === "KeyP") {
+    if (state.phase === "paused" && !state.logOpen && !state.settingsOpen) resumeRound(); else goBack();
   }
-  else if   (e.code === "KeyL" && !state.settingsOpen) {
-    state.logOpen = !state.logOpen; state.helpOpen = false;
-    if (state.logOpen) state.logTab = "creatures";     // always open on the same tab
-  }
+  else if (e.code === "KeyC" && (onTitle || state.settingsOpen || (state.phase === "paused" && !state.logOpen))) state.settingsOpen = !state.settingsOpen;
+  else if (e.code === "KeyM") audio.muted = !audio.muted;
+  else if (e.code === "KeyH" || e.code === "Slash") toggleLog("howto");
+  else if (e.code === "KeyL") toggleLog("creatures");
+  else if (e.code === "KeyQ") stepTab(-1);
+  else if (e.code === "KeyE") stepTab(1);
 });
 
 window.addEventListener("keyup", (e) => {
-  if (e.code === "Space") { input.pressed = false; input.justReleased = true; }
-  else if (e.code === "ArrowUp"   || e.code === "KeyW" ||
-           e.code === "ArrowDown" || e.code === "KeyS") input.dy = 0;
-  else if (e.code === "ArrowLeft" || e.code === "KeyA" ||
-           e.code === "ArrowRight"|| e.code === "KeyD") input.dx = 0;
+  const arrow = ARROWS[e.code];
+  if (e.code === "Space" || e.code === "Enter") release();
+  else if (arrow) { if (arrow[0]) input.dx = 0; else input.dy = 0; }
 });
+
+/* --------------------------- TOUCH AND MOUSE ------------------------------
+   One finger can steer while another jigs, so each is followed on its own.  */
+
+let padFinger: number | null = null, pressFinger: number | null = null;
 
 canvas.addEventListener("pointerdown", (e) => {
   e.preventDefault();
   ensureAudio();
   tryLockLandscape();
-  const v = toVirtual(e.clientX, e.clientY);
-  input.px = v.x; input.py = v.y;
-  // Both overlays sit on top of whatever phase is underneath (often the title
-  // screen) and must swallow every click themselves — falling through used to
-  // let a miss also set input.hitTitleShop / hit the steering pad underneath,
-  // which then fired on some *later* click once the overlay had already closed.
-  if (state.logOpen) {
-    const hit = LOGBOOK_TABS.find((tab) => {
-      const r = logbookTabRect(tab);
-      return pointInRect(r, v.x, v.y);
-    });
-    if (hit) { state.logTab = hit; return; }   // tapping a tab switches it, not closes the logbook
-    // The Achievements tab's rod-color chips: a hit on an unlocked one just
-    // selects it and persists (this pick is saved, unlike bait/location) —
-    // same "swap and return" shape as every other chip/toggle this session,
-    // never falling through to the tap-anywhere-closes-the-logbook default
-    // below (fix-logbook-tap-to-close).
-    if (state.logTab === "achievements") {
-      const chip = rodCosmeticChipAt(v.x, v.y);
-      if (chip >= 0) { state.rodCosmetic = ROD_COSMETICS[chip]!.id; persist(); return; }
-    }
-    // The Tank tab is pure ambient fish-watching with nothing to click —
-    // closing the logbook under the player's cursor while they're clicking
-    // around to look at their catches reads as a bug, not a feature (see
-    // update.ts's own guard for this same reasoning). Every other tab has
-    // nothing to accidentally tap either, so tap-anywhere-closes stays the
-    // behavior there, matching the "L or tap to close" hint (render.ts:75).
-    if (state.logTab !== "tank") { state.logOpen = false; }
-    return;
-  }
-  if (state.helpOpen) {
-    input.pressed = true; input.justPressed = true;
-    return;
-  }
-  // The ⚙ SETTINGS overlay: unlike the logbook/help checks above, a miss here
-  // does nothing at all rather than falling through to input.pressed — this
-  // panel closes ONLY on settingsCloseRect() (or Escape, keydown below),
-  // never on an incidental click on the panel background, learning from the
-  // logbook's own "closed on any click" bug fixed earlier this session.
-  if (state.settingsOpen) {
-    const close = settingsCloseRect();
-    if (pointInRect(close, v.x, v.y)) {
-      state.settingsOpen = false; return;
-    }
-    // Every other save field is persisted right at the moment it changes
-    // (a catch, a purchase, an achievement — see update.ts/achievements.ts),
-    // not only on the beforeunload/pagehide/visibilitychange catch-alls below
-    // — those exist as a last-chance net, not the primary save path. A
-    // settings toggle gets the same treatment here.
-    const cb = settingsTogglePillRect(0);
-    if (pointInRect(cb, v.x, v.y)) {
-      state.settings.colorblind = !state.settings.colorblind; persist(); return;
-    }
-    const shk = settingsTogglePillRect(1);
-    if (pointInRect(shk, v.x, v.y)) {
-      state.settings.reduceShake = !state.settings.reduceShake; persist(); return;
-    }
-    for (let i = 0; i < HUD_SCALE_STEPS.length; i++) {
-      const r = settingsScalePillRect(i);
-      if (pointInRect(r, v.x, v.y)) {
-        state.settings.hudScale = HUD_SCALE_STEPS[i]!; persist(); return;
-      }
-    }
-    const mus = settingsTogglePillRect(3);
-    if (pointInRect(mus, v.x, v.y)) {
-      state.settings.muteMusic = !state.settings.muteMusic; persist(); return;
-    }
-    return;   // anything else inside the panel — including the row background — does nothing
-  }
-  if (state.phase === "shop") {
-    // Back to the title screen — always "ready", not state.prevPhase: when
-    // the shop was opened from the game-over screen, prevPhase is "over,"
-    // whose only action loops straight back into the shop, a dead end
-    // instead of a real way out. A hit here just leaves and stops, same
-    // "swap and return" shape as the checks above.
-    const back = shopBackRect();
-    if (pointInRect(back, v.x, v.y)) {
-      setPhase("ready"); return;
-    }
-    // The Tackle Box chips are their own strip, not a shopCardAt() card — a
-    // hit here just swaps the bait and stops, so it can never also land on
-    // whatever gear/skill card happens to be selected (see shopCardAt() below).
-    const bait = baitChipAt(v.x, v.y);
-    if (bait >= 0) { state.baitId = BAITS[bait]!.id; return; }
-    const card = shopCardAt(v.x, v.y);
-    if (card >= 0) state.shopSel = card;      // click a card to select, press to take it
-    input.pressed = true; input.justPressed = true;
-    return;
-  }
-  if (state.phase === "ready") {
-    // ❓ HOW TO PLAY button: same "swap and return" shape as ⚙ SETTINGS right
-    // below it — a hit here opens the same Help overlay the H key always has
-    // (state.helpOpen, drawHelp() in render-panels.ts) and stops, so it can
-    // never also register as the tap-to-start-round fallthrough.
-    const htp = howToPlayButtonRect();
-    if (pointInRect(htp, v.x, v.y)) {
-      state.helpOpen = true; return;
-    }
-    // ⚙ SETTINGS button: same "swap and return" shape as the toggles below —
-    // a hit here opens the overlay (handled at the very top of this handler
-    // on the next click) and stops, so it can never also register as the
-    // tap-to-start-round fallthrough.
-    const sBtn = settingsButtonRect();
-    if (pointInRect(sBtn, v.x, v.y)) {
-      state.settingsOpen = true; return;
-    }
-    // Location toggle: a hit here just cycles state.location through
-    // whatever's unlocked (nextLocation(), state.ts — add-location-tiers)
-    // and stops, same "swap and return" shape as the shop's bait-chip check
-    // above — it must never also register as the tap-to-start-round
-    // fallthrough below.
-    const loc = locationToggleRect();
-    if (pointInRect(loc, v.x, v.y)) {
-      state.location = nextLocation();
-      return;
-    }
-    // Fishing-mode toggle: same "swap and return" shape as the location
-    // toggle above — cycles auto -> day -> night -> auto.
-    const mode = fishingModeToggleRect();
-    if (pointInRect(mode, v.x, v.y)) {
-      state.fishingMode = state.fishingMode === "auto" ? "day" : state.fishingMode === "day" ? "night" : "auto";
-      return;
-    }
-    const t = titleShopRect();
-    input.hitTitleShop = pointInRect(t, v.x, v.y);
-    // 📖 LOGBOOK button: same "swap and return" shape as ❓ HOW TO PLAY/
-    // ⚙ SETTINGS above — a hit here opens the logbook exactly the way the L
-    // key always has (state.logOpen, always landing on "creatures") and
-    // stops, so it can never also register as the tap-to-start-round
-    // fallthrough (add-logbook-touch-access).
-    const lb = logbookButtonRect();
-    if (pointInRect(lb, v.x, v.y)) {
-      state.logOpen = true; state.logTab = "creatures"; return;
-    }
-  }
-  // 📖 LOGBOOK icon-button, live gameplay only (add-logbook-touch-access) —
-  // "ready"/"shop" already have their own complete handling above and always
-  // `return` before reaching here (the "shop" block always returns, so
-  // TypeScript itself has already narrowed state.phase to exclude "shop" by
-  // this point — only the "ready" check below is needed), so this can only
-  // ever fire during a phase that currently has no icon-button handling at
-  // all; it can't double-fire for, or shadow, the title screen's own
-  // logbookButtonRect() check.
-  if (state.phase !== "ready") {
-    const glb = logbookHudButtonRect();
-    if (pointInRect(glb, v.x, v.y)) {
-      state.logOpen = true; state.logTab = "creatures"; return;
-    }
-  }
-  const b = padHit(v.x, v.y);
-  if (b) { input.dx = b.dx || 0; input.dy = b.dy || 0; input.btn = 1; return; }
-  input.pressed = true;
-  input.justPressed = true;
+  if (state.needsRotate) return;
+  const p = toUi(e);
+  if (tap(p.x, p.y) || menuOpen()) return;
+  if (padHit(p.x, p.y)) { padFinger = e.pointerId; steerAt(p.x, p.y); return; }
+  pressFinger = e.pointerId;
+  press();
 });
 
-window.addEventListener("pointerup", () => {
-  if (input.btn) { input.dx = 0; input.dy = 0; input.btn = 0; return; }
-  if (input.pressed) input.justReleased = true;
-  input.pressed = false;
+window.addEventListener("pointermove", (e) => {
+  if (e.pointerId !== padFinger || menuOpen()) return;
+  const p = toUi(e); steerAt(p.x, p.y);
 });
 
-window.addEventListener("blur", () => {
-  input.pressed = false; input.dx = 0; input.dy = 0; input.btn = 0;
-});
+function lift(e: PointerEvent): void {
+  if (e.pointerId === padFinger) { padFinger = null; input.dx = input.dy = 0; }
+  if (e.pointerId === pressFinger) { pressFinger = null; release(); }
+}
+window.addEventListener("pointerup", lift);
+window.addEventListener("pointercancel", lift);
+
+window.addEventListener("blur", letGo);
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     persist();                              // last chance on mobile, where unload is unreliable
-    if (state.phase !== "ready" && state.phase !== "over" && state.phase !== "paused") setPhase("paused");
-  } else if (state.phase === "paused") {
-    last = performance.now();               // don't bill the player for time away
-    setPhase(state.prevPhase);
-  }
+    pauseRound();                           // the pause menu is waiting when they come back
+  } else last = performance.now();          // don't bill the player for time away
 });
 
 // Belt and braces on the way out. `pagehide` fires in cases `beforeunload` misses.
 window.addEventListener("beforeunload", persist);
 window.addEventListener("pagehide", persist);
 
-// Android hardware/gesture back button (native shells only — this event never
-// fires in a browser, so it's a no-op there). Mirrors the exact same
-// close-topmost-thing precedence the Escape key already uses just above, plus
-// the two overlays Escape doesn't cover (help/log close on any tap already —
-// see update.ts's phase handling — so back should match that). Falling all
-// the way through backgrounds the app (App.minimizeApp()) instead of killing
-// it outright, so a stray back press mid-round never drops a save-worthy
-// round the way App.exitApp() would.
-App.addListener("backButton", () => {
-  if (state.settingsOpen) { state.settingsOpen = false; }
-  else if (state.helpOpen) { state.helpOpen = false; }
-  else if (state.logOpen) { state.logOpen = false; }
-  else if (state.phase === "shop") { setPhase("ready"); }
-  else { App.minimizeApp(); }
-});
+// Android's back button (native shells only) closes the topmost thing, and
+// pauses a round. With nothing left to close it sends the app to the
+// background rather than ending it, so a stray press never costs a round.
+App.addListener("backButton", () => { if (!goBack()) App.minimizeApp(); });
 
 let last = performance.now();
 

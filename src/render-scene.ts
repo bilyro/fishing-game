@@ -20,7 +20,7 @@ export const TIER_COLOR: Record<Tier, string> = {
   Tough:  "#ffb454",
   Brutal: "#ff7a5f",
   Monstrous: "#ff4d6d",
-  Abyssal: "#a64dff"
+  Abyssal: "#b877ff"
 };
 
 /* Colorblind-safer stand-in for TIER_COLOR above, swapped in by tierColor()
@@ -29,8 +29,8 @@ export const TIER_COLOR: Record<Tier, string> = {
    deuteranopia/protanopia collapse, so adjacent tiers can read as the same
    muddy color. This ramp keeps the same seven-step "difficulty ramp" feel —
    light/cool at Easy, dark at Abyssal — but walks hue across blue → teal →
-   yellow → orange → vermillion → magenta → purple instead, a path with large
-   hue jumps at every step plus a steady drop in lightness, so two tiers stay
+   yellow → orange → vermillion → magenta → violet instead, a path with large
+   hue jumps at every step, so two tiers stay
    visually distinct even with only partial hue perception. Both ends still
    land close to the original (Easy reads as a light, cool color; Abyssal is
    still purple), so the ramp's "meaning" doesn't change, only which colors
@@ -42,7 +42,7 @@ export const TIER_COLOR_CB: Record<Tier, string> = {
   Tough:     "#e08e2b",   // orange
   Brutal:    "#c8592e",   // vermillion / burnt orange
   Monstrous: "#a8407a",   // magenta / rose
-  Abyssal:   "#5b3e99"    // deep indigo purple
+  Abyssal:   "#a48be6"    // violet, light enough for the dark panels
 };
 
 /** The one place every call site should read a tier's difficulty color from —
@@ -53,25 +53,11 @@ export function tierColor(tier: Tier): string {
   return state.settings.colorblind ? TIER_COLOR_CB[tier] : TIER_COLOR[tier];
 }
 
-export function font(size: number, weight?: number): void {
-  ctx.font = (weight || 600) + " " + size + 'px ui-sans-serif, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
-}
+/** Rounded letters where the device has them. */
+export const FONT = 'ui-rounded, "SF Pro Rounded", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 
-/* Shared "shrink to fit" sizing: try startSize, and if str measures wider
-   than maxW at that size, scale down proportionally (floored at minSize).
-   Leaves ctx.font set to whatever size it returns, so a caller that needs to
-   keep measuring afterward (chalFit()'s ellipsis-truncation fallback) can.
-   Used by both the challenge chips (render-hud.ts's chalFit(), which adds
-   that fallback on top for the rare case even the floor doesn't fit) and the
-   settings screen's blurb text (render-panels.ts's settingsBlurbSize()) —
-   previously two separate near-identical implementations
-   (codebase-cleanup-audit-fixes). */
-export function fitFontSize(str: string, maxW: number, startSize: number, minSize: number, weight: number): number {
-  font(startSize, weight);
-  if (ctx.measureText(str).width <= maxW) return startSize;
-  const size = Math.max(minSize, startSize * maxW / ctx.measureText(str).width);
-  font(size, weight);
-  return size;
+export function font(size: number, weight?: number): void {
+  ctx.font = (weight || 600) + " " + size + 'px ' + FONT;
 }
 
 export function text(

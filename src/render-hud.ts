@@ -1,187 +1,45 @@
-import { ctx, font, text, sceneText, roundRect, tierColor, fitFontSize, fillScreen, worldBounds } from "./render-scene";
-import { drawCreature } from "./render-creatures";
+import { ctx, sceneText, tierColor, fillScreen, worldBounds } from "./render-scene";
 import { CONFIG, pointsFor, fmtKg, COMBO_POP_SCALE, COMBO_POP_DURATION } from "./config";
-import { state, PROMPTS, comboMult, isNight, isStorm, currentSeason } from "./state";
-import { input, PAD_BUTTONS, padRect, isCoarsePointer } from "./input";
+import { state, comboMult, inRound, isNight, isStorm } from "./state";
+import { gear } from "./gear";
+import { input, PAD, PAD_BUTTONS, padRect, steering, isCoarsePointer } from "./input";
 import { audio } from "./audio";
+import { pauseRound } from "./update";
+import {
+  C, ui, lakeToUi, box, panel, meter, icon, label, lakeLabel, row, pill, word, sign, button, goFace, creature
+} from "./ui";
+import type { Bit } from "./ui";
 import { clamp, lerp } from "./util";
+import type { Banner, Species } from "./types";
 
-export function drawCastMeter(): void {
+/* ------------------------------ ON THE LAKE ------------------------------
+   Drawn in the lake's own units, because these mark places in the water.   */
+
+export function drawAim(): void {
   if (state.phase !== "aiming") return;
-  const p = state.cast.power;
-  const w = 460, h = 26, x = (CONFIG.VW - w) / 2, y = CONFIG.VH - 150;
-
-  ctx.fillStyle = "rgba(6, 18, 32, 0.7)";
-  roundRect(x - 12, y - 40, w + 24, h + 66, 14); ctx.fill();
-  text("CAST POWER", x + w / 2, y - 14, 20, "rgba(207,233,255,0.8)", "center", 700);
-
-  ctx.fillStyle = "rgba(3, 12, 24, 0.9)"; roundRect(x, y, w, h, 13); ctx.fill();
-  const g = ctx.createLinearGradient(x, 0, x + w, 0);
-  g.addColorStop(0, "#7ce8a4"); g.addColorStop(0.6, "#ffdf6b"); g.addColorStop(1, "#ff7a5f");
-  ctx.fillStyle = g; roundRect(x, y, Math.max(6, w * p), h, 13); ctx.fill();
-  ctx.fillStyle = "#ffffff";
-  roundRect(x + w * p - 3, y - 6, 6, h + 12, 3); ctx.fill();
-
-  // Aim marker on the water
-  const tx = lerp(CONFIG.CAST_MIN_X, CONFIG.CAST_MAX_X, p);
+  const tx = lerp(CONFIG.CAST_MIN_X, CONFIG.CAST_MAX_X, state.cast.power);
   ctx.save();
-  ctx.globalAlpha = 0.55 + Math.sin(state.time * 6) * 0.2;
-  ctx.strokeStyle = "#ffdf6b"; ctx.lineWidth = 3;
+  ctx.globalAlpha = 0.6 + Math.sin(state.time * 6) * 0.2;
+  ctx.strokeStyle = C.gold; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.ellipse(tx, CONFIG.WATER_TOP + 6, 34, 11, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.setLineDash([8, 10]); ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(CONFIG.ROD_X, CONFIG.ROD_Y);
   ctx.quadraticCurveTo((CONFIG.ROD_X + tx) / 2, CONFIG.ROD_Y - 120, tx, CONFIG.WATER_TOP + 4);
   ctx.stroke();
-  ctx.setLineDash([]);
   ctx.restore();
-}
-
-export function drawSteerPad(): void {
-  if (state.phase !== "waiting" && state.phase !== "sinking") return;
-  const live = state.phase === "waiting";
-  for (const b of PAD_BUTTONS) {
-    const r = padRect(b);
-    const active = (b.dx !== 0 && input.dx === b.dx) || (b.dy !== 0 && input.dy === b.dy);
-    ctx.fillStyle = active ? "rgba(120, 200, 255, 0.35)" : "rgba(8, 24, 40, 0.5)";
-    roundRect(r.x, r.y, r.w, r.h, 12); ctx.fill();
-    ctx.strokeStyle = "rgba(190, 233, 255, 0.3)"; ctx.lineWidth = 2;
-    roundRect(r.x, r.y, r.w, r.h, 12); ctx.stroke();
-    text(b.glyph, r.x + r.w / 2, r.y + r.h / 2 + 10, 28,
-         live ? "#cfe9ff" : "rgba(207,233,255,0.35)", "center", 700);
-  }
-  // Read-out flips to the other side of the lure near the right edge.
-  const depth = Math.round((state.hook.targetY - CONFIG.WATER_TOP) / 10);
-  const dist  = Math.round((state.hook.targetX - CONFIG.ROD_X) / 10);
-  const flip  = state.hook.x > CONFIG.VW - 220;
-  const side  = flip ? -1 : 1;
-  const align = flip ? "right" : "left";
-  sceneText(depth + " m deep", state.hook.x + 26 * side, state.hook.y + 4, 20, "rgba(225,241,255,0.95)", align, 600);
-  sceneText(dist + " m out",   state.hook.x + 26 * side, state.hook.y + 26, 18, "rgba(225,241,255,0.8)", align, 500);
-  if (state.hook.cooldown <= 0 && live) {
-    ctx.save();
-    ctx.globalAlpha = 0.5 + Math.sin(state.time * 4) * 0.3;
-    sceneText("TAP: jig", state.hook.x, state.hook.y - 26, 20, "#ffe08a", "center", 700);
-    ctx.restore();
-  }
-}
-
-/* The reel panel's own colorblind-safer swap: by default, "in the zone"
-   (green) vs "out of the zone" (blue) already avoids a pure red/green pair,
-   but the STRAIN meter right beside CATCH's fixed green does not — it ramps
-   orange into red as strain rises, which sits close enough to green on a
-   deuteranope/protanope's reduced hue axis that "the good bar" and "the bad
-   bar" can read as nearly the same muddy color. The alternates below move
-   both the zone marker and the strain ramp onto a blue → magenta axis
-   instead, which stays distinct from CATCH's green and from each other
-   regardless of red-green sensitivity. Geometry/logic is untouched — only
-   these fillStyle/strokeStyle picks change. */
-function zoneFill(inZone: boolean): string {
-  if (state.settings.colorblind) return inZone ? "rgba(90, 190, 255, 0.42)" : "rgba(230, 170, 60, 0.20)";
-  return inZone ? "rgba(120, 230, 160, 0.42)" : "rgba(120, 190, 230, 0.2)";
-}
-function zoneStroke(inZone: boolean): string {
-  if (state.settings.colorblind) return inZone ? "#5ac8fa" : "rgba(230, 170, 60, 0.55)";
-  return inZone ? "#7ce8a4" : "rgba(160, 210, 240, 0.5)";
-}
-function strainFill(strain: number): string {
-  if (state.settings.colorblind) return strain > 0.7 ? "#e64ac9" : "#5ac8fa";
-  return strain > 0.7 ? "#ff5f5f" : "#ffb454";
-}
-function strainTextColor(strain: number): string {
-  if (state.settings.colorblind) return strain > 0.7 ? "#f28ad9" : "#5ac8fa";
-  return strain > 0.7 ? "#ff8080" : "#ffb454";
-}
-function strainFlashColor(): string {
-  return state.settings.colorblind ? "#e64ac9" : "#ff3b3b";
 }
 
 /* Dims the lake during a fight so the panel reads, but leaves a clear pool
    around the hooked creature: it is the thing worth looking at. */
-export function drawReelScrim(): void {
+export function drawFightShade(): void {
   if (state.phase !== "reeling") return;
   const wb = worldBounds(), x = state.hook.x + 20, y = state.hook.y + 20;
   const g = ctx.createRadialGradient(x, y, 90, x, y, Math.max(420, wb.width * 0.55));
   g.addColorStop(0, "rgba(3, 10, 20, 0)");
-  g.addColorStop(0.45, "rgba(3, 10, 20, 0.34)");
-  g.addColorStop(1, "rgba(3, 10, 20, 0.60)");
+  g.addColorStop(0.45, "rgba(3, 10, 20, 0.16)");
+  g.addColorStop(1, "rgba(3, 10, 20, 0.36)");
   fillScreen(g);
-}
-
-export function drawReelUI(): void {
-  if (state.phase !== "reeling" || !state.reel) return;
-  const r = state.reel;
-  const fish = state.hook.fish!;
-  const barW = 74, barH = 380;
-  // Moved off the right edge (swap-hud-score-timer-sides), since
-  // SCORE/BEST/COMBO and the challenge chips moved into this panel's old
-  // footprint there. A literal mirror to the left (barX around 80) turned
-  // out to land the panel's derived panelX (barX-30, currently ~50) right on
-  // top of the dock/angler (three/dock.ts, which ends 300 units in from
-  // the visible left edge) — hiding the fisherman for the whole fight, worse
-  // than the collision this was meant to avoid. Placed just past the dock's
-  // right edge instead, with the same ~30px clearance panelX already uses
-  // elsewhere (panelX = barX - 30 = 330).
-  const barX = 360, barY = 190;
-  const pX = barX + barW + 26;          // catch-progress meter
-  const sX = pX + 60;                   // line-strain meter
-  const panelX = barX - 30, panelW = (sX + 20 + 30) - panelX;
-
-  ctx.fillStyle = "rgba(6, 18, 32, 0.72)";
-  roundRect(panelX, barY - 76, panelW, barH + 122, 18); ctx.fill();
-
-  const sp = fish.species;
-  const golden = fish.golden;
-  text((golden ? "✨ " : "") + sp.name, panelX + panelW / 2, barY - 50,
-       21, golden ? "#ffdf6b" : "#cfe9ff", "center", 700);
-  text(fmtKg(fish.kg), panelX + panelW / 2, barY - 28, 20, "#ffffff", "center", 800);
-  const pts = pointsFor(fish) * (golden ? CONFIG.GOLDEN_MULT : 1);
-  text(sp.tier + "  ·  " + Math.round(pts) + " pts" + (golden ? "  (x" + CONFIG.GOLDEN_MULT + ")" : ""),
-       panelX + panelW / 2, barY - 8, 17, tierColor(sp.tier), "center", 600);
-
-  ctx.fillStyle = "rgba(3, 12, 24, 0.9)";
-  roundRect(barX, barY, barW, barH, 12); ctx.fill();
-
-  const zoneH = r.zoneWidth * barH;
-  const zoneY = barY + barH - (r.zone * barH) - zoneH / 2;
-  const inZone = Math.abs(r.marker - r.zone) <= r.zoneWidth / 2;
-  ctx.fillStyle = zoneFill(inZone);
-  roundRect(barX + 4, zoneY, barW - 8, zoneH, 10); ctx.fill();
-  ctx.strokeStyle = zoneStroke(inZone);
-  ctx.lineWidth = 2;
-  roundRect(barX + 4, zoneY, barW - 8, zoneH, 10); ctx.stroke();
-
-  drawCreature({
-    x: barX + barW / 2, y: zoneY + zoneH / 2, dir: 1,
-    species: sp, bodyPhase: state.time * 12, finPhase: state.time * 16, puff: 1,
-    golden: golden
-  }, 0.95, Math.min(56, sp.length * 0.6));
-
-  const markY = barY + barH - r.marker * barH;
-  ctx.fillStyle = "#ffdf6b";
-  roundRect(barX - 8, markY - 7, barW + 16, 14, 7); ctx.fill();
-
-  ctx.fillStyle = "rgba(3, 12, 24, 0.9)"; roundRect(pX, barY, 20, barH, 10); ctx.fill();
-  ctx.fillStyle = "#7ce8a4";
-  roundRect(pX, barY + barH * (1 - r.progress), 20, barH * r.progress, 10); ctx.fill();
-  text("CATCH", pX + 10, barY + barH + 28, 15, "#7ce8a4", "center", 700);
-
-  ctx.fillStyle = "rgba(3, 12, 24, 0.9)"; roundRect(sX, barY, 20, barH, 10); ctx.fill();
-  ctx.fillStyle = strainFill(r.strain);
-  roundRect(sX, barY + barH * (1 - r.strain), 20, barH * r.strain, 10); ctx.fill();
-  text("STRAIN", sX + 10, barY + barH + 28, 15, strainTextColor(r.strain), "center", 700);
-
-  if (r.flash > 0) {
-    ctx.save(); ctx.globalAlpha = r.flash * 0.9;
-    sceneText("IT FIGHTS BACK!", CONFIG.VW / 2, 190, 40, "#ff9d5f", "center", 800);
-    ctx.restore();
-  }
-  if (r.strain > 0.75) {
-    ctx.save();
-    ctx.globalAlpha = 0.3 + Math.sin(state.time * 18) * 0.2;
-    fillScreen(strainFlashColor());
-    ctx.restore();
-  }
 }
 
 export function drawEffects(): void {
@@ -190,267 +48,204 @@ export function drawEffects(): void {
     sceneText(u.text, u.x, u.y, 40, u.color, "center", 800);
   }
   ctx.globalAlpha = 1;
-
   if (state.ink > 0) {                       // squid ink cloud
+    ctx.save(); ctx.globalAlpha = state.ink * 0.8; fillScreen("#150a22"); ctx.restore();
+  }
+  if (state.phase === "reeling" && state.reel && state.reel.strain > 0.75) {
     ctx.save();
-    ctx.globalAlpha = state.ink * 0.8;
-    fillScreen("#150a22");
+    ctx.globalAlpha = 0.3 + Math.sin(state.time * 18) * 0.2;
+    fillScreen(state.settings.colorblind ? "#e64ac9" : "#ff3b3b");
     ctx.restore();
   }
 }
 
-// Sits immediately left of SCORE/BEST/COMBO, level with it, forming one row
-// near the top-right corner (move-chips-beside-score). Those three are all
-// right-aligned at CONFIG.VW-32 (1248) — the score number is the widest line
-// and could plausibly reach ~180px at large values, so x:860 reserves a
-// conservative 1060 for score's own left edge plus a 24px gap before the
-// chip's right edge (860 + 176 = 1036), comfortably clear even for wide
-// scores. y:48 lines up with the "SCORE" label's own baseline. Clear of the
-// top-center mute/help/logbook text (centered on CONFIG.VW/2, much narrower
-// than the gap to x:860) and of the reel panel (now at x:330-570, well to
-// the left of here — see drawReelUI()'s barX).
-const CHAL_CHIP = { x: 860, y: 48, w: 176, h: 38, gap: 6 };
+/* --------------------------------- HUD ----------------------------------- */
 
-function chalChipRect(i: number): { x: number; y: number; w: number; h: number } {
-  return { x: CHAL_CHIP.x, y: CHAL_CHIP.y + i * (CHAL_CHIP.h + CHAL_CHIP.gap), w: CHAL_CHIP.w, h: CHAL_CHIP.h };
-}
+const EDGE = 12, TOP = 14;
 
-// Challenge text length varies a lot (session challenges are picked at random
-// from a growing pool) and the chip is a fixed single-line width — rather than
-// wrap (which would need a taller chip and re-tune the gap below it), shrink
-// the font down to whatever fits, floored so it never gets unreadably small.
-// The pool's longest entries still don't fit even at that floor — those get
-// truncated with an ellipsis (chalFit() below) rather than left to run past
-// the chip's border (reposition-angler-and-fix-challenge-text-overflow).
-const CHAL_TEXT_MIN_SIZE = 10;
-
-// scale is state.settings.hudScale — applied to the starting guess before the
-// fit-to-width shrink below runs, so a larger scale still never overflows the
-// fixed-width chip (it just shrinks less room before hitting the same floor).
-// Returns the text to actually draw (unchanged, unless even the floored size
-// still doesn't fit, in which case it's trimmed with a trailing "…") and the
-// font size to draw it at.
-function chalFit(str: string, maxW: number, scale: number): { text: string; size: number } {
-  const size = fitFontSize(str, maxW, 12.5 * scale, CHAL_TEXT_MIN_SIZE, 600);
-  if (ctx.measureText(str).width <= maxW) return { text: str, size };
-  let truncated = str;
-  while (truncated.length > 0 && ctx.measureText(truncated + "…").width > maxW) {
-    truncated = truncated.slice(0, -1);
-  }
-  return { text: truncated + "…", size };
-}
-
-/* The two session challenges picked at page load — text plus a done/not-done
-   look, read at a glance and never interacted with. */
-export function drawChallengeChips(): void {
-  const list = state.session.challenges || [];
-  list.forEach((c, i) => {
-    const r = chalChipRect(i);
-    ctx.save();
-    ctx.globalAlpha = 0.9;
-    ctx.fillStyle = c.done ? "rgba(157, 243, 189, 0.22)" : "rgba(10, 26, 44, 0.7)";
-    roundRect(r.x, r.y, r.w, r.h, 10); ctx.fill();
-    ctx.strokeStyle = c.done ? "#7ce8a4" : "rgba(190,233,255,0.20)";
-    ctx.lineWidth = 1.5;
-    roundRect(r.x, r.y, r.w, r.h, 10); ctx.stroke();
-
-    text(c.done ? "✓" : "○", r.x + 18, r.y + r.h / 2 + 5, 15,
-         c.done ? "#7ce8a4" : "rgba(207,233,255,0.5)", "center", 700);
-    ctx.globalAlpha = c.done ? 0.65 : 0.95;
-    const fit = chalFit(c.text, r.w - 34 - 10, state.settings.hudScale);
-    text(fit.text, r.x + 34, r.y + r.h / 2 + 5, fit.size,
-         c.done ? "rgba(207,233,255,0.55)" : "#dceaf8", "left", 600);
-    ctx.restore();
-  });
-}
-
-/* Surfaces mechanics the game already runs but never explains anywhere on
-   screen: the night bite bonus, the storm bite bonus (and its harder-fight
-   tradeoff), and the season's current mood — see isNight()/isStorm()/
-   currentSeason() in state.ts and CONFIG.NIGHT_BITE_BONUS/STORM_BITE_BONUS/
-   STORM_FIGHT_MULT for the numbers behind these words. Purely a readout: it
-   names state that already exists and changes nothing about it. The season
-   name is always included (an ambient mood, never a thing to plan around —
-   see SEASON_TIER_MULT's comment in config.ts) while night/storm only appear
-   when actually true, so a calm, storm-free afternoon reads as a single quiet
-   word rather than a checklist of conditions that don't apply. */
-function conditionsText(season: ReturnType<typeof currentSeason>): string {
-  const name = season.name;
-  const parts: string[] = [name.charAt(0).toUpperCase() + name.slice(1)];
-  if (isNight()) parts.push("night — easier bites");
-  if (isStorm()) parts.push("storm — easier bites, harder fight");
-  return parts.join("   ·   ");
-}
-
-// The 📖 LOGBOOK icon-button drawn during live gameplay (add-logbook-touch-
-// access) — the only touch equivalent of the L key outside the title screen.
-// One rect, shared by the draw call in drawHUD() below and boot.ts's
-// pointerdown hit test — same "one rect for drawing and hit-testing" pattern
-// as every button in render-panels.ts (see howToPlayButtonRect()).
-// Bigger, and genuinely beside SCORE this time — two earlier placements
-// (right of SCORE via worldBounds(), then above the challenge chips) both
-// missed what was actually asked for: at the same height as the SCORE
-// block, immediately to its left. SCORE/its number/BEST are right-aligned
-// to CONFIG.VW-32 (1248) spanning roughly y:30-122; this sits in that same
-// vertical band, 12px clear of the SCORE number's own measured right-to-left
-// extent (see below) — used to hand-tune a fixed clearance constant instead,
-// which only ever covered a short/typical score and quietly stayed wrong for
-// a long one at any hudScale (found during fix-hud-text-scale-setting's
-// verification); measuring the live text width fixes that at any score
-// length or scale, not just the common case.
-const LOG_HUD_BTN_SIZE = 46;
-// Measures the SCORE number's actual rendered width at the live score value
-// and hudScale, rather than a hand-tuned clearance constant — a fixed budget
-// (even one scaled by hs) was only ever tuned for a short/typical score
-// (this function's own history: "92px covers a normal-length score number
-// ... NOT the extreme worst case"), so it silently reproduces the same
-// shortfall at every scale instead of fixing it. Measuring directly is
-// correct at any score length or hudScale, for both this draw call and
-// boot.ts's hit-test — they call this same function, so they always agree.
-export function logbookHudButtonRect(): { x: number; y: number; w: number; h: number } {
-  const hs = state.settings.hudScale;
-  font(46 * hs, 800);   // matches the SCORE number's own text() call exactly
-  const scoreWidth = ctx.measureText(String(state.round.score)).width;
-  const rightEdge = CONFIG.VW - 32 - scoreWidth - 12;
-  return { x: rightEdge - LOG_HUD_BTN_SIZE, y: 56, w: LOG_HUD_BTN_SIZE, h: LOG_HUD_BTN_SIZE };
-}
-
-// HUD Text Size (Settings.hudScale) applied through this one wrapper rather
-// than each call site remembering its own `* hs` — the bug this fixes was
-// exactly that: most of drawHUD()'s text calls silently never opted in.
-// Every HUD text draw below goes through this, not the raw text() import.
-function hudText(
-  str: string, x: number, y: number, size: number, color: string,
-  align?: CanvasTextAlign, weight?: number
-): void {
-  sceneText(str, x, y, size * state.settings.hudScale, color, align, weight);
-}
-
-export function drawHUD(season: ReturnType<typeof currentSeason>): void {
-  if (state.phase === "ready" || state.phase === "shop") return;
-
-  const hs = state.settings.hudScale;
-  // Right column: SCORE label stays at its fixed anchor (48) so the HUD's
-  // top edge never drifts with the setting; every line below it is a gap
-  // that scales with hs instead, so bigger text pushes stacked lines apart
-  // instead of overlapping them. These base gaps (44/30/36) are today's
-  // exact fixed deltas (92-48, 122-92, 158-122) — hs=1 reproduces the
-  // original layout exactly.
-  const scoreNumberY = 48 + 44 * hs;
-  const bestY = scoreNumberY + 30 * hs;
-  const comboY = bestY + 36 * hs;
-
-  hudText("SCORE", CONFIG.VW - 32, 48, 18, "rgba(225,241,255,0.85)", "right", 700);
-  hudText(String(state.round.score), CONFIG.VW - 32, scoreNumberY, 46, "#ffffff", "right", 800);
-  hudText("BEST " + state.best, CONFIG.VW - 32, bestY, 18, "rgba(207,233,255,0.55)", "right", 600);
-
-  if (state.round.combo > 0) {
-    const m = comboMult();
-    // Punch-scale: pops big the instant the multiplier ticks up, then eases
-    // back to normal size — see the trigger in resolveCatch(), update.ts.
-    // Composes with hudScale (the base size below is already hs-scaled by
-    // hudText()) rather than replacing it.
-    const popE = clamp(state.comboPopT / COMBO_POP_DURATION, 0, 1);
-    const scale = lerp(COMBO_POP_SCALE, 1, popE);
-    ctx.save();
-    ctx.globalAlpha = 0.75 + Math.sin(state.time * 5) * 0.25;
-    ctx.translate(CONFIG.VW - 32, comboY);
-    ctx.scale(scale, scale);
-    hudText("x" + m + " COMBO", 0, 0, 24, "#ffdf6b", "right", 800);
-    ctx.restore();
-  }
+/** Everything on screen while a round is under way, or held by the pause menu. */
+export function drawHud(): void {
+  if (!inRound() && state.phase !== "paused") return;
+  const hs = state.settings.hudScale, right = ui.W - EDGE;
 
   const t = Math.max(0, Math.ceil(state.round.timeLeft));
-  // Left column: same "fixed first line, scaled gap below it" shape as the
-  // right column above.
-  const timeNumberY = 48 + 44 * hs;
-  hudText("TIME", 32, 48, 18, "rgba(225,241,255,0.85)", "left", 700);
-  hudText(String(t), 32, timeNumberY, 46, t <= 10 ? "#ff7a7a" : "#ffffff", "left", 800);
-  // Top centre: clear of the score, the clock and the reel panel in every phase.
-  // Keyboard-shortcut hint — meaningless with no keyboard, so skip it on touch.
-  if (!isCoarsePointer) {
-    hudText((audio.muted ? "M unmute" : "M mute") + "   ·   H how to play   ·   L logbook",
-         CONFIG.VW / 2, 44, 17, "rgba(225,241,255,0.8)", "center", 600);
+  pill([sign("clock", 25), word(String(t), 28 * hs, t <= 10 ? "#ff8a8a" : C.white)], EDGE, TOP, 44);
+  pill([word("SCORE", 13 * hs, C.dim), word(String(state.round.score), 28 * hs)], right - 54, TOP, 44, "right");
+  button("pause", right - 44, TOP, 44, 44, [sign("pause", 24)], pauseRound);
+
+  if (state.phase === "reeling") drawFight();
+  else if (state.phase !== "resolving") drawGoals(right, hs);
+
+  if (state.phase === "aiming") drawCastBar();
+  else if (steering()) drawSteering(right);
+  else if (state.phase === "biting") drawStrike();
+  drawHint(hs);
+  if (state.phase === "resolving" && state.banner) drawCatchCard(state.banner);
+}
+
+/** Under the score: the combo, the two goals of this visit, and anything
+    changing the fishing right now. */
+function drawGoals(right: number, hs: number): void {
+  let y = 66;
+  if (state.round.combo > 0) {
+    // Pops big the moment the multiplier ticks up, then settles.
+    const k = lerp(COMBO_POP_SCALE, 1, clamp(state.comboPopT / COMBO_POP_DURATION, 0, 1));
+    ctx.save(); ctx.translate(right, y + 14); ctx.scale(k, k);
+    pill([word("COMBO x" + comboMult(), 13.5 * hs, C.gold)], 0, -14, 28, "right", 12);
+    ctx.restore();
+    y += 34;
   }
-  // A second, quieter line right under it — same top-center column, same
-  // reasoning ("clear of the score, the clock and the reel panel in every
-  // phase"), just shorter still, so it never needs its own clearance check.
-  hudText(conditionsText(season), CONFIG.VW / 2, 66, 14, "rgba(225,241,255,0.85)", "center", 600);
-
-  // 📖 LOGBOOK icon-button (add-logbook-touch-access) — see
-  // logbookHudButtonRect()'s doc comment for its exact placement reasoning
-  // (beside SCORE, well clear of the reel panel/challenge chips/TIME).
-  {
-    const lb = logbookHudButtonRect();
-    ctx.fillStyle = "rgba(120,200,255,0.16)";
-    roundRect(lb.x, lb.y, lb.w, lb.h, 8); ctx.fill();
-    ctx.strokeStyle = "rgba(143,212,255,0.5)"; ctx.lineWidth = 1.5;
-    roundRect(lb.x, lb.y, lb.w, lb.h, 8); ctx.stroke();
-    hudText("📖", lb.x + lb.w / 2, lb.y + lb.h / 2 + 8, 22, "#8fd4ff", "center", 700);
+  for (const c of state.session.challenges) {
+    pill([sign(c.done ? "check" : "ring", 15, c.done ? C.green : C.dim), word(c.text, 12.5 * hs, c.done ? C.green : C.white)],
+         right, y, 28, "right", 12, C.panel, 6);
+    y += 34;
   }
+  const news: string[] = [];
+  if (isStorm()) news.push("Storm: easier bites, harder fights");
+  if (isNight()) news.push("Night: easier bites");
+  if (audio.muted) news.push("Sound is off");
+  for (const n of news) { pill([word(n, 12.5 * hs, C.sky)], right, y, 28, "right", 12); y += 34; }
+}
 
-  drawChallengeChips();
+/** One short line saying what to do now. */
+function drawHint(hs: number): void {
+  const touch = isCoarsePointer, y = ui.H - 58;
+  let s = "", x = ui.W / 2;
+  switch (state.phase) {
+    case "aiming":
+      s = input.pressed ? "LET GO TO CAST" : touch ? "HOLD TO CAST" : "HOLD SPACE TO CAST"; break;
+    case "waiting":
+      if (!touch) s = "ARROWS MOVE THE LURE  ·  SPACE TO JIG"; break;
+    case "biting": s = touch ? "TAP NOW" : "PRESS SPACE NOW"; break;
+    case "reeling": s = touch ? "HOLD TO PULL UP" : "HOLD SPACE TO PULL UP"; x = Math.max(x, fightX() + FIGHT_W + 150); break;
+  }
+  if (s) pill([word(s, 16 * hs)], x, y, 40, "center", 18);
+}
 
-  const prompt = PROMPTS[state.phase];
-  if (prompt) {
-    const promptSize = 24 * hs;
-    font(promptSize, 600);
-    const w = ctx.measureText(prompt).width + 44;
-    ctx.fillStyle = "rgba(4, 14, 26, 0.55)";
-    roundRect((CONFIG.VW - w) / 2, CONFIG.VH - 74, w, 44, 22); ctx.fill();
-    text(prompt, CONFIG.VW / 2, CONFIG.VH - 44, promptSize, "#dceaf8", "center", 600);
+function drawCastBar(): void {
+  const p = state.cast.power, x = ui.W / 2 - 180, y = ui.H - 112;
+  lakeLabel("NEAR", x + 8, y - 14, 12.5, C.white, "left"); lakeLabel("FAR", x + 352, y - 14, 12.5, C.white, "right");
+  panel(x, y, 360, 44);
+  const g = ctx.createLinearGradient(x + 14, 0, x + 346, 0);
+  g.addColorStop(0, "#5fd36a"); g.addColorStop(0.6, "#ffd34d"); g.addColorStop(1, "#ff8a3c");
+  meter(x + 14, y + 12, 332, 20, p, g);
+  box(x + 11.5 + 332 * p, y + 6, 5, 32, C.white, 3);
+}
+
+/** The arrows, the JIG button and how deep the lure is. */
+function drawSteering(right: number): void {
+  const live = state.phase === "waiting", lure = lakeToUi(state.hook.x, state.hook.y);
+  ctx.save(); ctx.globalAlpha = live ? 1 : 0.5;
+  for (const b of PAD_BUTTONS) {
+    const r = padRect(b), on = (b.dx !== 0 && input.dx === b.dx) || (b.dy !== 0 && input.dy === b.dy);
+    box(r.x, r.y, r.w, r.h, on ? "rgba(255,215,94,0.4)" : C.button, 16, on ? C.gold : "rgba(255,255,255,0.2)", on ? 2 : 1);
+    icon(b.id as "up" | "down" | "left" | "right", r.x + r.w / 2, r.y + r.h / 2, r.w * 0.48);
+  }
+  // JIG only marks the spot: a tap anywhere on the lake twitches the lure.
+  // It steps aside when the lure is behind it, and dims until it is ready again.
+  const size = Math.max(84, PAD.s * 1.45), jx = right - size, jy = ui.H - 22 - size;
+  const covers = Math.hypot(lure.x - jx - size / 2, lure.y - jy - size / 2) < size * 0.62;
+  ctx.globalAlpha *= covers ? 0.3 : state.hook.cooldown > 0 ? 0.6 : 1;
+  goFace(jx, jy, size, size, size / 2);
+  label("JIG", jx + size / 2, jy + size / 2, 22, C.ink, "center");
+  ctx.restore();
+
+  const depth = Math.round((state.hook.targetY - CONFIG.WATER_TOP) / 10), far = Math.round((state.hook.targetX - CONFIG.ROD_X) / 10);
+  const flip = lure.x > right - 190;
+  pill([word(depth + " m deep", 13), word(far + " m out", 13, C.dim)], lure.x + (flip ? -16 : 16), Math.min(lure.y - 14, ui.H - 34), 28, flip ? "right" : "left", 12);
+}
+
+function drawStrike(): void {
+  const x = ui.W / 2, y = 150, k = 1 + Math.sin(state.time * 12) * 0.04;
+  ctx.save(); ctx.translate(x, y); ctx.scale(k, k); lakeLabel("STRIKE!", 0, 0, 68, C.gold); ctx.restore();
+  meter(x - 110, y + 46, 220, 12, clamp(state.bite.timer / gear.reactWindow(), 0, 1), "#ffd34d");
+}
+
+/* -------------------------------- FIGHT ---------------------------------- */
+
+const FIGHT_W = 132, FIGHT_H = 276;
+/** Just past the end of the dock, so the fisherman is never covered. */
+const fightX = (): number => lakeToUi(330, 0).x;
+
+/* Green against orange is hard to tell apart for some, so the colour-blind
+   setting moves this panel onto blue and magenta. */
+const fightColors = (): { zone: string; edge: string; off: string; line: string; danger: string } =>
+  state.settings.colorblind
+    ? { zone: "#3f9fe0", edge: "#b8e2ff", off: "rgba(230,170,60,0.35)", line: "#e8b13a", danger: "#e64ac9" }
+    : { zone: "#5fd36a", edge: "#c4ffb4", off: "rgba(120,190,230,0.35)", line: "#ff8a3c", danger: "#ff5454" };
+
+function drawFight(): void {
+  const r = state.reel, fish = state.hook.fish;
+  if (!r || !fish) return;
+  const sp = fish.species, c = fightColors(), x = fightX(), y = 92;
+
+  // What is on the line
+  const cx = ui.W / 2, gold = fish.golden, pts = Math.round(pointsFor(fish) * (gold ? CONFIG.GOLDEN_MULT : 1));
+  panel(cx - 135, 12, 270, 58);
+  creature(sp, cx - 87, 41, 76, 44, { phase: state.time * 6, golden: gold ? 0.5 : 0 });
+  label(sp.name, cx - 40, 31, 16, gold ? C.gold : C.white, "left", 165);
+  row([word(fmtKg(fish.kg), 13.5, C.dim), word("+" + pts, 13.5, C.green), word(sp.tier, 13.5, tierColor(sp.tier))], cx - 40, 52);
+
+  // The gauge: keep the yellow marker on the moving zone
+  panel(x, y, FIGHT_W, FIGHT_H);
+  const gx = x + 14, gy = y + 14, gw = 46, gh = FIGHT_H - 28;
+  box(gx, gy, gw, gh, C.well, 9);
+  const zoneH = r.zoneWidth * gh, zoneY = gy + gh * (1 - r.zone) - zoneH / 2, on = Math.abs(r.marker - r.zone) <= r.zoneWidth / 2;
+  box(gx + 3, zoneY, gw - 6, zoneH, on ? c.zone : c.off, 8, on ? c.edge : "rgba(200,225,245,0.6)", 2);
+  creature(sp, gx + gw / 2, zoneY + zoneH / 2, 34, Math.min(28, zoneH - 6), { phase: state.time * 12, puff: 1 });
+  box(gx - 6, gy + gh * (1 - r.marker) - 5, gw + 12, 10, "#ffd34d", 5, "#4a2c14", 1.5);
+
+  // How much is reeled in, and how close the line is to snapping
+  const bh = gh - 24, danger = r.strain > 0.7;
+  meter(x + 74, gy, 18, bh, r.progress, c.zone, true);
+  meter(x + 102, gy, 18, bh, r.strain, danger ? c.danger : c.line, true);
+  creature(sp, x + 83, gy + bh + 15, 26, 16);
+  icon("line", x + 111, gy + bh + 15, danger ? 19 + Math.sin(state.time * 18) * 2 : 18, danger ? c.danger : c.line);
+
+  if (r.flash > 0) {
+    ctx.save(); ctx.globalAlpha = Math.min(1, r.flash * 1.4);
+    lakeLabel("IT FIGHTS BACK!", Math.max(cx, x + FIGHT_W + 130), 100, 26, "#ffb27a");
+    ctx.restore();
   }
 }
 
-/* The catch line packs in a lot of optional, conditionally-appended detail
-   (weight, combo tag, clean-catch tag, trophy tag, golden tag) — no fixed
-   length. Greedy word-wrap it to the box's text column rather than letting a
-   loaded catch run off the edge, the same fix as the FIGHT how-to-play step.
-   Exported so render-panels.ts's wrapLines() (the bait-chip blurb wrap) can
-   call this instead of keeping its own byte-for-byte copy of the same greedy
-   loop (codebase-cleanup-audit-fixes) — that caller runs font() itself first,
-   since this assumes ctx.font is already set to the size it should measure at. */
-export function wrapToWidth(str: string, maxW: number): string[] {
-  const words = str.split(" ");
-  const lines: string[] = [];
-  let cur = "";
-  for (const word of words) {
-    const test = cur ? cur + " " + word : word;
-    if (cur && ctx.measureText(test).width > maxW) { lines.push(cur); cur = word; }
-    else cur = test;
+/* --------------------------- LANDED, OR LOST ----------------------------- */
+
+function drawCatchCard(b: Banner): void {
+  const k = clamp(b.t / 0.25, 0, 1), cx = ui.W / 2, y = 84 - (1 - k) * 16, sp = b.species as Species | null;
+  ctx.save(); ctx.globalAlpha = k;
+  if (b.landed && sp) {
+    const tags: Bit[] = [];
+    if ((b.mult ?? 1) > 1 && !sp.junk) tags.push(word("COMBO x" + b.mult, 14, C.gold));
+    if (b.clean) tags.push(word("CLEAN CATCH", 14, C.green));
+    panel(cx - 180, y, 360, tags.length ? 236 : 204);
+    label(b.title.toUpperCase(), cx, y + 24, 15, b.golden ? C.gold : C.green, "center");
+    creature(sp, cx, y + 82, 190, 84, { phase: state.time * 6, golden: b.golden ? 0.5 : 0 });
+    label(sp.name, cx, y + 146, 25, C.white, "center", 330);
+    row(sp.junk ? [word(b.sub, 17, C.dim)]
+                : [word(fmtKg(b.kg ?? 0), 17, C.dim), word(sp.tier, 17, tierColor(sp.tier)), word("+" + (b.points ?? 0), 19, C.gold)],
+        cx, y + 177, "center", 18);
+    if (tags.length) pill(tags, cx, y + 196, 28, "center", 14, C.well, 16);
+  } else {
+    panel(cx - 160, y, 320, sp ? 156 : 84);
+    if (sp) creature(sp, cx, y + 46, 130, 58, { phase: state.time * 6, alpha: 0.55 });
+    label(b.title, cx, y + (sp ? 98 : 32), 24, C.red, "center");
+    label(b.sub, cx, y + (sp ? 126 : 58), 15, C.soft, "center", 290, 600);
   }
-  if (cur) lines.push(cur);
-  return lines;
+  ctx.restore();
 }
 
-export function drawBanner(): void {
-  if (state.phase !== "resolving" || !state.banner) return;
-  const b = state.banner;
-  const t = clamp(b.t / 0.25, 0, 1);
-
-  font(21, 500);
-  const subMaxW = 600 - 60 - (b.species ? 110 : 0);
-  const subLines = wrapToWidth(b.sub, subMaxW);
-
-  const w = 600, h = Math.max(150, 94 + subLines.length * 24), x = (CONFIG.VW - w) / 2, y = 120 - (1 - t) * 30;
-
-  ctx.save();
-  ctx.globalAlpha = t;
-  ctx.fillStyle = b.landed ? "rgba(14, 46, 34, 0.92)" : "rgba(48, 18, 22, 0.92)";
-  roundRect(x, y, w, h, 18); ctx.fill();
-  ctx.strokeStyle = b.landed ? "#7ce8a4" : "#ff8080"; ctx.lineWidth = 2;
-  roundRect(x, y, w, h, 18); ctx.stroke();
-
-  text(b.title, x + 30, y + 56, 38, b.landed ? "#9df3bd" : "#ff9d9d", "left", 800);
-  subLines.forEach((line, i) => {
-    text(line, x + 30, y + 90 + i * 24, 21, "rgba(230,240,250,0.85)", "left", 500);
-  });
-
-  if (b.species) {
-    drawCreature({ x: x + w - 92, y: y + h / 2, dir: -1, species: b.species,
-                   bodyPhase: state.time * 10, finPhase: state.time * 14, puff: 0,
-                   golden: b.golden },
-                 b.landed ? 1 : 0.5, Math.min(104, b.species.length));
-  }
+/* A short toast when something unlocks, so you never miss it. */
+export function drawToast(): void {
+  const u = state.unlockQueue[0];
+  if (!u) return;
+  const fade = Math.min(1, u.t / 0.3, (3.4 - u.t) / 0.5);
+  if (fade <= 0) return;
+  const w = 330, x = (ui.W - w) / 2;
+  ctx.save(); ctx.globalAlpha = fade;
+  box(x, 12, w, 56, "#123c30", 20, "rgba(141,240,154,0.6)", 1.5);
+  icon(u.kind === "challenge" ? "check" : "trophy", x + 30, 40, 26, C.gold);
+  label(u.a.name, x + 56, 31, 16, C.green, "left", w - 72);
+  label(u.a.desc, x + 56, 51, 12.5, C.soft, "left", w - 72, 600);
   ctx.restore();
 }

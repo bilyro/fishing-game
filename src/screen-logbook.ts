@@ -1,0 +1,163 @@
+import { ctx, roundRect, tierColor } from "./render-scene";
+import { C, box, card, meter, icon, label, row, paragraph, word, sign, button, tappable, creature } from "./ui";
+import type { Bit } from "./ui";
+import type { IconName } from "./ui-icons";
+import { sheetFrame, onSheet, tabs } from "./screen-menus";
+import { pageCount, pageOf } from "./ui-layout";
+import { SPECIES, ACHIEVEMENTS, ROD_COSMETICS, fmtKg } from "./config";
+import { state, openLog } from "./state";
+import { achievedCount } from "./achievements";
+import { persist, storageOK } from "./storage";
+import type { LogTab, Species, Tier } from "./types";
+
+/* ------------------------------- LOGBOOK ---------------------------------
+   Four tabs: every creature with your best weight, a tank they swim in, the
+   awards with your records and rod colours, and how to play.               */
+
+export const LOG_TABS: readonly [LogTab, string][] =
+  [["creatures", "FISH"], ["tank", "TANK"], ["achievements", "AWARDS"], ["howto", "HELP"]];
+
+const caught = (sp: Species): number => state.stats.species[sp.id]?.count ?? 0;
+const BY_VALUE = SPECIES.slice().sort((a, b) => a.junk !== b.junk ? (a.junk ? 1 : -1) : a.points - b.points);
+
+export function drawLogbook(): void {
+  if (!state.logOpen) return;
+  const awards = state.logTab === "achievements";
+  const badge: Bit[] = !storageOK ? [word("Can't save here", 15, C.red)]
+    : awards ? [sign("trophy", 20, C.gold), word(achievedCount() + " / " + ACHIEVEMENTS.length + " won", 16)]
+    : [sign("star", 20, C.gold), word(SPECIES.filter(caught).length + " / " + SPECIES.length + " found", 16)];
+  sheetFrame("LOGBOOK", () => { state.logOpen = false; }, badge);
+  onSheet(() => {
+    tabs(LOG_TABS, state.logTab, openLog);
+    if (state.logTab === "creatures") drawFish();
+    else if (state.logTab === "tank") drawTank();
+    else if (awards) drawAwards();
+    else drawHelp();
+  });
+}
+
+/** Turns the page, going round at either end. Returns the page showing. */
+function pager(pages: number): number {
+  const page = Math.min(state.logPage, pages - 1), turn = (d: number) => (): void => { state.logPage = (page + d + pages) % pages; };
+  button("prev", 700, 78, 44, 38, [sign("left", 20)], turn(-1));
+  label(page + 1 + " / " + pages, 776, 97, 15, C.white, "center");
+  button("next", 808, 78, 44, 38, [sign("right", 20)], turn(1));
+  return page;
+}
+
+function drawFish(): void {
+  const page = pager(pageCount(BY_VALUE.length, 12));
+  pageOf(BY_VALUE, page, 12).forEach((sp, q) => {
+    const x = 80 + (q % 6) * 130, y = 128 + Math.floor(q / 6) * 140, n = caught(sp);
+    if (n) card(x, y, 122, 132); else box(x, y, 122, 132, "rgba(255,255,255,0.04)", 16, "rgba(255,255,255,0.08)");
+    creature(sp, x + 61, y + 48, 96, 58, { shape: !n, phase: state.time * 2 + q });
+    label(n ? sp.name : "? ? ?", x + 61, y + 94, 12.5, n ? C.white : C.dim, "center", 112);
+    if (n) row([word("x" + n, 12.5, C.gold), word(fmtKg(state.stats.species[sp.id]!.heaviest), 12.5, C.dim)], x + 61, y + 113, "center");
+  });
+}
+
+/* Everything you have landed, drifting about. Each keeps to its own depth and
+   its own slow time, so they never move together. */
+function drawTank(): void {
+  const list = BY_VALUE.filter(caught), x = 80, y = 128, w = 772, h = 272;
+  ctx.save(); roundRect(x, y, w, h, 16); ctx.clip();
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, "#5fc6e8"); g.addColorStop(0.6, "#1d78a8"); g.addColorStop(1, "#134f78");
+  ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = "#d4bb86"; ctx.fillRect(x, y + h - 30, w, 30);
+  for (const [px, tall] of [[90, 60], [360, 64], [610, 84], [700, 54]] as const) {
+    for (let i = 0; i < 3; i++) {
+      const bx = x + px + i * 13, top = y + h - 24 - tall + i * 14, sway = Math.sin(state.time * 1.1 + px + i) * 5;
+      ctx.fillStyle = i % 2 ? "#2f9a6a" : "#247a5a";
+      ctx.beginPath(); ctx.moveTo(bx, y + h - 22); ctx.quadraticCurveTo(bx, top + 20, bx + 5 + sway, top);
+      ctx.quadraticCurveTo(bx + 11, top + 20, bx + 11, y + h - 22); ctx.fill();
+    }
+  }
+  if (!list.length) {
+    label("Nothing swims here yet", x + w / 2, y + 116, 20, C.white, "center");
+    label("Land a fish and it moves in.", x + w / 2, y + 144, 15, C.soft, "center", 0, 600);
+  }
+  const small = list.length > 16 ? 0.72 : 1;
+  list.forEach((sp, i) => {
+    const size = Math.min(130, Math.max(54, sp.length * 0.75)) * small, phase = i * 2.399, t = state.time * (0.06 + sp.speed * 0.0008) + phase;
+    const lane = sp.shape === "crab" || sp.junk ? 0.93 : 0.12 + ((i * 0.618) % 1) * 0.66;
+    creature(sp, x + w / 2 + Math.sin(t) * (w / 2 - size / 2 - 10), y + h * lane + Math.sin(t * 0.6 + phase) * 7, size, size * 0.8,
+             { dir: Math.cos(t) >= 0 ? 1 : -1, phase: state.time * 2 + i });
+  });
+  ctx.restore();
+}
+
+/* -------------------------------- AWARDS --------------------------------- */
+
+const PER_PAGE = 8;
+
+function drawAwards(): void {
+  const pages = pageCount(ACHIEVEMENTS.length, PER_PAGE), page = pager(pages + 1);   // the last page is your records
+  if (page === pages) drawRecords();
+  else pageOf(ACHIEVEMENTS, page, PER_PAGE).forEach((a, q) => {
+    const x = 80 + (q % 2) * 390, y = 128 + Math.floor(q / 2) * 56, won = !!state.achieved[a.id];
+    card(x, y, 382, 50);
+    icon(won ? "trophy" : "lock", x + 24, y + 25, won ? 24 : 20, won ? C.gold : C.dim);
+    label(a.name, x + 48, y + 17, 14.5, won ? C.white : C.soft); label(a.desc, x + 48, y + 35, 12, C.dim, "left", won ? 280 : 236, 600);
+    if (won) { icon("check", x + 356, y + 25, 22, C.green); return; }
+    const [have, need] = a.goal?.(state.stats) ?? [0, 1];
+    meter(x + 294, y + 21, 74, 9, Math.min(1, have / need), C.gold);
+  });
+  drawRodColours();
+}
+
+function drawRecords(): void {
+  const s = state.stats, of = (name: string, v: string): string => name ? name + ", " + v : v;
+  const cells: [string, string][] = [
+    ["HEAVIEST", s.heaviest > 0 ? of(s.heaviestName, fmtKg(s.heaviest)) : "-"],
+    ["BEST CATCH", s.bestCatchPoints > 0 ? of(s.bestCatchName, s.bestCatchPoints + " pts") : "-"],
+    ["LONGEST FIGHT", s.longestFight > 0 ? of(s.longestFightName, s.longestFight.toFixed(1) + " s") : "-"],
+    ["FASTEST CLEAN CATCH", s.fastestClean > 0 ? of(s.fastestCleanName, s.fastestClean.toFixed(1) + " s") : "-"],
+    ["BEST ROUND", String(s.bestRound)], ["BEST COMBO", "x" + (s.bestCombo || 1)], ["TOTAL WEIGHT", fmtKg(s.totalKg)],
+    ["CAUGHT", String(s.catches)], ["GOT AWAY", String(s.lost)], ["ROUNDS", String(s.rounds)],
+    ["JUNK", String(s.junk)], ["THIS VISIT", state.session.catches + " caught, " + state.session.points + " pts"]
+  ];
+  cells.forEach(([name, v], q) => {
+    const x = 80 + (q % 3) * 260, y = 128 + Math.floor(q / 3) * 56;
+    card(x, y, 252, 50); label(name, x + 14, y + 16, 11, C.dim); label(v, x + 14, y + 34, 15, C.white, "left", 224);
+  });
+}
+
+function drawRodColours(): void {
+  card(80, 356, 772, 48);
+  label("ROD COLOUR", 94, 380, 13, C.dim);
+  ROD_COSMETICS.forEach((c, i) => {
+    const x = 226 + i * 50, open = !c.achievementId || !!state.achieved[c.achievementId];
+    ctx.save(); if (!open) ctx.globalAlpha = 0.5;
+    box(x - 16, 364, 32, 32, c.rodColor, 16, "rgba(255,255,255,0.35)");
+    ctx.restore();
+    if (state.rodCosmetic === c.id) { ctx.strokeStyle = C.gold; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, 380, 20, 0, Math.PI * 2); ctx.stroke(); }
+    if (open) tappable("rod-" + c.id, x - 22, 358, 44, 44, () => { state.rodCosmetic = c.id; persist(); }, false, 22);
+    else icon("lock", x, 380, 15);
+  });
+  const now = ROD_COSMETICS.find((c) => c.id === state.rodCosmetic);
+  if (now) label(now.name, 838, 380, 14, C.gold, "right");
+}
+
+/* --------------------------------- HELP ---------------------------------- */
+
+const STEPS: readonly [string, string, IconName | null][] = [
+  ["CAST", "Hold, then let go. Further out means bigger fish.", "hook"],
+  ["HUNT", "Use the arrows to move the lure. Every fish has its own depth.", "lure"],
+  ["JIG", "Tap JIG to pull fish closer. Too much scares them off.", "chum"],
+  ["FIGHT", "Tap to strike. Then hold and let go to keep the marker on the fish.", null]
+];
+const TIERS: readonly Tier[] = ["Easy", "Fair", "Tricky", "Tough", "Brutal", "Monstrous", "Abyssal"];
+
+function drawHelp(): void {
+  STEPS.forEach(([name, body, i], q) => {
+    const x = 80 + q * 195;
+    card(x, 132, 187, 206);
+    if (i) icon(i, x + 93, 178, 50, C.sky);
+    else creature(SPECIES.find((s) => s.id === "trout")!, x + 93, 178, 92, 46, { phase: state.time * 5 });
+    box(x + 14, 224, 24, 24, C.gold, 12); label(String(q + 1), x + 26, 236, 14, C.ink, "center");
+    label(name, x + 46, 236, 18);
+    paragraph(body, x + 14, 266, 13.5, C.soft, 163);
+  });
+  row([word("Easy to hard:", 14, C.dim), ...TIERS.map((t) => word(t, 15, tierColor(t)))], 466, 375, "center", 18);
+}

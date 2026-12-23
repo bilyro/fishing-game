@@ -540,22 +540,22 @@ export const BAIT_PCT_PER_LEVEL = 0.056;          // was 0.07 — bite chance, m
 
 export const UPGRADES: Upgrade[] = [
   { id:"hook",  name:"Barbed Hook",   icon:"hook",
-    blurb:"Widens the green zone.",
+    blurb:"Bigger green zone",
     detail: lv => "+" + Math.round(lv * HOOK_PCT_PER_LEVEL * 100) + "% target zone" },
   { id:"line",  name:"Braided Line",  icon:"line",
-    blurb:"Line takes longer to snap.",
+    blurb:"Line snaps slower",
     detail: lv => "-" + Math.round((1 - Math.pow(LINE_GRIP_DECAY_PER_LEVEL, lv)) * 100) + "% strain" },
   { id:"reel",  name:"Geared Reel",   icon:"reel",
-    blurb:"Fills the CATCH bar faster.",
+    blurb:"Catch fills faster",
     detail: lv => "+" + Math.round(lv * REEL_PCT_PER_LEVEL * 100) + "% reel speed" },
   { id:"lure",  name:"Glow Lure",     icon:"lure",
-    blurb:"Noticed from further away.",
+    blurb:"Seen from further away",
     detail: lv => "+" + Math.round(lv * LURE_RADIUS_PCT_PER_LEVEL * 100) + "% attract range" },
   { id:"nerve", name:"Steady Hands",  icon:"nerve",
-    blurb:"More time to set the hook.",
+    blurb:"More time to strike",
     detail: lv => "+" + (lv * NERVE_SEC_PER_LEVEL).toFixed(2) + "s to strike" },
   { id:"bait",  name:"Live Bait",     icon:"bait",
-    blurb:"Wary catches bite more often.",
+    blurb:"Shy fish bite more",
     detail: lv => "+" + Math.round(lv * BAIT_PCT_PER_LEVEL * 100) + "% bite chance" }
 ];
 
@@ -572,24 +572,20 @@ export const SKILL_MAX_LEVEL = SKILL_COSTS.length;
 
 export const SKILLS: Skill[] = [
   { id:"chum", name:"Chum Slick", icon:"chum",
-    blurb:"Chums the water by itself.",
-    detail: lv => "auto-chum every " + CHUM_EVERY[lv - 1] + "s",
-    help:"Your lure releases chum on its own timer while it sits in the water — everything within a wide radius turns and comes, and nothing is spooked by it." },
+    blurb:"Your lure calls fish over by itself",
+    detail: lv => "auto-chum every " + CHUM_EVERY[lv - 1] + "s" },
 
   { id:"trophy", name:"Trophy Sense", icon:"trophy",
-    blurb:"You hook the heavier ones.",
-    detail: lv => "+" + Math.round(lv * TROPHY_PCT_PER_LEVEL * 100) + "% toward its top weight",
-    help:"Whatever takes your lure comes in heavier than it otherwise would, pulled part of the way toward the top of its species range. More points, and a harder fight for them." },
+    blurb:"You hook the heavier ones",
+    detail: lv => "+" + Math.round(lv * TROPHY_PCT_PER_LEVEL * 100) + "% toward its top weight" },
 
   { id:"grip", name:"Iron Grip", icon:"grip",
-    blurb:"Catches a line about to snap.",
-    detail: lv => { const n = GRIP_SAVES[lv - 1]!; return n + " save" + (n > 1 ? "s" : "") + " per round"; },
-    help:"When STRAIN would break your line, it is caught instead — strain drops back and holds for a moment. A limited number of times per round, more at higher levels." },
+    blurb:"Saves a line about to snap",
+    detail: lv => { const n = GRIP_SAVES[lv - 1]!; return n + " save" + (n > 1 ? "s" : "") + " per round"; } },
 
   { id:"haul", name:"Power Haul", icon:"haul",
-    blurb:"A clean run speeds you up.",
-    detail: lv => "up to +" + Math.round(lv * HAUL_PCT_PER_LEVEL * 100) + "% reel speed",
-    help:"The longer you hold the marker inside the green zone without slipping out, the faster the CATCH bar fills. Leave the zone and the momentum is lost." }
+    blurb:"A clean fight fills Catch faster",
+    detail: lv => "up to +" + Math.round(lv * HAUL_PCT_PER_LEVEL * 100) + "% reel speed" }
 ];
 
 export const CHUM_RADIUS = 520;              // how far an auto-chum reaches
@@ -613,16 +609,16 @@ export const GRIP_SAVES = [1, 1, 2, 2, 3];   // Iron Grip: saves/round by level 
    default state.baitId starts on (state.ts). */
 export const BAITS: Bait[] = [
   { id:"plain", name:"House Chum", tag:"no effect",
-    blurb:"A balanced mix.",
+    blurb:"A bit of everything",
     tierMult:{} },
   { id:"light", name:"Fry Flakes", tag:"Easy/Fair ↑",
-    blurb:"Draws the small and eager.",
+    blurb:"More small, easy fish",
     tierMult:{ Easy:1.6, Fair:1.35, Tricky:1.0, Tough:0.65, Brutal:0.5, Monstrous:0.4, Abyssal:0.4 } },
   { id:"heavy", name:"Blood & Bone", tag:"Tough+ ↑",
-    blurb:"Reeks of something bigger.",
+    blurb:"More big, hard fish",
     tierMult:{ Easy:0.6, Fair:0.75, Tricky:1.0, Tough:1.5, Brutal:1.7, Monstrous:1.9, Abyssal:1.4 } },
   { id:"gold", name:"Gold Flake", tag:"golden odds ↑",
-    blurb:"Something in it glints.",
+    blurb:"More golden fish",
     tierMult:{}, goldMult:1.8 }
 ];
 
@@ -715,21 +711,12 @@ export const BITE_WRIGGLE_FIN_RATE = 18;
 export const COMBO_POP_SCALE = 1.55;      // how big the punch starts, relative to normal size
 export const COMBO_POP_DURATION = 0.35;   // seconds to settle back to normal size
 
-// Coins arcing from the score to the wallet total on the game-over screen,
-// with the total counting up rather than jumping — see drawGameOver(), render.ts.
-export const COIN_FLY_DURATION = 0.9;     // seconds for the flight and count-up together
-export const COIN_FLY_COUNT = 6;          // how many coin marks trail across
-
-// Glow-pulse on whichever shop card is currently selected — see drawSelGlow(),
-// render-panels.ts.
-export const SHOP_SEL_GLOW_MIN = 6;       // smallest shadow blur of the pulse, px
-export const SHOP_SEL_GLOW_RANGE = 10;    // how much the blur grows at the peak, px
-export const SHOP_SEL_PULSE_SPEED = 5.5;  // pulse rate, rad/sec
+// The coins won count up on the round-over screen rather than jumping — see drawRoundOver(), screen-menus.ts.
+export const COIN_FLY_DURATION = 0.9;     // seconds the count-up takes
 
 // Title screen fade/drop-in, played once per title-screen entry — see
-// drawTitle(), render-panels.ts, and setPhase(), state.ts.
+// drawTitle(), screen-menus.ts, and setPhase(), state.ts.
 export const TITLE_ENTER_DURATION = 0.5;  // seconds to fully fade/settle in
-export const TITLE_DROP_PX = 26;          // how far above rest it starts, virtual px
 
 // Screen shake on a lunge mid-fight — see creatureTrait()'s "lunge" case,
 // update.ts, and the top of render(), render.ts. Deliberately tiny and quick:
@@ -762,69 +749,78 @@ export const LINE_VIBE_SEGMENTS = 22;       // polyline samples used only while 
    how many, and how heavy. Achievements read those stats and nothing else, so
    they can never disagree with the logbook they are shown next to.           */
 
+/** An achievement that counts up to a number, so the logbook can show how far along it is. */
+const count = (have: (s: Stats) => number, need: number): Pick<Achievement, "test" | "goal"> =>
+  ({ test: s => have(s) >= need, goal: s => [have(s), need] });
+/** One that needs each of these creatures landed. */
+const every = (ids: string[]): Pick<Achievement, "test" | "goal"> =>
+  count(s => ids.filter(id => (s.species[id]?.count ?? 0) > 0).length, ids.length);
+const ofTier = (tier?: Tier): string[] =>
+  SPECIES.filter(sp => !sp.junk && (!tier || sp.tier === tier)).map(sp => sp.id);
+
 export const ACHIEVEMENTS: Achievement[] = [
   { id:"first",    name:"First Blood",     desc:"Land your first catch.",
-    test:s => s.catches >= 1 },
+    ...count(s => s.catches, 1) },
   { id:"two_five", name:"Making a Living", desc:"Land 25 catches.",
-    test:s => s.catches >= 25 },
+    ...count(s => s.catches, 25) },
   { id:"hundred",  name:"Old Salt",        desc:"Land 100 catches.",
-    test:s => s.catches >= 100 },
+    ...count(s => s.catches, 100) },
   { id:"collect",  name:"Collector",       desc:"Catch one of every creature.",
-    test:s => SPECIES.filter(sp => !sp.junk).every(sp => (s.species[sp.id]?.count ?? 0) > 0) },
+    ...every(ofTier()) },
   { id:"sharks",   name:"Shark Week",      desc:"Land all three sharks.",
-    test:s => ["reefshark","hammer","white"].every(id => (s.species[id]?.count ?? 0) > 0) },
+    ...every(["reefshark", "hammer", "white"]) },
   { id:"trophy",   name:"Trophy Hunter",   desc:"Land one near the top of its range.",
-    test:s => s.trophies >= 1 },
+    ...count(s => s.trophies, 1) },
   { id:"monster",  name:"Bigger Boat",     desc:"Land a Great White Shark.",
-    test:s => (s.species.white?.count ?? 0) > 0 },
+    ...every(["white"]) },
   { id:"heavy",    name:"Heavyweight",     desc:"Land something over 100 kg.",
-    test:s => s.heaviest >= 100 },
+    ...count(s => s.heaviest, 100) },
   { id:"quarter",  name:"Good Day Out",    desc:"Score 500 in a single round.",
-    test:s => s.bestRound >= 500 },
+    ...count(s => s.bestRound, 500) },
   { id:"payday",   name:"Payday",          desc:"Score 1500 in a single round.",
-    test:s => s.bestRound >= 1500 },
+    ...count(s => s.bestRound, 1500) },
   { id:"combo",    name:"On a Roll",       desc:"Reach a x4 combo.",
-    test:s => s.bestCombo >= 4 },
+    ...count(s => s.bestCombo, 4) },
   { id:"junk",     name:"Rag and Bone",    desc:"Haul up 10 pieces of junk.",
-    test:s => s.junk >= 10 },
+    ...count(s => s.junk, 10) },
   { id:"snapped",  name:"That's Fishing",  desc:"Lose 10 catches.",
-    test:s => s.lost >= 10 },
+    ...count(s => s.lost, 10) },
   { id:"tonne",    name:"A Tonne of Fish", desc:"Land 1000 kg all told.",
-    test:s => s.totalKg >= 1000 },
+    ...count(s => s.totalKg, 1000) },
   { id:"geared",   name:"Well Equipped",   desc:"Max out any piece of gear.",
     test:() => UPGRADES.some(u => liveUpgradeLevel(u.id) >= MAX_LEVEL) },
   { id:"tooled",   name:"Tooled Up",       desc:"Own all four skills.",
-    test:() => SKILLS.every(k => liveSkillLevel(k.id) > 0) },
-  { id:"cleanhand", name:"Clean Hands",    desc:"Land 15 catches without the line ever straining.",
-    test:s => s.cleanCatches >= 15 },
+    ...count(() => SKILLS.filter(k => liveSkillLevel(k.id) > 0).length, SKILLS.length) },
+  { id:"cleanhand", name:"Clean Hands",    desc:"Land 15 catches with no line strain.",
+    ...count(s => s.cleanCatches, 15) },
   { id:"goldrush", name:"Gold Rush",       desc:"Land a golden catch.",
-    test:s => s.goldenCatches >= 1 },
+    ...count(s => s.goldenCatches, 1) },
   { id:"midas",    name:"Midas Touch",     desc:"Land 10 golden catches.",
-    test:s => s.goldenCatches >= 10 },
-  { id:"surgeon",  name:"Surgeon's Hands", desc:"Land 50 catches without the line ever straining.",
-    test:s => s.cleanCatches >= 50 },
-  { id:"abyss",    name:"Into the Abyss",  desc:"Catch all four creatures of the Deep Channel.",
-    test:s => ["lantern_ghost","channel_squid","void_ray","abyssal_leviathan"].every(id => (s.species[id]?.count ?? 0) > 0) },
-  { id:"highroller", name:"High Roller",   desc:"Land a single catch worth 500 points or more.",
-    test:s => s.bestCatchPoints >= 500 },
-  { id:"marathon", name:"Marathon",        desc:"Survive a fight lasting 15 seconds or more.",
-    test:s => s.longestFight >= 15 },
+    ...count(s => s.goldenCatches, 10) },
+  { id:"surgeon",  name:"Surgeon's Hands", desc:"Land 50 catches with no line strain.",
+    ...count(s => s.cleanCatches, 50) },
+  { id:"abyss",    name:"Into the Abyss",  desc:"Catch all four Deep Channel creatures.",
+    ...every(["lantern_ghost", "channel_squid", "void_ray", "abyssal_leviathan"]) },
+  { id:"highroller", name:"High Roller",   desc:"Land a catch worth 500 points.",
+    ...count(s => s.bestCatchPoints, 500) },
+  { id:"marathon", name:"Marathon",        desc:"Survive a 15-second fight.",
+    ...count(s => s.longestFight, 15) },
   { id:"ghoststory", name:"Ghost Story",   desc:"Spook the Phantom 5 times.",
-    test:s => s.phantomsSpooked >= 5 },
+    ...count(s => s.phantomsSpooked, 5) },
   { id:"overachiever", name:"Overachiever", desc:"Complete 10 session challenges.",
-    test:s => s.challengesCompleted >= 10 },
-  { id:"livewire",  name:"Live Wire",       desc:"Land an Electric Eel, the only thing in the lake that thrashes.",
-    test:s => (s.species.eel?.count ?? 0) > 0 },
+    ...count(s => s.challengesCompleted, 10) },
+  { id:"livewire",  name:"Live Wire",       desc:"Land an Electric Eel.",
+    ...every(["eel"]) },
   { id:"stripes",   name:"Earned Your Stripes", desc:"Land a Tiger Shark.",
-    test:s => (s.species.tigershark?.count ?? 0) > 0 },
+    ...every(["tigershark"]) },
   { id:"fairshare", name:"Fair Share",      desc:"Catch every Fair-tier creature.",
-    test:s => SPECIES.filter(sp => sp.tier === "Fair" && !sp.junk).every(sp => (s.species[sp.id]?.count ?? 0) > 0) },
+    ...every(ofTier("Fair")) },
   { id:"trickyall", name:"Tricky Business", desc:"Catch every Tricky-tier creature.",
-    test:s => SPECIES.filter(sp => sp.tier === "Tricky" && !sp.junk).every(sp => (s.species[sp.id]?.count ?? 0) > 0) },
+    ...every(ofTier("Tricky")) },
   { id:"crabs",     name:"Crab Legs",       desc:"Land both crab species.",
-    test:s => ["crab","hermitcrab"].every(id => (s.species[id]?.count ?? 0) > 0) },
+    ...every(["crab", "hermitcrab"]) },
   { id:"rays",      name:"Ray of Sunshine", desc:"Land both the Stingray and the Manta Ray.",
-    test:s => ["stingray","ray"].every(id => (s.species[id]?.count ?? 0) > 0) }
+    ...every(["stingray", "ray"]) }
 ];
 
 /* Cosmetic-only rod/line color unlocks, each tied to one achievement above —

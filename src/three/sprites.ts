@@ -1,4 +1,4 @@
-import { DoubleSide, LinearFilter, Mesh, MeshLambertMaterial, NoColorSpace, PlaneGeometry, Texture, Vector4 } from "three";
+import { DoubleSide, LinearFilter, Mesh, MeshLambertMaterial, NoColorSpace, PlaneGeometry, Texture } from "three";
 import { clamp } from "../util";
 import type { AnySpecies } from "../types";
 import { ART } from "./art-data";
@@ -14,7 +14,7 @@ import type { SpriteUniforms } from "./materials";
 /** Hidden creatures all wear one shape; big ones get it with finer pixels. */
 const SHADOW = "shadow", SHADOW_BIG = "shadow_big", BIG = 100;
 const PUFFED = 0.45;                 // past this a pufferfish is drawn blown up
-const PALE = "#bee2ff";
+const SHAPE = "rgba(2, 14, 26, 0.55)";
 
 export const hasArt = (id: string): boolean => id in ART;
 
@@ -91,32 +91,31 @@ export class Sprite {
 
 /* ------------------------------ 2D PICTURES ------------------------------ */
 
-const pale = new Map<string, HTMLCanvasElement>();
+const shapes = new Map<string, HTMLCanvasElement>();
 
-/** The whole sheet as one flat pale colour, for creatures not caught yet. */
-function paleSheet(id: string): HTMLCanvasElement {
-  let c = pale.get(id);
+/** One frame as a flat dark shape, for creatures not caught yet. */
+function darkShape(id: string): HTMLCanvasElement {
+  let c = shapes.get(id);
   if (!c) {
-    const { image } = sheet(id);
+    const { image } = sheet(id), a = ART[id]!;
     c = document.createElement("canvas");
-    c.width = image.width; c.height = image.height;
+    c.width = a.w; c.height = a.h;
     const x = c.getContext("2d")!;
     x.drawImage(image, 0, 0);
-    x.globalCompositeOperation = "source-in"; x.fillStyle = PALE; x.fillRect(0, 0, c.width, c.height);
-    pale.set(id, c);
+    x.globalCompositeOperation = "source-in"; x.fillStyle = SHAPE; x.fillRect(0, 0, c.width, c.height);
+    shapes.set(id, c);
   }
   return c;
 }
 
-/** Draws a creature centred on (0, 0), about `length` long and never larger
-    than 1.3 lengths either way. `species` null is the unknown shape. */
-export function drawPicture(ctx: CanvasRenderingContext2D, species: AnySpecies | null, phase: number, length: number, puff: number, pixelScale: number): void {
-  const id = species ? pictureFor(species, true, puff) : SHADOW, a: Art = ART[id]!, s = sheet(id);
+/** Draws a creature centred on (0, 0), as large as fits in maxW x maxH. */
+export function drawSprite(ctx: CanvasRenderingContext2D, species: AnySpecies, phase: number, maxW: number, maxH: number, puff: number, pixelScale: number, dark: boolean): void {
+  const id = pictureFor(species, true, puff), a: Art = ART[id]!, s = sheet(id);
   if (!s.ready) return;
-  const k = Math.min(length / a.ppl, (length * 1.3) / a.w, (length * 1.3) / a.h), f = frameAt(phase, a.n);
+  const k = Math.min(maxW / a.w, maxH / a.h), f = dark ? 0 : frameAt(phase, a.n);
   ctx.imageSmoothingEnabled = k * pixelScale < 2;      // big pixels stay sharp, small pictures stay clean
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(species ? s.image : paleSheet(id), f * a.w, 0, a.w, a.h, -a.w * k / 2, -a.h * k / 2, a.w * k, a.h * k);
+  ctx.drawImage(dark ? darkShape(id) : s.image, f * a.w, 0, a.w, a.h, -a.w * k / 2, -a.h * k / 2, a.w * k, a.h * k);
   ctx.imageSmoothingEnabled = true;
 }
 

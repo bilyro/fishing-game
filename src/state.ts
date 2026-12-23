@@ -3,11 +3,11 @@ import {
   SEASON_SPRING_TINT, SEASON_SUMMER_TINT, SEASON_AUTUMN_TINT, SEASON_WINTER_TINT
 } from "./config";
 import { initSeed, rand, mixHex } from "./util";
-import type { GameState, Phase, HudScale, SeasonName, Location } from "./types";
+import type { GameState, Phase, HudScale, SeasonName, Location, LogTab } from "./types";
 
 // The only three steps the HUD text-scale setting may take — state.settings.hudScale
 // is restricted to this list everywhere it's set (the settings overlay's pill
-// row, render-panels.ts) or validated (loadSave(), storage.ts), so render code
+// row, screen-menus.ts) or validated (loadSave(), storage.ts), so render code
 // never has to guard against an arbitrary multiplier.
 export const HUD_SCALE_STEPS: HudScale[] = [0.85, 1, 1.2];
 
@@ -18,20 +18,6 @@ export const HUD_SCALE_STEPS: HudScale[] = [0.85, 1, 1.2];
 // Seeded before anything else in the module graph can call rng()/rand() —
 // this state object's own `phantomIn` field below is the first such call.
 initSeed(CONFIG.SEED);
-
-export const PROMPTS: Record<Phase, string> = {
-  ready:     "Press SPACE or tap to start fishing",
-  aiming:    "HOLD to charge your cast — RELEASE to send it",
-  casting:   "Casting…",
-  sinking:   "Line is sinking…",
-  waiting:   "◀ ▶ reel  ·  ▲ ▼ depth  ·  TAP to jig the lure and pull fish in",
-  biting:    "STRIKE NOW!",
-  reeling:   "HOLD to pull up, RELEASE to let out — keep the marker on your catch",
-  resolving: "",
-  paused:    "Paused — click back in to keep fishing",
-  shop:      "◀ ▶ ▲ ▼ choose  ·  SPACE buys  ·  pick GO FISHING to start  ·  Esc for title",
-  over:      "SPACE / tap to see the shop"
-};
 
 export const state: GameState = {
   phase: "ready",
@@ -61,11 +47,11 @@ export const state: GameState = {
   unlocks: { reef: false, channel: false },   // one-time shop unlocks — The Reef, the Deep Channel
   baitId: BAITS[0]!.id,          // Tackle Box pick, session-only — starts neutral
   earned: 0,                     // coins banked by the round just finished
-  shopSel: 0,
+  shopTab: "gear",
   newRecord: false,
-  helpOpen: false,               // H overlay — freezes the round while it is up
   logOpen: false,                // L overlay — the logbook, also freezes the round
   logTab: "creatures",           // which logbook tab is showing — resets on every open
+  logPage: 0,
   stats: blankStats(),           // lifetime record of everything landed
   achieved: {},                  // achievement id -> true
   unlockQueue: [],               // achievements waiting to be toasted
@@ -108,6 +94,14 @@ export function setPhase(next: Phase): void {
   if (next === "over") state.coinFlyT = 0;       // start the coin fly/count-up for this screen
 }
 
+/** True while a round is under way: the phases that can be paused. */
+export const inRound = (): boolean =>
+  !["ready", "shop", "over", "paused"].includes(state.phase);
+/** True while a menu, not the lure, takes the input. */
+export const menuOpen = (): boolean => state.logOpen || state.settingsOpen || !inRound();
+
+export function openLog(tab: LogTab): void { state.logOpen = true; state.logTab = tab; state.logPage = 0; }
+
 export const comboMult = (): number => Math.min(CONFIG.COMBO_MAX, 1 + state.round.combo * CONFIG.COMBO_STEP);
 
 // 0..1 fraction of a full day/night cycle, independent of round/phase — drifts
@@ -135,7 +129,7 @@ export const isNight = (): boolean => { const t = dayFrac(); return t > 0.55 && 
 // these three by pickSpecies() (spawn.ts), so which one is selected controls
 // what can turn up, not just an optional bonus layered on top.
 const LOCATION_ORDER: Location[] = ["dock", "reef", "channel"];
-const isLocationUnlocked = (loc: Location): boolean =>
+export const isLocationUnlocked = (loc: Location): boolean =>
   loc === "dock" || (loc === "reef" ? state.unlocks.reef : state.unlocks.channel);
 
 // Cycles the title-screen location toggle through only the locations the

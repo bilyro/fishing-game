@@ -1,40 +1,16 @@
-import { ctx, view, roundRect, sceneText } from "./render-scene";
+import { ctx, sceneText } from "./render-scene";
 import {
   CONFIG, CHUM_RADIUS,
   LINE_VIBE_STRAIN_START, LINE_VIBE_MAX_AMP, LINE_VIBE_FREQ, LINE_VIBE_SEGMENTS,
   currentRodCosmetic
 } from "./config";
 import { state } from "./state";
-import { gear } from "./gear";
 import { getRodTip } from "./rod";
 import { clamp } from "./util";
-import { drawPicture } from "./three/sprites";
-import type { CreatureDrawable } from "./types";
 
 /* ------------------------- CREATURES, 2D SIDE -----------------------------
    The creatures in the lake are drawn by three/creatures.ts. What stays
-   here is what sits on top of them: mood markers, the golden glow, the line,
-   and the small pictures of creatures used by menus and the fight panel.   */
-
-/** A picture of a creature in a panel, `L` virtual units long. */
-export function drawCreature(f: CreatureDrawable, alpha: number, L: number): void {
-  drawInPanel(f, alpha, L, true);
-}
-
-/** The pale stand-in for a creature the player has never landed. */
-export function drawUnknown(f: CreatureDrawable, alpha: number, L: number): void {
-  drawInPanel(f, alpha, L, false);
-}
-
-function drawInPanel(f: CreatureDrawable, alpha: number, L: number, known: boolean): void {
-  ctx.save();
-  ctx.translate(f.x, f.y);
-  if (f.golden) drawGoldenGlow(L, f.bodyPhase || 0, alpha);
-  if (f.dir < 0) ctx.scale(-1, 1);
-  ctx.globalAlpha *= alpha;
-  drawPicture(ctx, known ? f.species : null, f.bodyPhase || 0, L, f.puff || 0, view.scale);
-  ctx.restore();
-}
+   here is what sits on top of them: mood markers, the golden glow and the line. */
 
 /* The golden tell: a soft pulsing halo. Warm enough to notice, subtle enough
    not to read as a number on the fish. */
@@ -207,17 +183,5 @@ export function drawLineAndHook(): void {
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
-  }
-
-  if (biting) {
-    const pulse = 0.6 + Math.sin(state.time * 12) * 0.4;
-    ctx.save(); ctx.globalAlpha = pulse;
-    sceneText(CONFIG.HIDE_FISH ? "SOMETHING’S ON!" : "FISH ON!",
-         h.x, CONFIG.WATER_TOP - 52, 44, "#ffdf6b", "center", 800);
-    ctx.restore();
-    const w = 220, x = h.x - w / 2, y = CONFIG.WATER_TOP - 38;
-    ctx.fillStyle = "rgba(0,0,0,0.4)"; roundRect(x, y, w, 8, 4); ctx.fill();
-    ctx.fillStyle = "#ffdf6b";
-    roundRect(x, y, w * clamp(state.bite.timer / gear.reactWindow(), 0, 1), 8, 4); ctx.fill();
   }
 }

@@ -57,11 +57,9 @@ class Stage {
     this.resize(this.cssW, this.cssH);
   }
 
-  /** `covered` skips the lake while an opaque screen hides all of it. */
-  draw(view: Overlay, canvasW: number, canvasH: number, dn: number, season: SeasonInfo, covered: boolean): void {
+  draw(view: Overlay, canvasW: number, canvasH: number, dn: number, season: SeasonInfo): void {
     const now = performance.now(), ms = now - this.last, dt = clamp(ms / 1000, 0, 0.05);
     this.last = now;
-    if (covered) return;
     if (this.governor.sample(ms)) this.applyLevel();
 
     // The eye follows the lure a little, and dips with it.

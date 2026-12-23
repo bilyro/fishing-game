@@ -1,0 +1,118 @@
+import { ctx, roundRect } from "./render-scene";
+import { C, box, card, icon, label, row, pill, word, sign, goButton, tappable, creature } from "./ui";
+import { sheetFrame, onSheet, tabs, PLACE_NAMES } from "./screen-menus";
+import { CONFIG, UPGRADES, SKILLS, BAITS, SPECIES, MAX_LEVEL } from "./config";
+import { state, setPhase, isLocationUnlocked } from "./state";
+import { lvl, upgradeCost, skillLevel, skillCost } from "./gear";
+import { startRound, buyUpgrade, buySkill, buyReef, buyChannel } from "./update";
+import type { Location, ShopTab } from "./types";
+
+/* --------------------------------- SHOP ---------------------------------- */
+
+export const SHOP_TABS: readonly [ShopTab, string][] =
+  [["gear", "GEAR"], ["skills", "SKILLS"], ["bait", "BAIT"], ["places", "PLACES"]];
+
+const NOTES: Record<ShopTab, string> = {
+  gear: "Gear you buy is kept forever.",
+  skills: "Skills work on their own. No button to press.",
+  bait: "Bait is free. Pick one before each trip.",
+  places: "Buy a place once and it stays open."
+};
+
+export function drawShop(): void {
+  if (state.phase !== "shop") return;
+  sheetFrame("TACKLE SHOP", () => setPhase("ready"), [sign("coin", 23), word(String(state.coins), 18)]);
+  onSheet(() => {
+    tabs(SHOP_TABS, state.shopTab, (t) => { state.shopTab = t; });
+    ({ gear: drawGear, skills: drawSkills, bait: drawBait, places: drawPlaces })[state.shopTab]();
+    label(NOTES[state.shopTab], 82, 375, 14, C.soft, "left", 0, 600);
+    goButton("fish", 622, 348, 230, 54, [word("GO FISHING", 22, C.ink)], startRound);
+  });
+}
+
+function pips(x: number, y: number, n: number): void {
+  for (let i = 0; i < MAX_LEVEL; i++) box(x + i * 16, y - 6, 12, 12, i < n ? "#ffc52e" : C.faint, 6);
+}
+/** What the next level costs, or that there is none. `x` is the right edge. */
+function price(x: number, y: number, cost: number | null): void {
+  if (cost === null) row([sign("check", 17, C.green), word("MAX", 15, C.green)], x, y, "right", 4);
+  else row([sign("coin", 20), word(String(cost), 16, state.coins >= cost ? C.coin : "#e59a9a")], x, y, "right", 4);
+}
+
+/** The cheapest thing on this page you can pay for now gets a gold edge. */
+const bestBuy = (costs: (number | null)[]): number => {
+  const can = costs.filter((c): c is number => c !== null && c <= state.coins);
+  return can.length ? costs.indexOf(Math.min(...can)) : -1;
+};
+
+function drawGear(): void {
+  const costs = UPGRADES.map((u) => upgradeCost(u.id)), pick = bestBuy(costs);
+  UPGRADES.forEach((u, q) => {
+    const x = 80 + (q % 3) * 260, y = 130 + Math.floor(q / 3) * 104, n = lvl(u.id);
+    card(x, y, 250, 94, q === pick);
+    icon(u.icon, x + 34, y + 46, 38, C.sky);
+    label(u.name, x + 68, y + 20, 17); label(u.blurb, x + 68, y + 39, 12.5, C.dim, "left", 174, 600);
+    if (n) label(u.detail(n), x + 68, y + 55, 11.5, C.green, "left", 174, 600);
+    pips(x + 68, y + 75, n); price(x + 238, y + 75, costs[q]!);
+    tappable("gear-" + u.id, x, y, 250, 94, () => { buyUpgrade(u.id); });
+  });
+}
+
+function drawSkills(): void {
+  const costs = SKILLS.map((k) => skillCost(k.id)), pick = bestBuy(costs);
+  SKILLS.forEach((k, q) => {
+    const x = 80 + (q % 2) * 390, y = 130 + Math.floor(q / 2) * 104, n = skillLevel(k.id);
+    card(x, y, 382, 94, q === pick);
+    icon(k.icon, x + 41, y + 47, 42, C.violet);
+    label(k.name, x + 86, y + 21, 18); label(k.blurb, x + 86, y + 41, 13, C.dim, "left", 280, 600);
+    if (n) label(k.detail(n), x + 86, y + 57, 12, C.green, "left", 280, 600);
+    pips(x + 86, y + 76, n); price(x + 368, y + 75, costs[q]!);
+    tappable("skill-" + k.id, x, y, 382, 94, () => { buySkill(k.id); });
+  });
+}
+
+const species = (id: string) => SPECIES.find((s) => s.id === id)!;
+const BAIT_FISH: Record<string, string[]> = {
+  plain: ["sardine", "trout", "reefshark"], light: ["minnow", "sardine", "clown"], heavy: ["tigershark", "marlin"], gold: ["trout"]
+};
+
+function drawBait(): void {
+  BAITS.forEach((b, q) => {
+    const x = 80 + q * 195, on = state.baitId === b.id, fish = (BAIT_FISH[b.id] ?? []).map(species), h = 88 / fish.length;
+    card(x, 130, 187, 206, on);
+    fish.forEach((s, i) => creature(s, x + 93, 142 + h * (i + 0.5), b.goldMult ? 92 : 124, h - 4, { phase: state.time * 3 + i, golden: b.goldMult ? 0.6 : 0 }));
+    label(b.name, x + 93, 248, 18, C.white, "center"); label(b.blurb, x + 93, 270, 13, C.dim, "center", 170, 600);
+    if (on) pill([word("IN USE", 13, C.ink)], x + 93, 294, 30, "center", 14, C.gold);
+    else pill([word("USE", 13)], x + 93, 294, 30, "center", 22, C.button);
+    tappable("bait-" + b.id, x, 130, 187, 206, () => { state.baitId = b.id; });
+  });
+}
+
+interface Place { id: Location; about: string; fish: string[]; cost: number; buy: () => void; water: [string, string]; }
+const PLACES: Place[] = [
+  { id: "dock", about: "Easy fish to start with", fish: ["trout", "clown", "bluegill"], cost: 0, buy: () => {}, water: ["#5fc6e8", "#2a86b0"] },
+  { id: "reef", about: "Tougher fish in mid water", fish: ["lionfish", "moray", "reefoctopus"], cost: CONFIG.REEF_COST, buy: buyReef, water: ["#38b8a8", "#1a6f80"] },
+  { id: "channel", about: "The hardest fish of all", fish: ["lantern_ghost", "void_ray", "abyssal_leviathan"], cost: CONFIG.CHANNEL_COST, buy: buyChannel, water: ["#3a3f8c", "#15183f"] }
+];
+
+function drawPlaces(): void {
+  PLACES.forEach((p, q) => {
+    const x = 80 + q * 260, open = isLocationUnlocked(p.id), here = state.location === p.id;
+    card(x, 130, 252, 206, here);
+    ctx.save(); roundRect(x + 10, 140, 232, 88, 10); ctx.clip();
+    const g = ctx.createLinearGradient(0, 140, 0, 228); g.addColorStop(0, p.water[0]); g.addColorStop(1, p.water[1]);
+    ctx.fillStyle = g; ctx.fillRect(x + 10, 140, 232, 88);
+    p.fish.forEach((id, i) => creature(species(id), x + 50 + i * 76, 184, 66, 52, { phase: state.time * 2 + i }));
+    ctx.restore();
+    label(PLACE_NAMES[p.id], x + 14, 249, 18); label(p.about, x + 14, 270, 13, C.dim, "left", 224, 600);
+    if (here) row([sign("check", 20, C.green), word("FISHING HERE", 14, C.green)], x + 14, 307, "left", 5);
+    else if (open) pill([word("GO HERE", 13.5)], x + 238, 290, 34, "right", 18, C.button);
+    else {
+      const short = p.cost - state.coins;
+      row([sign("coin", 20), word(String(p.cost), 16, C.coin)], x + 14, 307, "left", 4);
+      if (short > 0) pill([word(short + " MORE", 13.5, C.dim)], x + 238, 290, 34, "right", 18, C.button);
+      else pill([word("BUY", 13.5, C.ink)], x + 238, 290, 34, "right", 18, C.gold);
+    }
+    tappable("place-" + p.id, x, 130, 252, 206, () => { if (open) state.location = p.id; else p.buy(); });
+  });
+}

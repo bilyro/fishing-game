@@ -23,12 +23,14 @@ at the moment you start pulling it up.
 | **3. Jig** | tap Space | Twitches the lure. Nearby shadows turn and come — watch for the stirring ring and the `!`. Jig one that's *already* coming and you may spook it (`?`) and lose it. |
 | **4. Fight** | tap, then hold / release Space | You get about a second to set the hook. **Now you see what you caught.** Hold to pull the yellow marker up, release to let it fall, and keep it inside the moving green zone. **CATCH** fills while you're on it, **STRAIN** fills while you're off it, and a full STRAIN bar snaps the line. |
 
-`M` mutes. `H` opens the how-to-play, `L` opens your logbook — both pause the
-round. That is the entire control scheme; nothing you buy adds a button.
+`Esc` or `P` pauses, `M` mutes, `H` opens the how-to-play and `L` your logbook,
+which both hold the round. In any menu the arrow keys move a ring from button to
+button, Space or Enter presses it, and `Q` / `E` step through the tabs. Nothing
+you buy adds a button.
 
 **On a phone**, play in landscape — held portrait the game asks you to turn the
-device and pauses your round rather than losing time to the rotation. The steering
-pad grows on small screens so its buttons always clear 48px, the larger of Apple's
+device and pauses your round rather than losing time to the rotation. Steer with
+your left thumb and tap **JIG** (or anywhere on the lake) with your right. The pad grows on small screens so its buttons always clear 48px, the larger of Apple's
 and Android's minimum touch target.
 
 Land catches back to back to build a **combo multiplier**, up to ×4 on your score.
@@ -112,15 +114,12 @@ handles it by itself. Three levels each, at 300 / 700 / 1400.
 | Iron Grip | your line about to snap | catches it 3× a round; strain drops back to 55% and holds for 2s |
 | Power Haul | an unbroken run inside the green zone | up to +45% reel speed, building over 2.5s and lost the moment you slip out |
 
-Owned skills show a small read-only status panel while you play — the chum
-timer counting down, saves remaining, momentum building. It is a readout, not a
-control.
+The shop has four pages: **Gear**, **Skills**, **Bait** (free, pick one per trip)
+and **Places** (the Reef and the Deep Channel). Tap a card to buy it; a gold edge
+marks the cheapest thing you can pay for now. **GO FISHING** starts a round.
 
-Navigate the shop with the arrow keys or click a card; Space buys the selected
-one; pick **GO FISHING** to start the next round.
-
-The shop opens two ways: automatically after a round, or straight from the title
-screen — press `S` or tap **TACKLE SHOP**, which shows your balance. You do not
+Open it from the title screen (or press `S`), or from the end of a round, where
+**AGAIN** skips it. You do not
 have to finish a round to spend what you already have.
 
 Your coins, gear, skills, records, logbook and achievements are saved to
@@ -128,21 +127,21 @@ Your coins, gear, skills, records, logbook and achievements are saved to
 every unlock, not just at the end of a round — and again when the page is hidden
 or closed. Close the tab mid-fight and you keep everything you had landed.
 
-Each visit is a numbered **session**; the logbook header shows what this sitting
-has added and when you were last here. If storage is blocked (private browsing,
+If storage is blocked (private browsing,
 some `file://` setups) the game plays exactly the same and says so plainly in the
-logbook rather than pretending to save.
+logbook and the options rather than pretending to save.
 
 ## The logbook
 
 Press `L` any time. It keeps a lifetime record across every session:
 
 - **Every creature** — how many you have landed and your personal-best weight for
-  each. Anything you have never caught stays a nameless pale silhouette with
+  each. Anything you have never caught stays a nameless dark shape with
   `? ? ?`, so the list is itself something to fill in.
-- **Totals** — heaviest catch ever, total weight landed, best round, best combo,
+- **Tank** — everything you have landed, swimming about.
+- **Records** (last page of Awards) — heaviest catch ever, total weight landed, best round, best combo,
   and how much junk you have hauled up.
-- **16 achievements**, from *First Blood* to *Bigger Boat* (land a Great White),
+- **31 awards**, each with a bar showing how close you are, from *First Blood* to *Bigger Boat* (land a Great White),
   *Collector* (one of every creature) and *A Tonne of Fish* (1000 kg all told).
   They read the stats and nothing else, so they can never disagree with the
   logbook they sit next to. Unlocking one mid-round pops a toast.
@@ -199,8 +198,9 @@ A browser without WebGL 2 gets a message instead of the game.
 **Editing** the game is a different story: the source is TypeScript under
 `src/`, written as real ES modules (`import`/`export`, one file per concern —
 `config · util · audio · storage · state · gear · spawn · input ·
-update · achievements · shop-layout · palette · rod · render-scene ·
-render-creatures · render-hud · render-panels · render · boot`, and the 3D side
+update · achievements · palette · rod · render-scene · render-creatures ·
+ui-layout · ui-icons · ui · render-hud · screen-menus · screen-logbook ·
+screen-shop · render · boot`, and the 3D side
 under `three/`, plus `types.ts` for the shared
 type definitions everything else imports). `js/game.js` is *generated* from
 that source — never hand-edited — because browsers refuse to resolve ES module
@@ -209,7 +209,7 @@ a single, plain, bundled script. To change the game:
 
 ```bash
 npm install      # once
-npm test         # camera maths, quality control, pictures, scenery
+npm test         # camera maths, quality control, pictures, scenery, menus
 npm run art      # only after changing art/: redraws the creatures (needs Chrome)
 npm run build    # tsc --noEmit, then bundles src/ into js/game.js
 ```

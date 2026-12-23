@@ -1,5 +1,5 @@
 import {
-  CONFIG, UPGRADES, SKILLS, CHUM_EVERY, CHUM_RADIUS, GRIP_SECONDS, GRIP_RESET, GRIP_SAVES, TROPHY_PCT_PER_LEVEL, JUNK_BITE_POWER, TROPHY_SIZE_THRESHOLD, pointsFor, fmtKg, sizeFactor,
+  CONFIG, CHUM_EVERY, CHUM_RADIUS, GRIP_SECONDS, GRIP_RESET, GRIP_SAVES, TROPHY_PCT_PER_LEVEL, JUNK_BITE_POWER, TROPHY_SIZE_THRESHOLD, pointsFor, sizeFactor,
   TURN_RATE_SPOOKED, TURN_RATE_INTERESTED, TURN_RATE_ROAM,
   PITCH_SPOOKED, PITCH_INTERESTED, PITCH_ROAM, PITCH_CRAB, PITCH_JELLY,
   IDLE_DART_CHANCE, IDLE_DART_BURST_MIN, IDLE_DART_BURST_MAX,
@@ -27,14 +27,13 @@ import {
   JUNK_SPLASH_COUNT, JUNK_SPLASH_POWER
 } from "./config";
 import { gear, lvl, skillLevel, skillCost, upgradeCost, haulBonus } from "./gear";
-import { state, setPhase, comboMult, isStorm } from "./state";
+import { state, setPhase, comboMult, inRound, isStorm } from "./state";
 import { sfxCast, sfxJig, sfxBite, sfxLand, sfxSnap, sfxWhiff, sfxSpook, sfxLunge } from "./audio";
 import { persist } from "./storage";
 import { checkAchievements, checkSessionChallenges, speciesStat } from "./achievements";
-import { input, consumePress, consumeRelease } from "./input";
+import { input, consumePress, consumeRelease, letGo } from "./input";
 import { spawnFish, spawnPhantom, stockLake, addSplash, addBubbles, addPopup, addRipple, addSparkle } from "./spawn";
 import { rand, clamp, lerp, rng } from "./util";
-import { REEF_INDEX, CHANNEL_INDEX, GO_INDEX, moveShopSel, recommendedShopCard } from "./shop-layout";
 import type { Fish, RoamingFish, Reel, Species, Mood } from "./types";
 
 /* ------------------------------- UPDATE --------------------------------- */
@@ -83,6 +82,12 @@ function endRound(): void {
   state.reel = null;
   setPhase("over");
 }
+
+/** Holds the round where it is and shows the pause menu. */
+export function pauseRound(): void { if (inRound()) { letGo(); setPhase("paused"); } }
+export function resumeRound(): void { if (state.phase === "paused") setPhase(state.prevPhase); }
+/** Ends a paused round early. What it scored is banked as usual. */
+export function quitRound(): void { state.banner = null; endRound(); }
 
 function resetSkillState(): void {
   const e = state.effects;
@@ -136,14 +141,6 @@ function tryIronGrip(): boolean {
   addPopup(CONFIG.VW / 2, 250, "LINE HELD!", "#9df3bd");
   sfxLunge();
   return true;
-}
-
-/* `banked` distinguishes arriving from a finished round (where the coins just
-   earned are worth calling out) from browsing in before one. */
-export function openShop(banked: boolean): void {
-  if (!banked) state.earned = 0;
-  state.shopSel = recommendedShopCard();
-  setPhase("shop");
 }
 
 export function buySkill(id: string): boolean {
@@ -257,7 +254,7 @@ export function resolveCatch(
   species: Species, landed: boolean, title: string, sub: string,
   points: number, kg: number, clean: boolean, golden: boolean, fightSeconds: number
 ): void {
-  state.banner = { title, sub, species, landed, t: 0, kg: kg, golden: golden };
+  state.banner = { title, sub, species, landed, t: 0, kg, golden, points, clean, mult: comboMult() };
   if (landed) {
     state.round.score += points;
     state.round.catches.push({
@@ -291,7 +288,6 @@ export function resolveCatch(
       const mult = comboMult();
       if (mult > prevMult) state.comboPopT = 0;     // ticked up — punch-scale it, see drawHUD()
       st.bestCombo = Math.max(st.bestCombo, mult);
-      addPopup(state.hook.x, CONFIG.WATER_TOP + 40, "+" + points, "#ffe08a");
     } else {
       state.round.combo = 0;
     }
@@ -689,78 +685,18 @@ export function update(dt: number): void {
   state.titleEnterT += dt;      // elapsed-time counters for one-shot entrance animations —
   state.coinFlyT += dt;         // always advance; render() clamps the ratio it actually uses
   tickWeather(dt);              // ambient, like the day/night clock — ticks regardless of phase
-  if (state.phase === "paused") { input.justPressed = false; input.justReleased = false; return; }
 
-  // Help freezes everything except the ambient clock, so reading it costs nothing.
-  if (state.helpOpen) {
-    if (consumePress()) state.helpOpen = false;
+  // The logbook, the options, the pause menu and a phone held upright all stop
+  // the round where it is.
+  if (state.phase === "paused" || state.logOpen || state.settingsOpen || state.needsRotate) {
     input.justPressed = false; input.justReleased = false;
     return;
   }
-
-  // Tap-to-close lives in boot.ts's pointerdown handler now (fix-logbook-
-  // tap-to-close) — every tab except Tank closes on any tap there, matching
-  // the logbook's own "L or tap to close" hint (render.ts:75). Tank stays
-  // exempt (invites clicking around to look at the fish; closing under the
-  // player's cursor while they do that reads as a bug, not a feature) and
-  // only ever closes via L (boot.ts's keydown handler). Either way, still
-  // swallow the press/release here so a miss-click (or, on Tank, any click)
-  // doesn't leak into whatever phase resumes once the logbook actually
-  // closes.
-  if (state.logOpen) {
-    consumePress(); consumeRelease();
-    return;
-  }
-
-  // Settings freezes everything the same way the logbook does — closing lives
-  // entirely in boot.ts's pointerdown/keydown handlers (settingsCloseRect(),
-  // Escape), never here — so this just swallows the press/release so a
-  // miss-click on the panel can't leak into whatever phase resumes once it
-  // closes. Today every input path already gates around settingsOpen in
-  // boot.ts, so this guard isn't yet reachable with anything queued — it's
-  // here so the next input path added doesn't have to remember to do the same.
-  if (state.settingsOpen) {
-    consumePress(); consumeRelease();
-    return;
-  }
-
-  // Held portrait: nothing advances, so no round time is lost to a rotation.
-  if (state.needsRotate) { input.justPressed = false; input.justReleased = false; return; }
 
   updateFish(dt);
   updateEffects(dt);
 
-  if (state.phase === "ready") {
-    if (consumePress()) {
-      if (input.hitTitleShop) { input.hitTitleShop = false; openShop(false); }
-      else startRound();
-    }
-    input.justPressed = false; input.justReleased = false;
-    return;
-  }
-
-  if (state.phase === "over") {
-    if (consumePress()) openShop(true);
-    input.justPressed = false; input.justReleased = false;
-    return;
-  }
-
-  if (state.phase === "shop") {
-    if (input.stepX || input.stepY) {
-      moveShopSel(input.stepX, input.stepY);
-      input.stepX = 0; input.stepY = 0;
-    }
-    if (consumePress()) {
-      if (state.shopSel === GO_INDEX()) startRound();
-      else if (state.shopSel === CHANNEL_INDEX()) buyChannel();
-      else if (state.shopSel === REEF_INDEX()) buyReef();
-      else if (state.shopSel >= UPGRADES.length && state.shopSel < REEF_INDEX())
-        buySkill(SKILLS[state.shopSel - UPGRADES.length]!.id);
-      else buyUpgrade(UPGRADES[state.shopSel]!.id);
-    }
-    input.justPressed = false; input.justReleased = false;
-    return;
-  }
+  if (!inRound()) { input.justPressed = false; input.justReleased = false; return; }   // menus: see ui.ts
 
   tickTimer(dt);
   tickPhantom(dt);
@@ -893,19 +829,15 @@ export function update(dt: number): void {
         const clean = r.neverStrained && !s.junk;
         const base = pointsFor(fish) * (fish.golden ? CONFIG.GOLDEN_MULT : 1);
         const pts = Math.round(base * (s.junk ? 1 : mult) * (clean ? CONFIG.CLEAN_CATCH_MULT : 1));
-        const heavy = fish.sizeT >= TROPHY_SIZE_THRESHOLD ? "  ★ a monster of its kind" : "";
-        const goldenTag = fish.golden ? "  ✨ golden" : "";
         const title = s.junk ? "Junk!"
-                    : fish.golden ? "✨ Golden catch!"
+                    : fish.golden ? "Golden catch!"
                     : (fish.sizeT >= TROPHY_SIZE_THRESHOLD ? "Trophy catch!" : "Landed!");
         resolveCatch(s, true, title,
-          s.junk ? s.name + " — " + fmtKg(fish.kg) + " of nothing"
-                 : s.name + "  ·  " + fmtKg(fish.kg) + "  ·  +" + pts +
-                   (mult > 1 ? "  (x" + mult + " combo)" : "") + (clean ? "  ✓ clean catch" : "") + heavy + goldenTag,
+          s.junk ? "Worth nothing" : "",
           pts, fish.kg, clean, fish.golden, r.fightTime);
       } else if (r.strain >= 1 && !tryIronGrip()) {
         loseFish(s, "Line snapped!",
-                 fmtKg(fish.kg) + " of " + s.name + " — too much strain", true);
+                 "Too much pull on the line", true);
       }
       consumePress(); consumeRelease();
       break;
@@ -926,5 +858,4 @@ export function update(dt: number): void {
 
   input.justPressed = false;    // never let a press survive into the next frame
   input.justReleased = false;
-  input.stepX = 0; input.stepY = 0;
 }
