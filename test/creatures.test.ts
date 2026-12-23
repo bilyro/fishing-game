@@ -26,7 +26,7 @@ for (const s of SPECIES) {
 }
 
 test("every picture in art/ belongs to something", () => {
-  const known = new Set([...SPECIES.map((s) => s.id), "puffer_big", "shadow", "shadow_big", "chest", "chest_open", ...MAN_PICTURES]);
+  const known = new Set([...SPECIES.map((s) => s.id), "puffer_big", "shadow", "shadow_big", "chest", "chest_open", "seat", ...MAN_PICTURES]);
   assert.deepEqual(Object.keys(ART).filter((id) => !known.has(id)), []);
 });
 

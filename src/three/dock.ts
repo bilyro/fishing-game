@@ -20,9 +20,10 @@ import { manPicture } from "../outfits";
 const DECK_Y = 34;
 const ANGLER_X = toWorldX(196);
 const HAND = { x: 32.5, y: 57.5 };             // rod hand, relative to the angler's feet: art/fisherman.ts
+const HIP = { x: -2, y: 33 };                  // he leans from here; his legs and the box stay put
 const ANGLER_Z = 6;                            // his picture stands just in front of the rod butt
 const BREATH = [0, 1, 2, 3], BLINK = 4, BLINK_EVERY = 4.3, BLINK_FOR = 0.13;
-const FIGHT_LEAN = 0.10;
+const FIGHT_LEAN = 0.16;
 const CHEST_SIZE = 62;
 const ROD_SIDES = 5, ROD_SEGS = 12;
 
@@ -73,6 +74,7 @@ function buildLure(): BufferGeometry {
 export class DockScene {
   readonly group = new Group();
   private angler = new Sprite(true);
+  private seat = new Sprite(true);
   private chest = new Sprite(false);
   private anglerShadow: Mesh;
   private float: Mesh;
@@ -107,7 +109,7 @@ export class DockScene {
     this.lamp.position.set(lx, ly, lz); this.lampGlow.position.set(lx, ly, lz);
     this.lampGlow.material.uniforms.uColor!.value.set("#ff9c3a");
     this.lampGlow.renderOrder = 15;
-    this.group.add(dock, this.anglerShadow, this.angler.mesh, this.chest.mesh, rod, this.float, this.lure, this.lamp, this.lampGlow);
+    this.group.add(dock, this.anglerShadow, this.angler.mesh, this.seat.mesh, this.chest.mesh, rod, this.float, this.lure, this.lamp, this.lampGlow);
   }
 
   update(dn: number): void {
@@ -115,9 +117,12 @@ export class DockScene {
     // The angler leans back into a fight and shifts his weight when idle.
     const tilt = -Math.sin(t * ANGLER_IDLE_SWAY_RATE * 2.4) * ANGLER_IDLE_SWAY_AMP + state.rodBend * FIGHT_LEAN;
     const frame = t % BLINK_EVERY < BLINK_FOR ? BLINK : BREATH[Math.floor(t * 2.2) % BREATH.length]!;
-    this.angler.place(manPicture(state.wardrobe.hat, state.wardrobe.coat), frame, ANGLER_X, DECK_Y, ANGLER_Z, 1, 1, tilt);
     const c = Math.cos(tilt), s = Math.sin(tilt);
-    this.updateRod(ANGLER_X + HAND.x * c - HAND.y * s, DECK_Y + HAND.x * s + HAND.y * c);
+    this.angler.place(manPicture(state.wardrobe.hat, state.wardrobe.coat), frame,
+                      ANGLER_X + HIP.x - HIP.x * c + HIP.y * s, DECK_Y + HIP.y - HIP.x * s - HIP.y * c, ANGLER_Z, 1, 1, tilt);
+    this.seat.place("seat", 0, ANGLER_X, DECK_Y, ANGLER_Z + 0.5, 1, 1, 0);
+    const hx = HAND.x - HIP.x, hy = HAND.y - HIP.y;
+    this.updateRod(ANGLER_X + HIP.x + hx * c - hy * s, DECK_Y + HIP.y + hx * s + hy * c);
     this.rodMat.color.set(currentRodCosmetic(state.rodCosmetic).rodColor);
 
     const night = 1 - dn, lit = 0.25 + 0.75 * night;

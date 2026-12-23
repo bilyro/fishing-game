@@ -1,5 +1,5 @@
 import { ctx, roundRect } from "./render-scene";
-import { C, box, card, icon, label, row, pill, word, sign, goButton, tappable, creature, picture } from "./ui";
+import { C, box, card, icon, label, row, pill, word, sign, goButton, tappable, creature, picture, angler } from "./ui";
 import { sheetFrame, onSheet, tabs, PLACE_NAMES } from "./screen-menus";
 import { CONFIG, UPGRADES, SKILLS, BAITS, SPECIES, MAX_LEVEL } from "./config";
 import { state, setPhase, isLocationUnlocked } from "./state";
@@ -123,11 +123,11 @@ function drawPlaces(): void {
 function drawClothes(): void {
   const w = state.wardrobe;
   card(80, 130, 142, 206);
-  picture(manPicture(w.hat, w.coat), 151, 233, 124, 190, [0, 1, 2, 3][Math.floor(state.time * 2.2) % 4]);
+  angler(w.hat, w.coat, 151, 233, 172, Math.floor(state.time * 2.2) % 4);
   ([["hat", HATS], ["coat", COATS]] as const).forEach(([kind, list], r) => list.forEach((o, q) => {
     const x = 232 + q * 125, y = 130 + r * 104, on = w[kind] === o.id, own = !o.cost || !!w.owned[o.id];
     card(x, y, 120, 98, on);
-    picture(kind === "hat" ? manPicture(o.id, w.coat) : manPicture(w.hat, o.id), x + 60, y + 32, 90, 54, 0, kind === "hat" ? 0.42 : 0.74);
+    picture(kind === "hat" ? manPicture(o.id, w.coat) : manPicture(w.hat, o.id), x + 60, y + 32, 90, 54, 0, kind === "hat" ? 0.62 : 1);
     label(o.name, x + 60, y + 69, 12.5, C.white, "center", 112);
     if (on) row([sign("check", 15, C.green), word("ON", 12.5, C.green)], x + 60, y + 86, "center", 4);
     else if (own) label("WEAR", x + 60, y + 86, 12.5, C.soft, "center");

@@ -6,20 +6,20 @@
 export interface Outfit { id: string; name: string; cost: number; }
 
 export const HATS: readonly Outfit[] = [
-  { id: "wool", name: "Wool Hat", cost: 0 },
+  { id: "straw", name: "Straw Hat", cost: 0 },
   { id: "cap", name: "Red Cap", cost: 300 },
-  { id: "straw", name: "Straw Hat", cost: 900 },
+  { id: "wool", name: "Wool Hat", cost: 900 },
   { id: "captain", name: "Captain's Hat", cost: 3000 },
   { id: "crown", name: "Gold Crown", cost: 15000 }
 ];
 export const COATS: readonly Outfit[] = [
-  { id: "orange", name: "Orange Coat", cost: 0 },
+  { id: "check", name: "Check Shirt", cost: 0 },
   { id: "green", name: "Green Coat", cost: 300 },
-  { id: "blue", name: "Blue Coat", cost: 900 },
+  { id: "orange", name: "Orange Coat", cost: 900 },
   { id: "red", name: "Red Coat", cost: 3000 },
   { id: "royal", name: "Royal Coat", cost: 10000 }
 ];
 
-/** The picture of the fisherman wearing these. */
+/** The picture of the fisherman, from the hips up, wearing these. "seat" is the rest of him. */
 export const manPicture = (hat: string, coat: string): string => `man_${hat}_${coat}`;
 export const MAN_PICTURES: readonly string[] = HATS.flatMap((h) => COATS.map((c) => manPicture(h.id, c.id)));

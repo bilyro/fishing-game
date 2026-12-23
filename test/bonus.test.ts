@@ -64,15 +64,15 @@ test("bonus coins are paid out but do not count as score", () => {
 });
 
 test("clothes are paid for once and need the coins", () => {
-  state.wardrobe = { owned: {}, hat: "wool", coat: "orange" }; state.coins = HATS[1]!.cost;
-  assert.equal(wear("hat", HATS[2]!), false); assert.equal(state.wardrobe.hat, "wool");
+  state.wardrobe = { owned: {}, hat: "straw", coat: "check" }; state.coins = HATS[1]!.cost;
+  assert.equal(wear("hat", HATS[2]!), false); assert.equal(state.wardrobe.hat, "straw");
   assert.equal(wear("hat", HATS[1]!), true); assert.equal(state.coins, 0);
   assert.equal(wear("hat", HATS[0]!), true); assert.equal(wear("hat", HATS[1]!), true);
   assert.equal(state.coins, 0); assert.equal(state.wardrobe.hat, HATS[1]!.id);
 });
 
 test("clothes are saved, and an old or edited save cannot wear what was not bought", async () => {
-  state.wardrobe = { owned: { cap: true }, hat: "cap", coat: "orange" }; persist();
+  state.wardrobe = { owned: { cap: true }, hat: "cap", coat: "check" }; persist();
   assert.deepEqual((await loadSave()).wardrobe, state.wardrobe);
   const put = (d: object): void => window.localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 2, coins: 77, ...d }));
   put({}); const old = await loadSave();

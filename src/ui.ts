@@ -3,6 +3,8 @@ import { fitUi, inRect, nextInDirection } from "./ui-layout";
 import type { Rect } from "./ui-layout";
 import { iconPath, SOLID } from "./ui-icons";
 import type { IconName } from "./ui-icons";
+import { ART } from "./three/art-data";
+import { manPicture } from "./outfits";
 import { drawPicture, drawSprite } from "./three/sprites";
 import type { AnySpecies } from "./types";
 
@@ -191,6 +193,15 @@ export function goFace(x: number, y: number, w: number, h: number, r = 18): void
 /** Any other picture centred on (x, y): see drawPicture in three/sprites.ts. */
 export function picture(id: string, x: number, y: number, w: number, h: number, frame = 0, top = 1): void {
   ctx.save(); ctx.translate(x, y); drawPicture(ctx, id, frame, w, h, ui.scale, false, top); ctx.restore();
+}
+
+/** The whole fisherman, sitting, centred on (x, y) and `h` tall. */
+export function angler(hat: string, coat: string, x: number, y: number, h: number, frame: number): void {
+  const k = h / 116;
+  for (const id of [manPicture(hat, coat), "seat"]) {
+    const a = ART[id]!;
+    picture(id, x + (a.x - 4) * k, y + (57 - a.y) * k, a.w / a.ppl * k, a.h / a.ppl * k, id === "seat" ? 0 : frame);
+  }
 }
 
 /* ------------------------------ CREATURES -------------------------------- */
