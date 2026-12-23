@@ -1,5 +1,5 @@
 import { ctx, sceneText, tierColor, fillScreen, worldBounds } from "./render-scene";
-import { CONFIG, pointsFor, fmtKg, COMBO_POP_SCALE, COMBO_POP_DURATION } from "./config";
+import { CONFIG, pointsFor, fmtKg, COMBO_POP_SCALE, COMBO_POP_DURATION, SPECIES } from "./config";
 import { state, comboMult, inRound, isNight, isStorm } from "./state";
 import { gear } from "./gear";
 import { input, PAD, PAD_BUTTONS, padRect, steering, isCoarsePointer } from "./input";
@@ -65,7 +65,7 @@ const EDGE = 12, TOP = 14;
 
 /** Everything on screen while a round is under way, or held by the pause menu. */
 export function drawHud(): void {
-  if (!inRound() && state.phase !== "paused") return;
+  if (!inRound() && state.phase !== "paused" && state.phase !== "treasure") return;
   const hs = state.settings.hudScale, right = ui.W - EDGE;
 
   const t = Math.max(0, Math.ceil(state.round.timeLeft));
@@ -74,7 +74,7 @@ export function drawHud(): void {
   button("pause", right - 44, TOP, 44, 44, [sign("pause", 24)], pauseRound);
 
   if (state.phase === "reeling") drawFight();
-  else if (state.phase !== "resolving") drawGoals(right, hs);
+  else if (state.phase !== "resolving") { drawWanted(); drawGoals(right, hs); }
 
   if (state.phase === "aiming") drawCastBar();
   else if (steering()) drawSteering(right);
@@ -105,6 +105,18 @@ function drawGoals(right: number, hs: number): void {
   if (isNight()) news.push("Night: easier bites");
   if (audio.muted) news.push("Sound is off");
   for (const n of news) { pill([word(n, 12.5 * hs, C.sky)], right, y, 28, "right", 12); y += 34; }
+}
+
+/** The fish that pays extra, and how deep to look for it. */
+function drawWanted(): void {
+  const w = state.round.wanted, sp = w && SPECIES.find((s) => s.id === w.id), cx = ui.W / 2;
+  if (!w || !sp) return;
+  if (w.done) { pill([sign("check", 17, C.green), word("WANTED FISH", 13, C.green), word("+" + w.reward, 15, C.coin)], cx, 14, 34, "center", 14); return; }
+  const m = sp.depth.map((d) => Math.max(0, Math.round((d - CONFIG.WATER_TOP) / 10)));
+  panel(cx - 135, 12, 270, 58);
+  creature(sp, cx - 92, 41, 66, 42, { phase: state.time * 4 });
+  label("WANTED", cx - 50, 25, 11, C.gold); label("+" + w.reward, cx + 122, 26, 15, C.coin, "right");
+  label(sp.name, cx - 50, 41, 15, C.white, "left", 172); label(m[0] + " to " + m[1] + " m deep", cx - 50, 58, 12, C.dim);
 }
 
 /** One short line saying what to do now. */
@@ -186,6 +198,8 @@ function drawFight(): void {
   label(sp.name, cx - 40, 31, 16, gold ? C.gold : C.white, "left", 165);
   row([word(fmtKg(fish.kg), 13.5, C.dim), word("+" + pts, 13.5, C.green), word(sp.tier, 13.5, tierColor(sp.tier))], cx - 40, 52);
 
+  if (state.round.wanted && !state.round.wanted.done && state.round.wanted.id === sp.id) pill([word("WANTED  +" + state.round.wanted.reward, 12, C.ink)], cx, 62, 22, "center", 10, C.gold);
+
   // The gauge: keep the yellow marker on the moving zone
   panel(x, y, FIGHT_W, FIGHT_H);
   const gx = x + 14, gy = y + 14, gw = 46, gh = FIGHT_H - 28;
@@ -218,6 +232,7 @@ function drawCatchCard(b: Banner): void {
     const tags: Bit[] = [];
     if ((b.mult ?? 1) > 1 && !sp.junk) tags.push(word("COMBO x" + b.mult, 14, C.gold));
     if (b.clean) tags.push(word("CLEAN CATCH", 14, C.green));
+    if (b.wanted) tags.push(word("WANTED +" + b.wanted, 14, C.coin));
     panel(cx - 180, y, 360, tags.length ? 236 : 204);
     label(b.title.toUpperCase(), cx, y + 24, 15, b.golden ? C.gold : C.green, "center");
     creature(sp, cx, y + 82, 190, 84, { phase: state.time * 6, golden: b.golden ? 0.5 : 0 });

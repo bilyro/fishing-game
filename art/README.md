@@ -18,6 +18,8 @@ playing never do.
   sculpture (nose at x = +0.5, tail toward -x, y up), `move` bends it for each frame,
   `rot` turns it toward the viewer, `ppl` is pixels per body length.
 - `sharks.ts`: helpers the sharks share.
+- `fisherman.ts` draws him in every hat and coat from `src/outfits.ts`, as `man_<hat>_<coat>`.
+- `chest.ts` is the treasure chest, shut and open.
 - `puffer_big` is the pufferfish blown up.
 - `shadow.ts` is the one shape every hidden creature wears.
 - Glow: an emissive material with intensity above 1. See-through: `userData.alpha`.

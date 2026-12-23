@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { PHANTOM, SPECIES } from "../src/config";
+import { MAN_PICTURES } from "../src/outfits";
 import { ART } from "../src/three/art-data";
 import { frameAt, pictureFor, puffScale, turnToward } from "../src/three/sprites";
 
@@ -25,7 +26,7 @@ for (const s of SPECIES) {
 }
 
 test("every picture in art/ belongs to something", () => {
-  const known = new Set([...SPECIES.map((s) => s.id), "puffer_big", "shadow", "shadow_big", "fisherman"]);
+  const known = new Set([...SPECIES.map((s) => s.id), "puffer_big", "shadow", "shadow_big", "chest", "chest_open", ...MAN_PICTURES]);
   assert.deepEqual(Object.keys(ART).filter((id) => !known.has(id)), []);
 });
 

@@ -1,22 +1,24 @@
 import { ctx, roundRect } from "./render-scene";
-import { C, box, card, icon, label, row, pill, word, sign, goButton, tappable, creature } from "./ui";
+import { C, box, card, icon, label, row, pill, word, sign, goButton, tappable, creature, picture } from "./ui";
 import { sheetFrame, onSheet, tabs, PLACE_NAMES } from "./screen-menus";
 import { CONFIG, UPGRADES, SKILLS, BAITS, SPECIES, MAX_LEVEL } from "./config";
 import { state, setPhase, isLocationUnlocked } from "./state";
 import { lvl, upgradeCost, skillLevel, skillCost } from "./gear";
-import { startRound, buyUpgrade, buySkill, buyReef, buyChannel } from "./update";
+import { startRound, buyUpgrade, buySkill, buyReef, buyChannel, wear } from "./update";
+import { HATS, COATS, manPicture } from "./outfits";
 import type { Location, ShopTab } from "./types";
 
 /* --------------------------------- SHOP ---------------------------------- */
 
 export const SHOP_TABS: readonly [ShopTab, string][] =
-  [["gear", "GEAR"], ["skills", "SKILLS"], ["bait", "BAIT"], ["places", "PLACES"]];
+  [["gear", "GEAR"], ["skills", "SKILLS"], ["bait", "BAIT"], ["places", "PLACES"], ["clothes", "CLOTHES"]];
 
 const NOTES: Record<ShopTab, string> = {
   gear: "Gear you buy is kept forever.",
   skills: "Skills work on their own. No button to press.",
   bait: "Bait is free. Pick one before each trip.",
-  places: "Buy a place once and it stays open."
+  places: "Buy a place once and it stays open.",
+  clothes: "Just for looks. Tap to buy, tap again to change."
 };
 
 export function drawShop(): void {
@@ -24,7 +26,7 @@ export function drawShop(): void {
   sheetFrame("TACKLE SHOP", () => setPhase("ready"), [sign("coin", 23), word(String(state.coins), 18)]);
   onSheet(() => {
     tabs(SHOP_TABS, state.shopTab, (t) => { state.shopTab = t; });
-    ({ gear: drawGear, skills: drawSkills, bait: drawBait, places: drawPlaces })[state.shopTab]();
+    ({ gear: drawGear, skills: drawSkills, bait: drawBait, places: drawPlaces, clothes: drawClothes })[state.shopTab]();
     label(NOTES[state.shopTab], 82, 375, 14, C.soft, "left", 0, 600);
     goButton("fish", 622, 348, 230, 54, [word("GO FISHING", 22, C.ink)], startRound);
   });
@@ -115,4 +117,21 @@ function drawPlaces(): void {
     }
     tappable("place-" + p.id, x, 130, 252, 206, () => { if (open) state.location = p.id; else p.buy(); });
   });
+}
+
+/** The fisherman as he is now, then a row of hats and a row of coats, each shown on him. */
+function drawClothes(): void {
+  const w = state.wardrobe;
+  card(80, 130, 142, 206);
+  picture(manPicture(w.hat, w.coat), 151, 233, 124, 190, [0, 1, 2, 3][Math.floor(state.time * 2.2) % 4]);
+  ([["hat", HATS], ["coat", COATS]] as const).forEach(([kind, list], r) => list.forEach((o, q) => {
+    const x = 232 + q * 125, y = 130 + r * 104, on = w[kind] === o.id, own = !o.cost || !!w.owned[o.id];
+    card(x, y, 120, 98, on);
+    picture(kind === "hat" ? manPicture(o.id, w.coat) : manPicture(w.hat, o.id), x + 60, y + 32, 90, 54, 0, kind === "hat" ? 0.42 : 0.74);
+    label(o.name, x + 60, y + 69, 12.5, C.white, "center", 112);
+    if (on) row([sign("check", 15, C.green), word("ON", 12.5, C.green)], x + 60, y + 86, "center", 4);
+    else if (own) label("WEAR", x + 60, y + 86, 12.5, C.soft, "center");
+    else row([sign("coin", 16), word(String(o.cost), 13.5, state.coins >= o.cost ? C.coin : "#e59a9a")], x + 60, y + 86, "center", 4);
+    tappable(kind + "-" + o.id, x, y, 120, 98, () => { wear(kind, o); });
+  }));
 }

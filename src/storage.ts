@@ -1,5 +1,7 @@
 import { UPGRADES, SKILLS, MAX_LEVEL, SKILL_MAX_LEVEL, ACHIEVEMENTS, SPECIES, blankStats, ROD_COSMETICS } from "./config";
 import { state, HUD_SCALE_STEPS } from "./state";
+import { HATS, COATS } from "./outfits";
+import type { Outfit } from "./outfits";
 import { clamp } from "./util";
 import type { SaveData, HudScale } from "./types";
 import { Preferences } from "@capacitor/preferences";
@@ -21,7 +23,8 @@ export function blankSave(): SaveData {
            heaviest: 0, heaviestName: "", stats: blankStats(), achieved: {},
            sessions: 0, lastPlayed: 0, unlocks: { reef: false, channel: false },
            settings: { colorblind: false, reduceShake: false, hudScale: 1, muteMusic: false },
-           rodCosmetic: ROD_COSMETICS[0]!.id };
+           rodCosmetic: ROD_COSMETICS[0]!.id,
+           wardrobe: { owned: {}, hat: HATS[0]!.id, coat: COATS[0]!.id } };
 }
 
 export async function loadSave(): Promise<SaveData> {
@@ -139,6 +142,14 @@ export async function loadSave(): Promise<SaveData> {
         save.rodCosmetic = cosmetic.id;
       }
     }
+    if (d.wardrobe && typeof d.wardrobe === "object") {
+      const w = d.wardrobe as Record<string, unknown>, own = (w.owned && typeof w.owned === "object" ? w.owned : {}) as Record<string, unknown>;
+      for (const o of [...HATS, ...COATS]) if (own[o.id] === true) save.wardrobe.owned[o.id] = true;
+      // Only something that exists and was paid for can be worn.
+      const worn = (list: readonly Outfit[], id: unknown): string =>
+        list.find((o) => o.id === id && (!o.cost || save.wardrobe.owned[o.id]))?.id ?? list[0]!.id;
+      save.wardrobe.hat = worn(HATS, w.hat); save.wardrobe.coat = worn(COATS, w.coat);
+    }
   } catch (e) { storageOK = false; }   // unreadable or blocked — play on with a blank save
   return save;
 }
@@ -165,7 +176,8 @@ export function persist(): void {
       sessions: state.session.n, lastPlayed: Date.now(),
       unlocks: state.unlocks,
       settings: state.settings,
-      rodCosmetic: state.rodCosmetic
+      rodCosmetic: state.rodCosmetic,
+      wardrobe: state.wardrobe
     });
     window.localStorage.setItem(SAVE_KEY, json);
     // Mirrored fire-and-forget write to native storage for extra on-device

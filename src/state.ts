@@ -1,3 +1,4 @@
+import { HATS, COATS } from "./outfits";
 import {
   CONFIG, BAITS, blankStats,
   SEASON_SPRING_TINT, SEASON_SUMMER_TINT, SEASON_AUTUMN_TINT, SEASON_WINTER_TINT
@@ -34,7 +35,8 @@ export const state: GameState = {
   banner: null,                  // { title, sub, species, landed, t }
   round: {
     timeLeft: CONFIG.ROUND_SECONDS, score: 0, catches: [],
-    endPending: false, started: false, combo: 0
+    endPending: false, started: false, combo: 0,
+    bonus: 0, wanted: null, chestIn: null, chest: null
   },
   skills: {},                    // permanent levels, bought in the shop
   skillUses: {},                 // (retired: skills are passive; kept blank for old saves)
@@ -83,6 +85,8 @@ export const state: GameState = {
   fishingMode: "auto",            // day/night pick, session-only — see dayFrac() below
   settings: { colorblind: false, reduceShake: false, hudScale: 1, muteMusic: false },  // accessibility/audio prefs, persisted — see types.ts
   rodCosmetic: "classic",         // selected rod/line color, persisted — see ROD_COSMETICS, config.ts
+  wardrobe: { owned: {}, hat: HATS[0]!.id, coat: COATS[0]!.id },
+  treasure: null,
   settingsOpen: false             // ⚙ SETTINGS overlay — session-only, never persisted, see types.ts
 };
 
@@ -96,7 +100,7 @@ export function setPhase(next: Phase): void {
 
 /** True while a round is under way: the phases that can be paused. */
 export const inRound = (): boolean =>
-  !["ready", "shop", "over", "paused"].includes(state.phase);
+  !["ready", "shop", "over", "paused", "treasure"].includes(state.phase);
 /** True while a menu, not the lure, takes the input. */
 export const menuOpen = (): boolean => state.logOpen || state.settingsOpen || !inRound();
 

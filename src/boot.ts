@@ -11,6 +11,7 @@ import { ensureAudio, audio } from "./audio";
 import { loadSave, persist } from "./storage";
 import { pickSessionChallenges } from "./achievements";
 import { stockLake } from "./spawn";
+import { leaveTreasure } from "./bonus";
 import { render } from "./render";
 import { App } from "@capacitor/app";
 
@@ -107,6 +108,7 @@ function goBack(): boolean {
   if (state.settingsOpen) state.settingsOpen = false;
   else if (state.logOpen) state.logOpen = false;
   else if (state.phase === "shop" || state.phase === "over") setPhase("ready");
+  else if (state.phase === "treasure") leaveTreasure();
   else if (inRound()) pauseRound();
   else return false;
   return true;
@@ -263,6 +265,7 @@ loadSave().then((save) => {
   state.unlocks = save.unlocks;
   state.settings = save.settings;
   state.rodCosmetic = save.rodCosmetic;
+  state.wardrobe = save.wardrobe;
 
   // Opening the page starts a new session. Register it straight away, so even a
   // visit where nothing is caught is recorded and the save is known to be writable.

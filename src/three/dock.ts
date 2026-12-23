@@ -3,7 +3,7 @@ import {
   Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, SphereGeometry, TorusGeometry
 } from "three";
 import type { ShaderMaterial } from "three";
-import { ANGLER_IDLE_SWAY_AMP, ANGLER_IDLE_SWAY_RATE, CONFIG, currentRodCosmetic } from "../config";
+import { ANGLER_IDLE_SWAY_AMP, ANGLER_IDLE_SWAY_RATE, CONFIG, currentRodCosmetic, TREASURE_SINK } from "../config";
 import { state } from "../state";
 import { mixHex } from "../util";
 import { getRodTip, ROD_CTRL } from "../rod";
@@ -11,6 +11,8 @@ import { toWorldX, toWorldY } from "./projection";
 import { GeoBuilder, loft, makeRandom } from "./geo";
 import { glowMaterial, sceneMaterial } from "./materials";
 import { Sprite } from "./sprites";
+import { chestY } from "../bonus";
+import { manPicture } from "../outfits";
 
 /* --------------------------------- DOCK ----------------------------------
    The pier, the fisherman, and his tackle: rod, float and lure.            */
@@ -21,6 +23,7 @@ const HAND = { x: 32.5, y: 57.5 };             // rod hand, relative to the angl
 const ANGLER_Z = 6;                            // his picture stands just in front of the rod butt
 const BREATH = [0, 1, 2, 3], BLINK = 4, BLINK_EVERY = 4.3, BLINK_FOR = 0.13;
 const FIGHT_LEAN = 0.10;
+const CHEST_SIZE = 62;
 const ROD_SIDES = 5, ROD_SEGS = 12;
 
 function buildDock(): BufferGeometry {
@@ -70,6 +73,7 @@ function buildLure(): BufferGeometry {
 export class DockScene {
   readonly group = new Group();
   private angler = new Sprite(true);
+  private chest = new Sprite(false);
   private anglerShadow: Mesh;
   private float: Mesh;
   private lure: Mesh;
@@ -103,7 +107,7 @@ export class DockScene {
     this.lamp.position.set(lx, ly, lz); this.lampGlow.position.set(lx, ly, lz);
     this.lampGlow.material.uniforms.uColor!.value.set("#ff9c3a");
     this.lampGlow.renderOrder = 15;
-    this.group.add(dock, this.anglerShadow, this.angler.mesh, rod, this.float, this.lure, this.lamp, this.lampGlow);
+    this.group.add(dock, this.anglerShadow, this.angler.mesh, this.chest.mesh, rod, this.float, this.lure, this.lamp, this.lampGlow);
   }
 
   update(dn: number): void {
@@ -111,7 +115,7 @@ export class DockScene {
     // The angler leans back into a fight and shifts his weight when idle.
     const tilt = -Math.sin(t * ANGLER_IDLE_SWAY_RATE * 2.4) * ANGLER_IDLE_SWAY_AMP + state.rodBend * FIGHT_LEAN;
     const frame = t % BLINK_EVERY < BLINK_FOR ? BLINK : BREATH[Math.floor(t * 2.2) % BREATH.length]!;
-    this.angler.place("fisherman", frame, ANGLER_X, DECK_Y, ANGLER_Z, 1, 1, tilt);
+    this.angler.place(manPicture(state.wardrobe.hat, state.wardrobe.coat), frame, ANGLER_X, DECK_Y, ANGLER_Z, 1, 1, tilt);
     const c = Math.cos(tilt), s = Math.sin(tilt);
     this.updateRod(ANGLER_X + HAND.x * c - HAND.y * s, DECK_Y + HAND.x * s + HAND.y * c);
     this.rodMat.color.set(currentRodCosmetic(state.rodCosmetic).rodColor);
@@ -120,7 +124,7 @@ export class DockScene {
     (this.lamp.material as MeshBasicMaterial).color.set("#8a7a58").lerp(new Color("#ffe2a0"), lit);
     this.lampGlow.material.uniforms.uAlpha!.value = 0.9 * Math.max(0, night - 0.3) * (0.9 + 0.1 * Math.sin(t * 7));
 
-    const inWater = state.phase === "sinking" || state.phase === "waiting" || state.phase === "biting";
+    const inWater = state.phase === "sinking" || state.phase === "waiting" || state.phase === "biting" || state.phase === "treasure";
     const biting = state.phase === "biting";
     this.float.visible = inWater;
     this.float.position.set(toWorldX(h.x), 8 - (biting ? Math.sin(t * 30) * 6 : Math.sin(t * 2.2) * 2), 0);
@@ -128,6 +132,9 @@ export class DockScene {
     const idle = state.phase === "ready" || state.phase === "shop" || state.phase === "over";
     if (idle) this.lure.position.set(toWorldX(CONFIG.ROD_X + 3), 26, 0);
     else this.lure.position.set(toWorldX(h.x), toWorldY(h.y), 0);
+    const sunk = state.round.chest;
+    this.chest.mesh.visible = false;
+    if (sunk) this.chest.place("chest", 0, toWorldX(sunk.x), toWorldY(chestY(sunk.t)), 0, CHEST_SIZE, 1, sunk.t < TREASURE_SINK ? Math.sin(sunk.t * 4) * 0.16 : 0);
     this.lure.rotation.set(0, h.jigT > 0 ? t * 14 : t * 0.9, Math.sin(t * 1.4) * 0.12);
   }
 

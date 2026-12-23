@@ -15,6 +15,9 @@ questionnaire's exact wording at submission time in case it's changed.
 - No gambling, loot boxes, or randomized paid mechanics — nothing is
   purchasable at all (confirmed: no IAP, no ads, no network calls anywhere in
   `src/`, verified during this session's security review).
+- Treasure chests are free: the lure touches one, you pick one of three, and
+  every one holds play coins. Nothing is staked, bought or lost, and coins
+  have no real value. Answer any question about random rewards on that basis.
 - No profanity, no drug/alcohol/tobacco references, no sexual content.
 - No user location, contacts, or personal data collected (see
   `store/privacy-policy.md`).

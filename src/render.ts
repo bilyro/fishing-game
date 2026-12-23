@@ -3,7 +3,7 @@ import { dayNight } from "./palette";
 import { drawStage, stageLost, stageReady } from "./three/stage";
 import { drawFishMarkers, drawLineAndHook } from "./render-creatures";
 import { drawAim, drawEffects, drawFightShade, drawHud, drawToast } from "./render-hud";
-import { drawTitle, drawRoundOver, drawPause, drawOptions } from "./screen-menus";
+import { drawTitle, drawRoundOver, drawPause, drawTreasure, drawOptions } from "./screen-menus";
 import { drawShop } from "./screen-shop";
 import { drawLogbook } from "./screen-logbook";
 import { clearButtons, drawFocus, startUi } from "./ui";
@@ -136,6 +136,7 @@ export function render(): void {
     drawTitle();
     drawRoundOver();
     drawShop();
+    drawTreasure();
     drawPause();
   }
   drawOptions();

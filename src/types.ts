@@ -233,7 +233,8 @@ export type Fish = RoamingFish | PhantomFish;
 
 export type Phase =
   | "ready" | "aiming" | "casting" | "sinking" | "waiting"
-  | "biting" | "reeling" | "resolving" | "paused" | "shop" | "over";
+  | "biting" | "reeling" | "resolving" | "paused" | "shop" | "over"
+  | "treasure";
 
 /* -------------------------------- WEATHER ----------------------------------- */
 // Independent of the day/night cycle (see state.ts's dayFrac()/isNight()) — an
@@ -466,6 +467,8 @@ export interface Banner {
   /** The combo multiplier these points were paid at. */
   mult?: number;
   clean?: boolean;
+  /** Extra coins paid because this was the wanted fish. */
+  wanted?: number;
 }
 
 export interface CatchRecord {
@@ -476,6 +479,15 @@ export interface CatchRecord {
   kg?: number;
 }
 
+/** The fish that pays extra this round. */
+export interface Wanted { id: string; reward: number; done: boolean; }
+
+/** Three closed chests: what is in each, which was picked, and seconds since that changed. */
+export interface Treasure { prizes: number[]; pick: number | null; t: number; }
+
+/** What the fisherman owns and wears: see outfits.ts. */
+export interface Wardrobe { owned: Partial<Record<string, boolean>>; hat: string; coat: string; }
+
 export interface RoundState {
   timeLeft: number;
   score: number;
@@ -483,6 +495,11 @@ export interface RoundState {
   endPending: boolean;
   started: boolean;
   combo: number;
+  /** Coins from chests and the wanted fish, on top of the score. */
+  bonus: number;
+  wanted: Wanted | null;
+  chestIn: number | null;
+  chest: { x: number; t: number } | null;
 }
 
 export interface SkillEffects {
@@ -536,7 +553,7 @@ export interface Pulse {
 }
 
 export type LogTab = "creatures" | "tank" | "achievements" | "howto";
-export type ShopTab = "gear" | "skills" | "bait" | "places";
+export type ShopTab = "gear" | "skills" | "bait" | "places" | "clothes";
 
 /* ---------------------------- ACCESSIBILITY -------------------------------- */
 // A player-facing preferences bundle, distinct from baitId/location above:
@@ -679,6 +696,9 @@ export interface GameState {
       logbook's Awards tab, only for entries whose achievement is
       already unlocked. */
   rodCosmetic: string;
+  wardrobe: Wardrobe;
+  /** The chest being opened, during phase "treasure". */
+  treasure: Treasure | null;
   /** The ⚙ SETTINGS overlay's own open/closed flag — same "own boolean,
       frozen underneath, closes only on an explicit control" shape as
       logOpen above, but never persisted (it's just which screen is
@@ -713,6 +733,7 @@ export interface SaveData {
       `achieved` map, so a hand-edited or stale save can never grant an
       unearned cosmetic — falls back to ROD_COSMETICS[0]'s id otherwise. */
   rodCosmetic: string;
+  wardrobe: Wardrobe;
 }
 
 export interface View {

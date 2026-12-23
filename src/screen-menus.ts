@@ -1,10 +1,11 @@
 import { ctx } from "./render-scene";
-import { C, ui, at, cover, box, panel, card, icon, label, lakeLabel, row, pill, word, sign, button, goButton, tappable, creature } from "./ui";
+import { C, ui, at, cover, box, panel, card, icon, label, lakeLabel, row, pill, word, sign, button, goButton, tappable, creature, picture } from "./ui";
 import type { Bit } from "./ui";
 import type { IconName } from "./ui-icons";
 import { SPECIES, TITLE_ENTER_DURATION, COIN_FLY_DURATION, fmtKg } from "./config";
 import { state, setPhase, openLog, nextLocation, HUD_SCALE_STEPS } from "./state";
 import { startRound, resumeRound, quitRound } from "./update";
+import { leaveTreasure, openChest } from "./bonus";
 import { persist, storageOK } from "./storage";
 import { clamp, lerp } from "./util";
 import type { CatchRecord, HudScale, Location } from "./types";
@@ -103,7 +104,7 @@ export function drawRoundOver(): void {
       card(x, 178, 164, 58); label(name, x + 82, 195, 11.5, C.dim, "center"); row(bits, x + 82, 217, "center", 5);
     };
     cell(0, "CAUGHT", [word(String(state.round.catches.filter((c) => c.landed).length), 20)]);
-    cell(1, "COINS", [sign("coin", 20), word("+" + paid, 20, C.coin)]);
+    cell(1, state.round.bonus ? "COINS, WITH " + state.round.bonus + " BONUS" : "COINS", [sign("coin", 20), word("+" + paid, 20, C.coin)]);
     cell(2, "ALL-TIME BEST", [word(String(state.best), 20)]);
     card(210, 246, 512, 68);
     const sp = best && SPECIES.find((s) => s.id === best.speciesId);
@@ -116,6 +117,40 @@ export function drawRoundOver(): void {
     button("shop", 380, 330, 130, 54, [sign("bag", 22), word("SHOP", 16)], settled(() => setPhase("shop")));
     goButton("again", 520, 330, 202, 54, [sign("play", 24, C.ink), word("AGAIN", 22, C.ink)], settled(startRound));
   });
+}
+
+/* -------------------------------- TREASURE ------------------------------- */
+
+export function drawTreasure(): void {
+  const t = state.treasure;
+  if (state.phase !== "treasure" || !t) return;
+  cover();
+  onSheet(() => {
+    const picked = t.pick !== null;
+    panel(196, 40, 540, 350);
+    label(picked ? "YOU FOUND " + t.prizes[t.pick!] + " COINS!" : "TREASURE!", 466, 78, 28, C.gold, "center");
+    label(picked ? "The others are open too, so you can look." : "Pick one chest. It is free.", 466, 108, 15, C.soft, "center", 0, 600);
+    t.prizes.forEach((prize, i) => {
+      const x = 216 + i * 170, mine = t.pick === i, open = picked && (mine || t.t > 0.6);
+      ctx.save(); if (picked && !mine) ctx.globalAlpha *= 0.6;
+      card(x, 130, 160, 170, mine);
+      if (mine) goldGlow(x + 80, 206);
+      picture(open ? "chest_open" : "chest", x + 80, 204 + (picked ? 0 : Math.sin(state.time * 3 + i) * 3), 124, 104);
+      if (open) row([sign("coin", 22), word(String(prize), 20, C.coin)], x + 80, 280, "center", 5);
+      else if (!picked) label("OPEN", x + 80, 280, 15, C.white, "center");
+      ctx.restore();
+      // A finger still tapping JIG must not choose a chest.
+      if (!picked) tappable("chest-" + i, x, 130, 160, 170, () => { if (t.t > 0.5) openChest(i); }, i === 1);
+    });
+    if (picked) goButton("on", 330, 316, 272, 56, [sign("play", 24, C.ink), word("KEEP FISHING", 22, C.ink)], () => { if (t.t > 0.4) leaveTreasure(); });
+    else label("The clock is stopped. Take your time.", 466, 344, 14, C.dim, "center", 0, 600);
+  });
+}
+
+function goldGlow(x: number, y: number): void {
+  const g = ctx.createRadialGradient(x, y, 8, x, y, 78);
+  g.addColorStop(0, "rgba(255, 220, 100, 0.75)"); g.addColorStop(1, "rgba(255, 220, 100, 0)");
+  ctx.fillStyle = g; ctx.fillRect(x - 78, y - 74, 156, 150);
 }
 
 /* --------------------------------- PAUSE --------------------------------- */

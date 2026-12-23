@@ -7,7 +7,7 @@ import {
 import { state, currentSeason, isNight } from "./state";
 import { currentBait } from "./gear";
 import { rng, rand } from "./util";
-import type { RoamingFish, PhantomFish, Particle } from "./types";
+import type { Species, RoamingFish, PhantomFish, Particle } from "./types";
 
 /* ------------------------------- SPAWN ---------------------------------- */
 
@@ -114,8 +114,7 @@ function makeFishBase(x: number, y: number, dir: number) {
   };
 }
 
-export function spawnFish(offscreen: boolean): RoamingFish {
-  const s = pickSpecies();
+export function spawnFish(offscreen: boolean, s: Species = pickSpecies()): RoamingFish {
   // The "gold" Tackle Box flavor multiplies the golden roll itself, on top of
   // whatever tier weighting already happened in pickSpecies() above.
   const golden = !s.junk && rng() < CONFIG.GOLDEN_CHANCE * (currentBait().goldMult ?? 1);
@@ -149,9 +148,11 @@ export function spawnPhantom(): PhantomFish {
   };
 }
 
-export function stockLake(): void {
+/** Fills the lake, starting with `first` when a fish must be in it. */
+export function stockLake(first: Species | null = null): void {
   state.fish.length = 0;
-  for (let i = 0; i < CONFIG.FISH_COUNT; i++) state.fish.push(spawnFish(false));
+  if (first) state.fish.push(spawnFish(false, first));
+  while (state.fish.length < CONFIG.FISH_COUNT) state.fish.push(spawnFish(false));
 }
 
 export function addSplash(x: number, y: number, count: number, power: number): void {

@@ -26,6 +26,8 @@ import {
   CATCH_SPLASH_MIN_MULT, CATCH_SPLASH_MAX_MULT, SPARKLE_COUNT,
   JUNK_SPLASH_COUNT, JUNK_SPLASH_POWER
 } from "./config";
+import { claimWanted, missingWanted, pickWanted, rollChest, tickChest } from "./bonus";
+import type { Outfit } from "./outfits";
 import { gear, lvl, skillLevel, skillCost, upgradeCost, haulBonus } from "./gear";
 import { state, setPhase, comboMult, inRound, isStorm } from "./state";
 import { sfxCast, sfxJig, sfxBite, sfxLand, sfxSnap, sfxWhiff, sfxSpook, sfxLunge } from "./audio";
@@ -59,14 +61,18 @@ export function startRound(): void {
   state.popups.length = 0; state.pulses.length = 0;
   state.cast.power = 0; state.cast.dir = 1;
   state.phantomIn = rand(CONFIG.PHANTOM_MIN_GAP, CONFIG.PHANTOM_MAX_GAP);
+  r.bonus = 0; r.chest = null; r.chestIn = rollChest();
+  state.treasure = null;
+  r.wanted = pickWanted(state.location, r.wanted?.id ?? null);
   resetSkillState();
-  stockLake();
+  state.fish.length = 0;
+  stockLake(missingWanted());
   setPhase("aiming");
 }
 
 function endRound(): void {
-  // Everything you scored this round becomes spendable coins.
-  state.earned = state.round.score;
+  // Everything you scored this round becomes spendable coins, and so do its bonuses.
+  state.earned = state.round.score + state.round.bonus;
   state.coins += state.earned;
   if (state.round.score > state.best) {
     state.best = state.round.score;
@@ -168,6 +174,18 @@ export function buyUpgrade(id: string): boolean {
   return true;
 }
 
+/** Puts on a hat or coat, paying for it first if it is new. */
+export function wear(kind: "hat" | "coat", o: Outfit): boolean {
+  const w = state.wardrobe;
+  if (o.cost && !w.owned[o.id]) {
+    if (state.coins < o.cost) { sfxWhiff(); return false; }
+    state.coins -= o.cost; w.owned[o.id] = true; sfxLand();
+  }
+  w[kind] = o.id;
+  persist();
+  return true;
+}
+
 export function buyReef(): boolean {
   if (state.unlocks.reef || state.coins < CONFIG.REEF_COST) { sfxWhiff(); return false; }
   state.coins -= CONFIG.REEF_COST;
@@ -256,6 +274,7 @@ export function resolveCatch(
 ): void {
   state.banner = { title, sub, species, landed, t: 0, kg, golden, points, clean, mult: comboMult() };
   if (landed) {
+    state.banner.wanted = claimWanted(species.id);
     state.round.score += points;
     state.round.catches.push({
       speciesId: species.id, name: species.name, points: points, landed: true, kg: kg || 0
@@ -589,6 +608,8 @@ function updateFish(dt: number): void {
   }
 
   while (state.fish.length < CONFIG.FISH_COUNT) state.fish.push(spawnFish(true));
+  const wanted = inRound() ? missingWanted() : null;      // it got away: another swims in
+  if (wanted) state.fish.push(spawnFish(true, wanted));
 }
 
 function updateEffects(dt: number): void {
@@ -696,10 +717,12 @@ export function update(dt: number): void {
   updateFish(dt);
   updateEffects(dt);
 
+  if (state.treasure) state.treasure.t += dt;
   if (!inRound()) { input.justPressed = false; input.justReleased = false; return; }   // menus: see ui.ts
 
   tickTimer(dt);
   tickPhantom(dt);
+  tickChest(dt);
   const h = state.hook;
   h.cooldown = Math.max(0, h.cooldown - dt);
   h.jigT = Math.max(0, h.jigT - dt);

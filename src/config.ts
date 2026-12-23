@@ -705,6 +705,15 @@ export const REEL_WRIGGLE_FIN_STRAIN_MULT = 18;
 export const BITE_WRIGGLE_BODY_RATE = 14;
 export const BITE_WRIGGLE_FIN_RATE = 18;
 
+/* ----------------------------- ROUND BONUSES ----------------------------- */
+// Chests and the wanted fish: see bonus.ts.
+export const TREASURE_CHANCE = 0.5;       // odds a round has a chest
+export const TREASURE_PRIZES = { dock: [60, 120, 250], reef: [150, 300, 600], channel: [300, 600, 1200] } as const;
+export const TREASURE_SINK = 2.4;         // seconds a chest takes to reach the bed
+export const TREASURE_REACH = 44;         // how near the lure must be, sideways
+export const WANTED_BASE = { dock: 60, reef: 150, channel: 300 } as const;
+export const WANTED_POINTS_MULT = 1;      // plus this many times what the fish usually pays
+
 /* ------------------------- UI & FEEDBACK ANIMATION TUNING ---------------- */
 // Punch-scale when the combo multiplier ticks up — see drawHUD(), render-hud.ts,
 // and the pop trigger in resolveCatch(), update.ts.

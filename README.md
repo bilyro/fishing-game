@@ -83,6 +83,16 @@ That last row is the point of the shop: a maxed-out rig takes the heaviest Great
 White from 1% to 89%, and the heaviest Hammerhead, Ray and Angler from under 15%
 to around 97%.
 
+## Extra coins
+
+- **Wanted fish.** Every round names one fish that pays extra, and how deep it
+  lives. One is always in the lake until you land it.
+- **Treasure chests.** In about half of all rounds a chest sinks to the lake bed.
+  Lower the lure onto it, then pick one of three. The clock stops while you
+  choose, and it is always free: nothing in the game is ever bet or lost.
+
+Both are paid with the round's coins but never count toward your score or records.
+
 ## The tackle shop
 
 Every point you score becomes a coin. Between rounds the shop opens. It sells two
@@ -114,15 +124,16 @@ handles it by itself. Three levels each, at 300 / 700 / 1400.
 | Iron Grip | your line about to snap | catches it 3× a round; strain drops back to 55% and holds for 2s |
 | Power Haul | an unbroken run inside the green zone | up to +45% reel speed, building over 2.5s and lost the moment you slip out |
 
-The shop has four pages: **Gear**, **Skills**, **Bait** (free, pick one per trip)
-and **Places** (the Reef and the Deep Channel). Tap a card to buy it; a gold edge
+The shop has five pages: **Gear**, **Skills**, **Bait** (free, pick one per trip),
+**Places** (the Reef and the Deep Channel) and **Clothes** (hats and coats for the
+fisherman, only for looks). Tap a card to buy it; a gold edge
 marks the cheapest thing you can pay for now. **GO FISHING** starts a round.
 
 Open it from the title screen (or press `S`), or from the end of a round, where
 **AGAIN** skips it. You do not
 have to finish a round to spend what you already have.
 
-Your coins, gear, skills, records, logbook and achievements are saved to
+Your coins, gear, skills, clothes, records, logbook and achievements are saved to
 `localStorage` **the moment they change** — after every catch, every loss and
 every unlock, not just at the end of a round — and again when the page is hidden
 or closed. Close the tab mid-fight and you keep everything you had landed.
@@ -156,7 +167,9 @@ Everything worth changing lives near the top of `src/config.ts`:
   `range` across the lake, and the five numbers that define its fight:
   `zoneWidth`, `zoneSpeed`, `pull`, `grip`, `lungeEvery`.
 - **`src/three/decor.ts`** — what grows on the lakebed at each fishing spot.
-- **`art/`** — the drawing of every creature and of the fisherman (see `art/README.md`).
+- **`TREASURE_*` / `WANTED_*`** — how often chests come and what they and the wanted fish pay.
+- **`src/outfits.ts`** — hats, coats and their prices.
+- **`art/`** — the drawing of every creature, the fisherman and the chest (see `art/README.md`).
 - **`src/palette.ts`** — sky and water colours by time of day, season, weather and spot.
 - **`UPGRADES` / `UPGRADE_COSTS`** — passive gear.
 - **`SKILLS` / `SKILL_COSTS`**, plus `CHUM_RADIUS`, `GRIP_SECONDS`, `HAUL_PROGRESS` — active skills.
@@ -198,7 +211,7 @@ A browser without WebGL 2 gets a message instead of the game.
 **Editing** the game is a different story: the source is TypeScript under
 `src/`, written as real ES modules (`import`/`export`, one file per concern —
 `config · util · audio · storage · state · gear · spawn · input ·
-update · achievements · palette · rod · render-scene · render-creatures ·
+bonus · outfits · update · achievements · palette · rod · render-scene · render-creatures ·
 ui-layout · ui-icons · ui · render-hud · screen-menus · screen-logbook ·
 screen-shop · render · boot`, and the 3D side
 under `three/`, plus `types.ts` for the shared
@@ -209,7 +222,7 @@ a single, plain, bundled script. To change the game:
 
 ```bash
 npm install      # once
-npm test         # camera maths, quality control, pictures, scenery, menus
+npm test         # camera maths, quality control, pictures, scenery, menus, bonuses, saves
 npm run art      # only after changing art/: redraws the creatures (needs Chrome)
 npm run build    # tsc --noEmit, then bundles src/ into js/game.js
 ```

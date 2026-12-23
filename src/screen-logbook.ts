@@ -164,5 +164,6 @@ function drawHelp(): void {
     label(name, x + 46, 236, 18);
     paragraph(body, x + 14, 266, 13.5, C.soft, 163);
   });
-  row([word("Easy to hard:", 14, C.dim), ...TIERS.map((t) => word(t, 15, tierColor(t)))], 466, 375, "center", 18);
+  row([word("Easy to hard:", 14, C.dim), ...TIERS.map((t) => word(t, 15, tierColor(t)))], 466, 361, "center", 18);
+  row([word("Extra coins:", 14, C.dim), word("lower the lure onto a sunken chest, or land the wanted fish", 14, C.coin)], 466, 390, "center", 10);
 }

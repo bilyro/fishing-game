@@ -108,15 +108,22 @@ function darkShape(id: string): HTMLCanvasElement {
   return c;
 }
 
-/** Draws a creature centred on (0, 0), as large as fits in maxW x maxH. */
-export function drawSprite(ctx: CanvasRenderingContext2D, species: AnySpecies, phase: number, maxW: number, maxH: number, puff: number, pixelScale: number, dark: boolean): void {
-  const id = pictureFor(species, true, puff), a: Art = ART[id]!, s = sheet(id);
+/** Draws a frame of any picture centred on (0, 0), as large as fits in maxW x maxH.
+    `top` keeps only that share of its height, from the top down. */
+export function drawPicture(ctx: CanvasRenderingContext2D, id: string, frame: number, maxW: number, maxH: number, pixelScale: number, dark = false, top = 1): void {
+  const a: Art = ART[id]!, s = sheet(id), h = Math.round(a.h * top);
   if (!s.ready) return;
-  const k = Math.min(maxW / a.w, maxH / a.h), f = dark ? 0 : frameAt(phase, a.n);
+  const k = Math.min(maxW / a.w, maxH / h);
   ctx.imageSmoothingEnabled = k * pixelScale < 2;      // big pixels stay sharp, small pictures stay clean
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(dark ? darkShape(id) : s.image, f * a.w, 0, a.w, a.h, -a.w * k / 2, -a.h * k / 2, a.w * k, a.h * k);
+  ctx.drawImage(dark ? darkShape(id) : s.image, frame * a.w, 0, a.w, h, -a.w * k / 2, -h * k / 2, a.w * k, h * k);
   ctx.imageSmoothingEnabled = true;
+}
+
+/** The same for a creature, at `phase` of its swim. */
+export function drawSprite(ctx: CanvasRenderingContext2D, species: AnySpecies, phase: number, maxW: number, maxH: number, puff: number, pixelScale: number, dark: boolean): void {
+  const id = pictureFor(species, true, puff);
+  drawPicture(ctx, id, dark ? 0 : frameAt(phase, ART[id]!.n), maxW, maxH, pixelScale, dark);
 }
 
 /** Eases a turn from one facing to the other without ever going invisible. */
