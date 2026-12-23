@@ -7,52 +7,46 @@ Dockside
 ## Subtitle / short description
 
 **Apple (subtitle, 30 char max):** A 90-second fishing game
-**Google Play (short description, 80 char max):** Cast, hunt by shadow, and fight the catch — in 90 seconds flat.
+**Google Play (short description, 80 char max):** Read the shadows, hook the fish and fight to land it, all in 90 seconds.
 
 ## Promotional text (App Store, 170 char max — can be updated anytime without a new review)
 
-You never see what's in the water until you hook it. Read the shadows, jig the ones worth chasing, and fight to land your catch.
+You never know what's down there until you hook it. Follow the shadows, win the fight, and look out for treasure chests on the lake bed.
 
 ## Full description (both stores, up to 4000 char)
 
-Dockside is a 90-second fishing game built around one idea: you can't see what's
-in the water — only shadows.
+Something big is moving under the dock. What is it? You'll only know when you hook it.
 
-Creatures move under the surface as dark silhouettes that fade with depth. You
-can read roughly how big something is and how it moves, but never what it is,
-until the moment you set the hook and start pulling it up.
+Dockside is a fishing game played in quick 90-second rounds. Fish swim below you as dark shadows. You can see how big they are and how they move, but not what they are until you hook one.
 
-**The whole game is one button.** Tap, click, or press Space — that's it.
-Nothing you buy adds a new control.
+HOW TO PLAY
+• Cast: hold, then let go. Bigger fish live further out.
+• Hunt: move your bait with the arrows. Every fish has its own depth.
+• Jig: tap to bring fish closer, but do it too much and you'll scare them off.
+• Fight: tap to strike, then hold and let go to keep your marker on the fish before the line snaps.
 
-**How a round plays:**
-- **Cast** — hold, then release. A power bar and a landing ring show where
-  your lure goes. Stay close to the dock for small fry, or reach far out for
-  where the real money swims.
-- **Hunt** — steer your lure with the on-screen pad (or arrow keys). Every
-  creature lives at its own depth and distance, so you fish where it lives.
-- **Jig** — a tap that twitches the lure. Nearby shadows turn and come —
-  watch for the stirring ring. Jig one that's already coming your way and you
-  might spook it and lose it instead.
-- **Fight** — you get about a second to set the hook. Now you finally see
-  what you caught. Hold to pull it up, release to let it fall, and keep it
-  inside the moving zone before your line snaps.
+Land one fish after another to build a combo worth up to 4 times the points.
 
-Land catches back-to-back for a combo multiplier worth up to 4x your score.
-Losing a fish — or landing junk — resets it.
+LOOK FOR EXTRA COINS
+• Treasure chests: some rounds, a chest sinks to the lake bed. Lower your bait onto it and pick one of three. Every chest has coins inside.
+• Wanted fish: each round names one fish that pays a bonus if you land it.
 
-Explore three fishing spots, each with their own roster of creatures, day and
-night cycles, seasons, and weather that all change what's biting. Spend what
-you earn on permanent gear and passive skills between rounds. Keep a logbook
-of everything you've ever landed, your heaviest catch, and every achievement
-you've unlocked.
+THREE PLACES TO FISH
+Start at the Dock, then open the Reef and the Deep Channel. Each has its own creatures, more than 30 in all, from tiny minnows to giants of the deep. Fish by day or by night, in calm weather or in a storm.
 
-No ads. No accounts. No network connection required — Dockside plays fully
-offline, and nothing you do in it is ever sent anywhere.
+MAKE IT YOURS
+• Spend your coins on better gear and new skills.
+• Choose a bait: worm, feather fly, shrimp or gold spinner.
+• Dress your fisherman in hats and coats, from a straw hat to a gold crown.
+• Win awards to earn new rod colors.
+• Fill your logbook with every fish you catch, and see them swim in your tank.
+
+NO ADS, NO ACCOUNTS, NO INTERNET NEEDED
+Coins are only earned by playing. There is nothing to buy with real money. Dockside works fully offline, and nothing you do in it is ever sent anywhere.
 
 ## Keywords (App Store, 100 char max, comma-separated, no spaces after commas)
 
-fishing,fish,casual,arcade,relaxing,offline,minigame,lake,angler,catch
+fishing,fish,casual,arcade,relaxing,offline,minigame,lake,angler,catch,shark,treasure,pixel
 
 ## Category
 
