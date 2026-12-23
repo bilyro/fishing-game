@@ -26,4 +26,4 @@ export const MAN_PICTURES: readonly string[] = HATS.flatMap((h) => COATS.map((c)
 
 /** Every rod has a picture of itself and of its reel: one for each ROD_COSMETICS entry. */
 export const RODS: readonly string[] = ["classic", "predator", "gilded", "abyssal", "crimson", "leviathan"];
-export const TACKLE_PICTURES: readonly string[] = [...RODS.flatMap((r) => ["rod_" + r, "reel_" + r]), "worm"];
+export const TACKLE_PICTURES: readonly string[] = [...RODS.flatMap((r) => ["rod_" + r, "reel_" + r]), "worm", "fly", "shrimp", "spinner"];

@@ -608,16 +608,16 @@ export const GRIP_SAVES = [1, 1, 2, 2, 3];   // Iron Grip: saves/round by level 
    CONFIG.GOLDEN_CHANCE in spawnFish(), spawn.ts. BAITS[0] is the neutral
    default state.baitId starts on (state.ts). */
 export const BAITS: Bait[] = [
-  { id:"plain", name:"House Chum", tag:"no effect",
+  { id:"plain", name:"Worm", picture:"worm", tag:"no effect",
     blurb:"A bit of everything",
     tierMult:{} },
-  { id:"light", name:"Fry Flakes", tag:"Easy/Fair ↑",
+  { id:"light", name:"Feather Fly", picture:"fly", tag:"Easy/Fair ↑",
     blurb:"More small, easy fish",
     tierMult:{ Easy:1.6, Fair:1.35, Tricky:1.0, Tough:0.65, Brutal:0.5, Monstrous:0.4, Abyssal:0.4 } },
-  { id:"heavy", name:"Blood & Bone", tag:"Tough+ ↑",
+  { id:"heavy", name:"Shrimp", picture:"shrimp", tag:"Tough+ ↑",
     blurb:"More big, hard fish",
     tierMult:{ Easy:0.6, Fair:0.75, Tricky:1.0, Tough:1.5, Brutal:1.7, Monstrous:1.9, Abyssal:1.4 } },
-  { id:"gold", name:"Gold Flake", tag:"golden odds ↑",
+  { id:"gold", name:"Gold Spinner", picture:"spinner", tag:"golden odds ↑",
     blurb:"More golden fish",
     tierMult:{}, goldMult:1.8 }
 ];

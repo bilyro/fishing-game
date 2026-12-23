@@ -1,3 +1,5 @@
+import { ART } from "./three/art-data";
+import { frameAt } from "./three/sprites";
 import { ctx, roundRect } from "./render-scene";
 import { C, box, card, icon, label, row, pill, word, sign, goButton, tappable, creature, picture, angler } from "./ui";
 import { sheetFrame, onSheet, tabs, PLACE_NAMES } from "./screen-menus";
@@ -80,9 +82,10 @@ const BAIT_FISH: Record<string, string[]> = {
 
 function drawBait(): void {
   BAITS.forEach((b, q) => {
-    const x = 80 + q * 195, on = state.baitId === b.id, fish = (BAIT_FISH[b.id] ?? []).map(species), h = 88 / fish.length;
+    const x = 80 + q * 195, on = state.baitId === b.id, fish = (BAIT_FISH[b.id] ?? []).map(species), h = 96 / fish.length;
     card(x, 130, 187, 206, on);
-    fish.forEach((s, i) => creature(s, x + 93, 142 + h * (i + 0.5), b.goldMult ? 92 : 124, h - 4, { phase: state.time * 3 + i, golden: b.goldMult ? 0.6 : 0 }));
+    picture(b.picture, x + 44, 185, 72, 96, frameAt(state.time * (b.goldMult ? 6 : 3), ART[b.picture]!.n));
+    fish.forEach((s, i) => creature(s, x + 130, 137 + h * (i + 0.5), b.goldMult ? 78 : 92, h - 4, { phase: state.time * 3 + i, golden: b.goldMult ? 0.6 : 0 }));
     label(b.name, x + 93, 248, 18, C.white, "center"); label(b.blurb, x + 93, 270, 13, C.dim, "center", 170, 600);
     if (on) pill([word("IN USE", 13, C.ink)], x + 93, 294, 30, "center", 14, C.gold);
     else pill([word("USE", 13)], x + 93, 294, 30, "center", 22, C.button);

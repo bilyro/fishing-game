@@ -317,6 +317,8 @@ export interface Skill {
 export interface Bait {
   id: string;
   name: string;
+  /** What hangs on the hook: a picture from art/tackle.ts. */
+  picture: string;
   /** Short effect summary shown on the chip, matching the terse style of
       Upgrade's `blurb` (e.g. "favors Tough+", "no effect"). */
   tag: string;

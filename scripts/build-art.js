@@ -75,7 +75,7 @@ const everything = [...creatures, "shadow", "shadow_big", "chest", "chest_open",
 function draw(tmp, names) {
   fs.mkdirSync(tmp);
   const ids = names.filter((n) => creatures.includes(n)), has = (n) => names.includes(n);
-  const entry = `import {sheet} from "./kit"; import {fisherman, seat} from "./fisherman"; import {rod, reel, worm} from "./tackle"; import {chest} from "./chest"; import {shadow, shadowBig} from "./shadow";
+  const entry = `import {sheet} from "./kit"; import {fisherman, seat} from "./fisherman"; import {rod, reel, worm, fly, shrimp, spinner} from "./tackle"; import {chest} from "./chest"; import {shadow, shadowBig} from "./shadow";
     ${ids.map((id, i) => `import c${i} from "./creatures/${id}";`).join("\n")}
     const b64 = (d) => { let s = ""; for (let i = 0; i < d.length; i += 8192) s += String.fromCharCode(...d.subarray(i, i + 8192)); return btoa(s); };
     const out = [];

@@ -19,5 +19,5 @@ export function getRodTip(bend: number): { x: number; y: number; dirX: number; d
 
 /** The lure's ring, where the line is tied, is this far above the lure's own position. */
 export const LURE_RING = 16;
-/** Where that ring hangs between casts: the worm stays just clear of the water. */
+/** Where that ring hangs between casts: the bait stays just clear of the water. */
 export const LURE_HANG = CONFIG.WATER_TOP - 54;

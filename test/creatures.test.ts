@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { PHANTOM, SPECIES, ROD_COSMETICS } from "../src/config";
+import { PHANTOM, SPECIES, ROD_COSMETICS, BAITS } from "../src/config";
 import { MAN_PICTURES, RODS, TACKLE_PICTURES } from "../src/outfits";
 import { ART } from "../src/three/art-data";
 import { frameAt, pictureFor, puffScale, turnToward } from "../src/three/sprites";
@@ -63,4 +63,9 @@ test("3D code never draws from the seeded game RNG", () => {
 
 test("every rod in the logbook has its own picture", () => {
   assert.deepEqual([...RODS], ROD_COSMETICS.map((c) => c.id));
+});
+
+test("every bait looks different on the hook", () => {
+  for (const b of BAITS) assert.ok(ART[b.picture], b.name);
+  assert.equal(new Set(BAITS.map((b) => b.picture)).size, BAITS.length);
 });

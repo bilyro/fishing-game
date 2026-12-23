@@ -4,6 +4,7 @@ import {
 } from "three";
 import type { ShaderMaterial } from "three";
 import { ANGLER_IDLE_SWAY_AMP, ANGLER_IDLE_SWAY_RATE, CONFIG, currentRodCosmetic, TREASURE_SINK } from "../config";
+import { currentBait } from "../gear";
 import { state } from "../state";
 import { clamp, lerp, mixHex } from "../util";
 import { getRodTip, LURE_HANG, LURE_RING, ROD_CTRL } from "../rod";
@@ -28,7 +29,7 @@ const FIGHT_LEAN = 0.16;
 const CHEST_SIZE = 62;
 const ROD_LENGTH = 115, ROD_STEPS = 24;          // the rod picture's length: art/tackle.ts
 const REEL_AT = 36;                            // how far up the rod the reel hangs
-const WORM_SIZE = 1.3;
+const BAIT_SIZE = 1.3;
 
 function buildDock(): BufferGeometry {
   const b = new GeoBuilder(), rnd = makeRandom(3);
@@ -72,8 +73,8 @@ export class DockScene {
   private float: Mesh;
   private rod = new Ribbon(ROD_STEPS);
   private reel = new Sprite(true);
-  private worm = new Sprite(false);
-  private wormTilt = 0;
+  private bait = new Sprite(false);
+  private baitTilt = 0;
   private lamp: Mesh;
   private lampGlow: Mesh<PlaneGeometry, ShaderMaterial>;
 
@@ -91,7 +92,7 @@ export class DockScene {
     this.lamp.position.set(lx, ly, lz); this.lampGlow.position.set(lx, ly, lz);
     this.lampGlow.material.uniforms.uColor!.value.set("#ff9c3a");
     this.lampGlow.renderOrder = 15;
-    this.group.add(dock, this.anglerShadow, this.angler.mesh, this.seat.mesh, this.chest.mesh, this.rod.mesh, this.reel.mesh, this.float, this.worm.mesh, this.lamp, this.lampGlow);
+    this.group.add(dock, this.anglerShadow, this.angler.mesh, this.seat.mesh, this.chest.mesh, this.rod.mesh, this.reel.mesh, this.float, this.bait.mesh, this.lamp, this.lampGlow);
   }
 
   update(dn: number): void {
@@ -116,12 +117,13 @@ export class DockScene {
     this.float.position.set(toWorldX(h.x), 8 - (biting ? Math.sin(t * 30) * 6 : Math.sin(t * 2.2) * 2), 0);
     this.float.rotation.set(0, 0, biting ? Math.sin(t * 21) * 0.35 : Math.sin(t * 1.6) * 0.12);
     const idle = state.phase === "ready" || state.phase === "shop" || state.phase === "over";
-    // The worm hangs by its hook's ring, trails behind when it is moved and jumps when jigged.
+    // The bait hangs by its hook's ring, trails behind when it is moved and jumps when jigged.
     const drag = state.phase !== "waiting" ? 0 : clamp((h.x - h.targetX) * 0.012, -0.45, 0.45), jig = h.jigT > 0 ? Math.sin(t * 26) * 0.3 : 0;
-    this.wormTilt = lerp(this.wormTilt, drag, 0.15);
-    this.worm.place("worm", frameAt(t * (h.jigT > 0 ? 16 : 4), ART.worm!.n), toWorldX(idle ? CONFIG.ROD_X + 3 : h.x), toWorldY(idle ? LURE_HANG : h.y - LURE_RING), 0,
-                    WORM_SIZE, idle || state.phase === "aiming" ? -1 : 1, this.wormTilt + jig + Math.sin(t * 1.4) * 0.09);
-    if (h.fish) this.worm.mesh.visible = false;          // swallowed
+    this.baitTilt = lerp(this.baitTilt, drag, 0.15);
+    const bait = currentBait().picture, pace = bait === "spinner" ? 9 : 4;
+    this.bait.place(bait, frameAt(t * (h.jigT > 0 ? 16 : pace), ART[bait]!.n), toWorldX(idle ? CONFIG.ROD_X + 3 : h.x), toWorldY(idle ? LURE_HANG : h.y - LURE_RING), 0,
+                    BAIT_SIZE, idle || state.phase === "aiming" ? -1 : 1, this.baitTilt + jig + Math.sin(t * 1.4) * 0.09);
+    if (h.fish) this.bait.mesh.visible = false;          // swallowed
     const sunk = state.round.chest;
     this.chest.mesh.visible = false;
     if (sunk) this.chest.place("chest", 0, toWorldX(sunk.x), toWorldY(chestY(sunk.t)), 0, CHEST_SIZE, 1, sunk.t < TREASURE_SINK ? Math.sin(sunk.t * 4) * 0.16 : 0);

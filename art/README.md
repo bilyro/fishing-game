@@ -20,7 +20,7 @@ playing never do.
 - `sharks.ts`: helpers the sharks share.
 - `fisherman.ts` draws him from the hips up in every hat and coat from
   `src/outfits.ts`, as `man_<hat>_<coat>`. `seat` is his legs and the tackle box.
-- `tackle.ts` is the worm, and a rod and reel for every entry of `RODS` in
+- `tackle.ts` is the four baits (`picture` in `BAITS`, `src/config.ts`), and a rod and reel for every entry of `RODS` in
   `src/outfits.ts`. The rod is drawn straight; the game bends it.
 - `chest.ts` is the treasure chest, shut and open.
 - `puffer_big` is the pufferfish blown up.
