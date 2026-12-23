@@ -36,3 +36,16 @@ export function nextInDirection(rects: readonly Rect[], from: number, dx: number
 export const pageCount = (items: number, perPage: number): number => Math.max(1, Math.ceil(items / perPage));
 export const pageOf = <T>(items: readonly T[], page: number, perPage: number): T[] =>
   items.slice(page * perPage, (page + 1) * perPage);
+
+/* The tank. Swimmers share lanes: everyone in a lane goes the same way at the
+   same speed, evenly spaced, leaving at one side and coming back at the other,
+   so nobody ever swims over anybody else. `w` and `h` are the most room each may fill. */
+const TANK_PAD = 65, LANE_SPEED = [15, -21, 12, -18] as const;
+
+export function swimmer(i: number, n: number, time: number, tankW: number, tankH: number): Rect & { dir: 1 | -1 } {
+  const lanes = n > 12 ? 4 : 3, lane = i % lanes, inLane = Math.ceil((n - lane) / lanes), speed = LANE_SPEED[lane]!;
+  const loop = tankW + TANK_PAD * 2, gap = loop / inLane, laneH = tankH / lanes;
+  const along = (Math.floor(i / lanes) * gap + lane * 290 + 180 + time * speed) % loop;
+  return { x: (along + loop) % loop - TANK_PAD, y: (lane + 0.5) * laneH + Math.sin(time * 0.6 + i * 2.4) * 3,
+           w: Math.min(TANK_PAD * 2, gap - 10), h: laneH - 8, dir: speed > 0 ? 1 : -1 };
+}

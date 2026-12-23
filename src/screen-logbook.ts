@@ -3,7 +3,7 @@ import { C, box, card, meter, icon, label, row, paragraph, word, sign, button, t
 import type { Bit } from "./ui";
 import type { IconName } from "./ui-icons";
 import { sheetFrame, onSheet, tabs } from "./screen-menus";
-import { pageCount, pageOf } from "./ui-layout";
+import { pageCount, pageOf, swimmer } from "./ui-layout";
 import { SPECIES, ACHIEVEMENTS, ROD_COSMETICS, fmtKg } from "./config";
 import { state, openLog } from "./state";
 import { achievedCount } from "./achievements";
@@ -56,8 +56,7 @@ function drawFish(): void {
   });
 }
 
-/* Everything you have landed, drifting about. Each keeps to its own depth and
-   its own slow time, so they never move together. */
+/* Everything you have landed, drifting about without ever overlapping. */
 function drawTank(): void {
   const list = BY_VALUE.filter(caught), x = 80, y = 128, w = 772, h = 272;
   ctx.save(); roundRect(x, y, w, h, 16); ctx.clip();
@@ -77,12 +76,18 @@ function drawTank(): void {
     label("Nothing swims here yet", x + w / 2, y + 116, 20, C.white, "center");
     label("Land a fish and it moves in.", x + w / 2, y + 144, 15, C.soft, "center", 0, 600);
   }
-  const small = list.length > 16 ? 0.72 : 1;
-  list.forEach((sp, i) => {
-    const size = Math.min(130, Math.max(54, sp.length * 0.75)) * small, phase = i * 2.399, t = state.time * (0.06 + sp.speed * 0.0008) + phase;
-    const lane = sp.shape === "crab" || sp.junk ? 0.93 : 0.12 + ((i * 0.618) % 1) * 0.66;
-    creature(sp, x + w / 2 + Math.sin(t) * (w / 2 - size / 2 - 10), y + h * lane + Math.sin(t * 0.6 + phase) * 7, size, size * 0.8,
-             { dir: Math.cos(t) >= 0 ? 1 : -1, phase: state.time * 2 + i });
+  const onSand = (sp: Species): boolean => sp.shape === "crab" || !!sp.junk;
+  const size = (sp: Species): number => Math.min(130, Math.max(54, sp.length * 0.75));
+  const swimmers = list.filter((sp) => !onSand(sp)), sand = list.filter(onSand);
+  swimmers.forEach((sp, i) => {
+    const s = swimmer(i, swimmers.length, state.time, w, h - 50);
+    creature(sp, x + s.x, y + 4 + s.y, Math.min(size(sp), s.w), Math.min(size(sp) * 0.8, s.h), { dir: s.dir, phase: state.time * 2 + i });
+  });
+  // On the sand each has its own patch: crabs wander in theirs, junk lies still.
+  sand.forEach((sp, i) => {
+    const patch = w / sand.length, wide = Math.min(size(sp), patch - 8, 60), t = state.time * 0.2 + i * 2.4;
+    const roam = sp.junk ? 0 : Math.sin(t) * Math.min(120, (patch - wide - 8) / 2);
+    creature(sp, x + patch * (i + 0.5) + roam, y + h - 22, wide, 40, { dir: Math.cos(t) >= 0 ? 1 : -1, phase: state.time * 2 + i });
   });
   ctx.restore();
 }

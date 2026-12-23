@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fitUi, nextInDirection, pageCount, pageOf, UI_MIN_H, UI_MIN_W } from "../src/ui-layout";
+import { fitUi, nextInDirection, pageCount, pageOf, swimmer, UI_MIN_H, UI_MIN_W } from "../src/ui-layout";
 import { ACHIEVEMENTS, SPECIES, blankStats } from "../src/config";
 
 test("menus always have room, on any screen shape", () => {
@@ -41,4 +41,12 @@ test("one part of a set is not enough for its award", () => {
   const s = blankStats(); s.species.crab = { count: 3, heaviest: 1, kg: 1 };
   const a = ACHIEVEMENTS.find((x) => x.id === "crabs")!;
   assert.equal(a.test(s), false); assert.deepEqual(a.goal!(s), [1, 2]);
+});
+
+test("fish in the tank never overlap, however many there are", () => {
+  for (let n = 1; n <= 40; n++) for (let t = 0; t < 300; t += 7.3) {
+    const all = Array.from({ length: n }, (_, i) => swimmer(i, n, t, 772, 222));
+    all.forEach((a, i) => all.slice(i + 1).forEach((b) => assert.ok(
+      Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2, `${n} fish at ${t}`)));
+  }
 });

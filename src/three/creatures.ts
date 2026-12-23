@@ -17,6 +17,7 @@ import { ART } from "./art-data";
 const SIZE = 1.15;
 export const BACK = -150;            // how far behind the plane a creature may drift
 const FRONT = 30;
+const BEHIND_CATCH = -12;             // the nearest any other fish comes while one is on the line
 const FRONTAL = new Set(["crab", "seastar", "jelly", "boxjelly"])   // drawn from the front, so they never turn round;
 const LEVEL = new Set(["crab", "jelly", "boot", "can"]);
 
@@ -32,12 +33,13 @@ export class Creatures {
 
   update(dt: number, eyeX: number, eyeY: number): void {
     for (const b of this.live.values()) b.seen = false;
+    const h = state.hook, reeling = state.phase === "reeling";
+    const front = reeling || state.phase === "resolving" ? BEHIND_CATCH : FRONT;
     for (const f of state.fish) {
       const calm = f.mood !== "interested" && f.mood !== "spooked";
-      this.place(f, f, !CONFIG.HIDE_FISH, calm, f.x, f.y, dt, eyeX, eyeY);
+      this.place(f, f, !CONFIG.HIDE_FISH, calm, f.x, f.y, dt, eyeX, eyeY, front);
     }
 
-    const h = state.hook, reeling = state.phase === "reeling";
     if (h.fish && (reeling || state.phase === "biting")) {
       const f = h.fish, shown = reeling || !CONFIG.HIDE_FISH;
       const level = shown && LEVEL.has(f.species.shape);
@@ -76,7 +78,7 @@ export class Creatures {
     return b;
   }
 
-  private place(key: object, f: CreatureDrawable, shown: boolean, roams: boolean, vx: number, vy: number, dt: number, eyeX: number, eyeY: number): void {
+  private place(key: object, f: CreatureDrawable, shown: boolean, roams: boolean, vx: number, vy: number, dt: number, eyeX: number, eyeY: number, front = FRONT): void {
     const b = this.take(key), s = f.species, u = b.art.u, t = state.time;
     b.seen = true;
     const L = creatureLength(s, f.sizeT ?? 0.5), x = toWorldX(vx), y = toWorldY(vy);
@@ -87,6 +89,7 @@ export class Creatures {
       z = Math.max(z, Math.min(0, backLimit(y - L * 0.16, BED_Y + 10, eyeY)));
     }
     b.z = b.fresh ? z : lerp(b.z, z, 1 - Math.exp(-dt * (roams ? 1.2 : 4)));
+    b.z = Math.min(b.z, front);        // never shows: a creature looks the same at any depth
 
     const ang = f.angle ?? (f.dir < 0 ? Math.PI : 0), left = Math.cos(ang) < 0;
     const frontal = shown && FRONTAL.has(s.id), level = shown && LEVEL.has(s.shape);

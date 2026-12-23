@@ -164,8 +164,8 @@ function drawStrike(): void {
 /* -------------------------------- FIGHT ---------------------------------- */
 
 const FIGHT_W = 132, FIGHT_H = 276;
-/** Just past the end of the dock, so the fisherman is never covered. */
-const fightX = (): number => lakeToUi(330, 0).x;
+/** Past the end of the dock and the rod tip, so neither is ever covered. */
+const fightX = (): number => lakeToUi(362, 0).x;
 
 /* Green against orange is hard to tell apart for some, so the colour-blind
    setting moves this panel onto blue and magenta. */
