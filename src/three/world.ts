@@ -9,10 +9,11 @@ import type { Stops } from "../palette";
 import { skyBody } from "../palette";
 import { BED_Y, EYE_Z, placeOnRay, toWorldX, toWorldY } from "./projection";
 import { GeoBuilder, fromTriangles, makeRandom } from "./geo";
+import { Horizon } from "./horizon";
 import { WATER_GLSL, glowMaterial, shared } from "./materials";
 
 /* -------------------------------- WORLD ----------------------------------
-   Sky, sun and moon, clouds, mountains, the water surface, the murky backdrop
+   Sky, sun and moon, clouds, the far shore, the water surface, the murky backdrop
    behind the lake, light shafts, rain and the lights.                      */
 
 export const FRONT_Z = 90;             // where the lake is cut open toward the viewer
@@ -58,7 +59,7 @@ export class World {
   private halo: Mesh;
   private bodyMat = new MeshBasicMaterial({ color: "#fff" });
   private haloMat: ShaderMaterial;
-  private hills: Mesh[] = [];
+  private horizon: Horizon;
   private clouds: { mesh: Mesh; x: number; y: number; speed: number }[] = [];
   private cloudMat = new MeshBasicMaterial({ vertexColors: true });
 
@@ -110,7 +111,8 @@ export class World {
     this.haloMat = glowMaterial();
     this.halo = new Mesh(new PlaneGeometry(1500, 1500), this.haloMat);
 
-    this.buildHills(rnd);
+    this.horizon = new Horizon(rnd);
+    this.group.add(this.horizon.group);
     this.buildClouds(rnd);
 
     this.surface = new ShaderMaterial({
@@ -193,29 +195,6 @@ export class World {
     this.sun.shadow.normalBias = 2;
   }
 
-  private buildHills(rnd: (a?: number, b?: number) => number): void {
-    const layer = (z: number, minH: number, maxH: number, step: number, body: string, snow: string | null) => {
-      const b = new GeoBuilder();
-      for (let x = -7000; x < 7000; x += step * rnd(0.55, 1)) {
-        const h = rnd(minH, maxH), r = h * rnd(0.85, 1.25), sides = 6, peak: [number, number, number] = [x, h, z];
-        const ring = Array.from({ length: sides }, (_, k) => {
-          const a = (k / sides) * Math.PI * 2 + rnd(-0.2, 0.2);
-          return [x + Math.cos(a) * r, -30, z + Math.sin(a) * r * 0.6] as [number, number, number];
-        });
-        const mid = ring.map((p) => [lerp(p[0], x, 0.55) + rnd(-20, 20), h * rnd(0.5, 0.66), lerp(p[2], z, 0.55)] as [number, number, number]);
-        for (let k = 0; k < sides; k++) {
-          const n = (k + 1) % sides;
-          b.fan([ring[k]!, mid[k]!, mid[n]!, ring[n]!], body);
-          b.fan([mid[k]!, peak, mid[n]!], snow && h > (minH + maxH) / 2 ? snow : body);
-        }
-      }
-      const m = new Mesh(b.build(), hillMaterial());
-      this.hills.push(m); this.group.add(m);
-    };
-    layer(-4000, 210, 520, 430, "#8193b8", "#e9f0fa");
-    layer(-3300, 70, 215, 270, "#4f6f78", null);
-  }
-
   private buildClouds(rnd: (a?: number, b?: number) => number): void {
     for (let i = 0; i < 5; i++) {
       const b = new GeoBuilder(), n = 5;
@@ -267,32 +246,15 @@ export class World {
     this.rain.uniforms.uAlpha!.value = 0.38 * storm;
     this.rainMesh.visible = storm > 0.01;
 
-    const haze = new Color(sky.bottom), tint = new Color("#ffffff").multiplyScalar(lerp(0.16, 1, dn));
-    this.hills.forEach((m, i) => {
-      const mat = m.material as ShaderMaterial;
-      mat.uniforms.uHaze!.value.copy(haze); mat.uniforms.uMix!.value = i === 0 ? 0.5 : 0.22;
-      mat.uniforms.uTint!.value.copy(tint);
-    });
-    this.cloudMat.color.set(sky.bottom).lerp(new Color("#ffffff"), 0.45).multiplyScalar(lerp(0.4, 1, dn) * (1 - storm * 0.45));
+    this.horizon.update(state.location, new Color(sky.bottom), dn, state.time);
+    // The channel's clouds hang dark and heavy.
+    this.cloudMat.color.set(sky.bottom).lerp(new Color("#ffffff"), state.location === "channel" ? 0.05 : 0.45).multiplyScalar(lerp(0.4, 1, dn) * (1 - storm * 0.45));
     for (const c of this.clouds) {
       c.mesh.position.set(((c.x + state.time * c.speed + 4200) % 8400) - 4200, c.y, -3700 - c.y * 0.4);
     }
   }
 
   setDecor(on: boolean): void { this.shaftGroup.visible = on; }
-}
-
-function hillMaterial(): ShaderMaterial {
-  return new ShaderMaterial({
-    uniforms: { uHaze: { value: new Color() }, uTint: { value: new Color() }, uMix: { value: 0.4 } }, side: DoubleSide,
-    vertexShader: "attribute vec3 color; varying vec3 vC; varying vec3 vW; void main() { vC = color; vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `varying vec3 vC, vW; uniform vec3 uHaze, uTint; uniform float uMix;
-      void main() { vec3 n = normalize(cross(dFdx(vW), dFdy(vW))); if (n.z < 0.0) n = -n;
-        float l = 0.55 + 0.6 * clamp(dot(n, normalize(vec3(-0.6, 0.55, 0.5))), 0.0, 1.0);
-        gl_FragColor = vec4(mix(vC * uTint * l, uHaze, clamp(uMix + 0.35 * (1.0 - clamp(vW.y / 300.0, 0.0, 1.0)), 0.0, 1.0)), 1.0);
-        #include <colorspace_fragment>
-      }`
-  });
 }
 
 export const bedHeight = (x: number, z: number): number =>

@@ -7,11 +7,12 @@ import { pauseRound, resumeRound, update } from "./update";
 import { moveFocus, pressFocus, resizeUi, tap, ui } from "./ui";
 import { LOG_TABS } from "./screen-logbook";
 import { SHOP_TABS } from "./screen-shop";
-import { ensureAudio, audio } from "./audio";
+import { ensureAudio, updateAudio, audio } from "./audio";
 import { loadSave, persist } from "./storage";
 import { pickSessionChallenges } from "./achievements";
 import { stockLake } from "./spawn";
 import { leaveTreasure } from "./bonus";
+import { endGuide } from "./guide";
 import { render } from "./render";
 import { App } from "@capacitor/app";
 
@@ -151,6 +152,7 @@ window.addEventListener("keydown", (e) => {
   }
   else if (e.code === "KeyC" && (onTitle || state.settingsOpen || (state.phase === "paused" && !state.logOpen))) state.settingsOpen = !state.settingsOpen;
   else if (e.code === "KeyM") audio.muted = !audio.muted;
+  else if (e.code === "KeyX" && !menuOpen()) endGuide();   // skips the guided round
   else if (e.code === "KeyH" || e.code === "Slash") toggleLog("howto");
   else if (e.code === "KeyL") toggleLog("creatures");
   else if (e.code === "KeyQ") stepTab(-1);
@@ -222,6 +224,7 @@ function frame(now: number): void {
   try {
     if (stageReady() && !stageLost()) update(dt);
     render();
+    updateAudio();
   } catch (err) {
     // A single bad frame must not permanently freeze the render loop (input
     // would keep registering but nothing would ever draw again) — log and
@@ -266,6 +269,10 @@ loadSave().then((save) => {
   state.settings = save.settings;
   state.rodCosmetic = save.rodCosmetic;
   state.wardrobe = save.wardrobe;
+  state.pets = save.pets;
+  state.daily = save.daily;
+  state.trophies = save.trophies;
+  state.guided = save.guided;
 
   // Opening the page starts a new session. Register it straight away, so even a
   // visit where nothing is caught is recorded and the save is known to be writable.

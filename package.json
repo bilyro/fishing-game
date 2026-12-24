@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@capacitor/app": "^8.1.1",
+    "@capacitor/haptics": "^8.0.3",
     "@capacitor/preferences": "^8.0.1",
     "three": "^0.188.0"
   }

@@ -2,12 +2,16 @@ import { ctx } from "./render-scene";
 import { C, ui, at, cover, box, panel, card, icon, label, lakeLabel, row, pill, word, sign, button, goButton, tappable, creature, picture } from "./ui";
 import type { Bit } from "./ui";
 import type { IconName } from "./ui-icons";
-import { SPECIES, TITLE_ENTER_DURATION, COIN_FLY_DURATION, fmtKg } from "./config";
+import { speciesById, DAILY_REWARD, TITLE_ENTER_DURATION, COIN_FLY_DURATION, fmtKg } from "./config";
 import { state, setPhase, openLog, nextLocation, HUD_SCALE_STEPS } from "./state";
 import { startRound, resumeRound, quitRound } from "./update";
+import { dailyNow } from "./daily";
+import { goalList } from "./render-hud";
 import { leaveTreasure, openChest } from "./bonus";
 import { persist, storageOK } from "./storage";
+import { audio } from "./audio";
 import { clamp, lerp } from "./util";
+import type { Rect } from "./ui-layout";
 import type { CatchRecord, HudScale, Location } from "./types";
 
 /* ------------------------ TITLE, ROUND OVER, PAUSE, OPTIONS ---------------
@@ -16,7 +20,7 @@ import type { CatchRecord, HudScale, Location } from "./types";
 
 export function onSheet(draw: () => void): void { at((ui.W - 932) / 2, (ui.H - 430) / 2, draw); }
 
-export const coinPill = (coins = state.coins): void => { pill([sign("coin", 23), word(String(coins), 18)], ui.W - 12, 14, 36, "right"); };
+export const coinPill = (coins = state.coins): Rect => pill([sign("coin", 23), word(String(coins), 18)], ui.W - 12, 14, 36, "right");
 
 /** The dimmed lake, a way back, a title and the panel shared by the shop, logbook and options. */
 export function sheetFrame(title: string, back: () => void, badge: Bit[]): void {
@@ -58,7 +62,7 @@ export function drawTitle(): void {
   ctx.save(); ctx.globalAlpha = enter;
   at((ui.W - 932) / 2, (ui.H - 430) / 2 - (1 - enter) * 16, () => {
     const x = 521;
-    ctx.save(); ctx.shadowColor = "rgba(4, 16, 30, 0.5)"; ctx.shadowBlur = 14 * ui.scale; ctx.shadowOffsetY = 4 * ui.scale;
+    ctx.save(); ctx.shadowColor = "rgba(4, 16, 30, 0.85)"; ctx.shadowBlur = 20 * ui.scale; ctx.shadowOffsetY = 4 * ui.scale;
     label("Dockside", x + 150, 84, 72, C.white, "center");
     ctx.restore();
     goButton("play", x, 136, 300, 70, [sign("play", 32, C.ink), word("PLAY", 32, C.ink)], startRound);
@@ -72,10 +76,23 @@ export function drawTitle(): void {
       button(id, bx, 294, 96, 62, [], act);
       icon(ic, bx + 48, 316, 25); label(name, bx + 48, 341, 12.5, C.white, "center");
     });
-    if (state.best > 0) lakeLabel("BEST " + state.best, x + 150, 382, 16, C.coin);
+    drawDaily(x, 364);
   });
-  coinPill();
+  const coins = coinPill();
+  if (state.best > 0) pill([word("BEST", 12, C.dim), word(String(state.best), 17, C.coin)], coins.x - 8, 14, 36, "right");
   ctx.restore();
+}
+
+/** The goal of the day: what, how far, and what it pays. */
+function drawDaily(x: number, y: number): void {
+  const d = dailyNow();
+  if (d.done) box(x, y, 300, 52, C.panel, 16, C.green, 1.5); else box(x, y, 300, 52, C.panel, 16, "rgba(255,255,255,0.2)");
+  icon(d.done ? "check" : "ring", x + 28, y + 26, 25, d.done ? C.green : C.gold);
+  label(d.done ? "DAILY GOAL DONE" : "DAILY GOAL", x + 50, y + 16, 11, d.done ? C.green : C.dim);
+  label(d.done ? "New goal tomorrow" : d.goal.text, x + 50, y + 35, 15, C.white, "left", 184);
+  if (d.done) return;
+  row([sign("coin", 18), word("+" + DAILY_REWARD, 15, C.coin)], x + 286, d.goal.target > 1 ? y + 17 : y + 26, "right", 5);
+  if (d.goal.target > 1) label(d.got + " / " + d.goal.target, x + 286, y + 37, 12, C.soft, "right");
 }
 
 /* ------------------------------- ROUND OVER ------------------------------ */
@@ -107,7 +124,7 @@ export function drawRoundOver(): void {
     cell(1, state.round.bonus ? "COINS, WITH " + state.round.bonus + " BONUS" : "COINS", [sign("coin", 20), word("+" + paid, 20, C.coin)]);
     cell(2, "ALL-TIME BEST", [word(String(state.best), 20)]);
     card(210, 246, 512, 68);
-    const sp = best && SPECIES.find((s) => s.id === best.speciesId);
+    const sp = best && speciesById(best.speciesId);
     if (best && sp) {
       creature(sp, 292, 280, 120, 54, { phase: state.time * 4 });
       label("BEST CATCH", 372, 268, 11.5, C.dim); label(sp.name, 372, 289, 18, C.white, "left", 210);
@@ -158,14 +175,17 @@ function goldGlow(x: number, y: number): void {
 export function drawPause(): void {
   if (state.phase !== "paused") return;
   cover();
-  onSheet(() => {
+  // On a narrower screen the menu moves over, so the goals fit beside it.
+  const right = Math.min(904, (932 + ui.W) / 2 - 12), aside = state.guide || right > 890 ? 0 : 72;
+  at(-aside, 0, () => onSheet(() => {
     panel(306, 44, 320, 342);
     label("PAUSED", 466, 80, 30, C.white, "center");
     goButton("resume", 330, 112, 272, 58, [sign("play", 24, C.ink), word("KEEP FISHING", 22, C.ink)], resumeRound);
     button("howto", 330, 182, 272, 52, [sign("question", 22), word("HOW TO PLAY", 16)], () => openLog("howto"));
     button("options", 330, 244, 272, 52, [sign("cog", 22), word("OPTIONS", 16)], () => { state.settingsOpen = true; });
     button("end", 330, 306, 272, 52, [sign("home", 22), word("END ROUND", 16)], quitRound);
-  });
+    if (!state.guide) goalList(right + aside, 112, 1);     // the round's goals, beside the menu
+  }));
 }
 
 /* -------------------------------- OPTIONS -------------------------------- */
@@ -177,27 +197,30 @@ export function drawOptions(): void {
   const s = state.settings;
   sheetFrame("OPTIONS", () => { state.settingsOpen = false; },
     storageOK ? [sign("check", 18, C.green), word("Saved", 14, C.dim)] : [word("Can't save here", 14, C.red)]);
+  // Two columns of three: sound and touch on the left, what you see on the right.
   onSheet(() => {
-    const line = (i: number, name: string, about: string): number => {
-      const y = 82 + i * 82;
-      card(80, y, 772, 72); label(name, 100, y + 25, 18); label(about, 100, y + 48, 13, C.dim, "left", 0, 600);
-      return y;
+    const at2 = (col: number, i: number, name: string, about: string, nameY: number): [number, number] => {
+      const x = 80 + col * 390, y = 80 + i * 110;
+      card(x, y, 382, 104); label(name, x + 18, y + nameY, 18); label(about, x + 18, y + nameY + 22, 13, C.dim, "left", 270, 600);
+      return [x, y];
     };
-    const toggle = (i: number, id: string, name: string, about: string, on: boolean, flip: () => void): void => {
-      const y = line(i, name, about);
-      box(766, y + 18, 66, 36, on ? "#5fd36a" : C.faint, 18);
-      box(on ? 800 : 770, y + 22, 28, 28, C.white, 14);
-      tappable(id, 80, y, 772, 72, () => { flip(); persist(); });
+    const toggle = (col: number, i: number, id: string, name: string, about: string, on: boolean, flip: () => void): void => {
+      const [x, y] = at2(col, i, name, about, 41);
+      box(x + 298, y + 34, 66, 36, on ? "#5fd36a" : C.faint, 18);
+      box(x + (on ? 332 : 302), y + 38, 28, 28, C.white, 14);
+      tappable(id, x, y, 382, 104, () => { flip(); persist(); });
     };
-    toggle(0, "music", "Music", "Sound effects still play when this is off", !s.muteMusic, () => { s.muteMusic = !s.muteMusic; });
-    const y = line(1, "Text size", "Score, timer and hints");
+    toggle(0, 0, "sound", "Sound", "Everything you hear", !audio.muted, () => { audio.muted = !audio.muted; });
+    toggle(0, 1, "music", "Music", "Effects still play when this is off", !s.muteMusic, () => { s.muteMusic = !s.muteMusic; });
+    toggle(0, 2, "vibration", "Vibration", "Buzz on bites and catches", !s.noVibration, () => { s.noVibration = !s.noVibration; });
+    const [sx, sy] = at2(1, 0, "Text size", "Score, timer and hints", 22);
     HUD_SCALE_STEPS.forEach((k, i) => {
-      const x = 574 + i * 88, on = s.hudScale === k;
-      if (on) card(x, y + 17, 82, 38, true); else box(x, y + 17, 82, 38, C.card, 14);
-      label(SIZE_NAMES[k], x + 41, y + 36, 14, on ? C.gold : C.white, "center");
-      tappable("size-" + i, x, y + 17, 82, 38, () => { s.hudScale = k; persist(); });
+      const x = sx + 18 + i * 117, y = sy + 54, on = s.hudScale === k;
+      if (on) card(x, y, 112, 44, true); else box(x, y, 112, 44, C.card, 14);
+      label(SIZE_NAMES[k], x + 56, y + 22, 14, on ? C.gold : C.white, "center");
+      tappable("size-" + i, x, y, 112, 44, () => { s.hudScale = k; persist(); });
     });
-    toggle(2, "camera", "Calmer camera", "Less shaking when a big fish pulls", s.reduceShake, () => { s.reduceShake = !s.reduceShake; });
-    toggle(3, "colours", "Colour-blind colours", "Easier to tell apart", s.colorblind, () => { s.colorblind = !s.colorblind; });
+    toggle(1, 1, "camera", "Calmer camera", "Less shaking when a fish pulls", s.reduceShake, () => { s.reduceShake = !s.reduceShake; });
+    toggle(1, 2, "colours", "Colour-blind colours", "Easier to tell apart", s.colorblind, () => { s.colorblind = !s.colorblind; });
   });
 }

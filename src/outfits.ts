@@ -27,3 +27,15 @@ export const MAN_PICTURES: readonly string[] = HATS.flatMap((h) => COATS.map((c)
 /** Every rod has a picture of itself and of its reel: one for each ROD_COSMETICS entry. */
 export const RODS: readonly string[] = ["classic", "predator", "gilded", "abyssal", "crimson", "leviathan"];
 export const TACKLE_PICTURES: readonly string[] = [...RODS.flatMap((r) => ["rod_" + r, "reel_" + r]), "worm", "fly", "shrimp", "spinner"];
+
+/** Animals to keep on the dock, only for looks. art/pets.ts draws each as "pet_<id>". */
+export const PETS: readonly Outfit[] = [
+  { id: "cat", name: "Ginger Cat", cost: 500 },
+  { id: "dog", name: "Brown Dog", cost: 500 },
+  { id: "duck", name: "White Duck", cost: 2000 },
+  { id: "penguin", name: "Penguin", cost: 8000 }
+];
+export const PET_PICTURES: readonly string[] = PETS.map((p) => "pet_" + p.id);
+
+/** Things standing on the dock and in the places: art/props.ts. */
+export const PROP_PICTURES: readonly string[] = ["prop_tacklebox", "prop_bucket", "prop_lamp", "prop_lantern", "prop_lifering"];

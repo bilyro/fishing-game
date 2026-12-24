@@ -1,6 +1,5 @@
 import { CONFIG, ACHIEVEMENTS, CHALLENGES } from "./config";
 import { state } from "./state";
-import { sfxLand } from "./audio";
 import { persist } from "./storage";
 import { rng } from "./util";
 import type { SpeciesRecord } from "./types";
@@ -11,7 +10,7 @@ import type { SpeciesRecord } from "./types";
    only ever toast while challenges also pay out immediately — see each
    function's comment below. Lives in its own module because it is the one
    place that needs config.ts's static definitions AND state.ts's live state
-   AND audio.ts/storage.ts side effects all at once. */
+   AND storage.ts side effects all at once. */
 
 export function speciesStat(id: string): SpeciesRecord {
   const st = state.stats.species;
@@ -30,7 +29,6 @@ export function checkAchievements(): void {
     if (!ok) continue;
     state.achieved[a.id] = true;
     state.unlockQueue.push({ a: a, t: 0 });
-    sfxLand();
   }
 }
 
@@ -66,6 +64,5 @@ export function checkSessionChallenges(): void {
       a: { name: "Challenge complete", desc: c.text + "  →  +" + CONFIG.CHALLENGE_REWARD + " coins" },
       t: 0
     });
-    sfxLand();
   }
 }

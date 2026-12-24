@@ -41,7 +41,7 @@ Losing a fish or landing junk resets it.
 
 ## What's down there
 
-Fourteen creatures plus two kinds of junk. Every catch is **weighed**: the weight
+More than thirty creatures plus two kinds of junk. Every catch is **weighed**: the weight
 is rolled per fish inside its species' range, biased toward the light end, and it
 drives everything — a heavier fish is drawn bigger, fights harder on every axis,
 and pays more, because points are `weight × the species' rate`. Two Blue Marlin
@@ -91,7 +91,16 @@ to around 97%.
   Lower the lure onto it, then pick one of three. The clock stops while you
   choose, and it is always free: nothing in the game is ever bet or lost.
 
-Both are paid with the round's coins but never count toward your score or records.
+- **Daily goal.** One small goal a day, worth 150 coins. Missing a day costs nothing.
+
+None of these count toward your score or records.
+
+## The giants
+
+Each place has one: **Old Whiskers** at the Dock, **Big Bruno** at the Reef and
+**The Sea Serpent** in the Deep Channel. One swims by in about a fifth of all rounds.
+The fight has three parts, with a run between them, and the clock stops for it.
+Landing one pays a coin prize at once and puts it on the trophy board on the dock.
 
 ## The tackle shop
 
@@ -124,16 +133,16 @@ handles it by itself. Three levels each, at 300 / 700 / 1400.
 | Iron Grip | your line about to snap | catches it 3× a round; strain drops back to 55% and holds for 2s |
 | Power Haul | an unbroken run inside the green zone | up to +45% reel speed, building over 2.5s and lost the moment you slip out |
 
-The shop has five pages: **Gear**, **Skills**, **Bait** (free, pick one per trip),
-**Places** (the Reef and the Deep Channel) and **Clothes** (hats and coats for the
-fisherman, only for looks). Tap a card to buy it; a gold edge
+The shop has six pages: **Gear**, **Skills**, **Bait** (free, pick one per trip),
+**Places** (the Reef and the Deep Channel), **Clothes** (hats and coats for the
+fisherman, only for looks) and **Pets** (an animal to keep on the dock). Tap a card to buy it; a gold edge
 marks the cheapest thing you can pay for now. **GO FISHING** starts a round.
 
 Open it from the title screen (or press `S`), or from the end of a round, where
 **AGAIN** skips it. You do not
 have to finish a round to spend what you already have.
 
-Your coins, gear, skills, clothes, records, logbook and achievements are saved to
+Your coins, gear, skills, clothes, pets, trophies, records, logbook and achievements are saved to
 `localStorage` **the moment they change** — after every catch, every loss and
 every unlock, not just at the end of a round — and again when the page is hidden
 or closed. Close the tab mid-fight and you keep everything you had landed.
@@ -152,7 +161,8 @@ Press `L` any time. It keeps a lifetime record across every session:
 - **Tank** — everything you have landed, swimming about.
 - **Records** (last page of Awards) — heaviest catch ever, total weight landed, best round, best combo,
   and how much junk you have hauled up.
-- **31 awards**, each with a bar showing how close you are, from *First Blood* to *Bigger Boat* (land a Great White),
+- **The giants** (first page of Awards) — the heaviest of each you have landed.
+- **31 awards**, each with a bar showing how close you are, from *First Catch* to *Bigger Boat* (land a Great White),
   *Collector* (one of every creature) and *A Tonne of Fish* (1000 kg all told).
   They read the stats and nothing else, so they can never disagree with the
   logbook they sit next to. Unlocking one mid-round pops a toast.
@@ -168,7 +178,8 @@ Everything worth changing lives near the top of `src/config.ts`:
   `zoneWidth`, `zoneSpeed`, `pull`, `grip`, `lungeEvery`.
 - **`src/three/decor.ts`** — what grows on the lakebed at each fishing spot.
 - **`TREASURE_*` / `WANTED_*`** — how often chests come and what they and the wanted fish pay.
-- **`src/outfits.ts`** — hats, coats and their prices, and the list of rods.
+- **`BOSS_*`** — the giants: how often they come, how they fight and what they pay.
+- **`src/outfits.ts`** — pets, hats, coats and their prices, and the list of rods.
 - **`art/`** — the drawing of every creature, the fisherman and the chest (see `art/README.md`).
 - **`src/palette.ts`** — sky and water colours by time of day, season, weather and spot.
 - **`UPGRADES` / `UPGRADE_COSTS`** — passive gear.
@@ -185,7 +196,7 @@ Set `CONFIG.SEED` to any non-zero number to replay an identical lake.
 `index.html` and one committed file, `js/game.js`. **Playing** needs nothing
 installed, nothing is downloaded while you play, and there are no image or
 audio files: the lake is built in code, the creatures and the fisherman are
-pixel art packed inside the script, and every sound is a Web Audio oscillator.
+pixel art packed inside the script, and every sound is synthesized with Web Audio.
 
 The page has two canvases, one on top of the other:
 

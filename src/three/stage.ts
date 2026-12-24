@@ -10,8 +10,10 @@ import { shared } from "./materials";
 import { World } from "./world";
 import { Decor } from "./decor";
 import { DockScene } from "./dock";
+import { PetSprite } from "./pets";
 import { Creatures } from "./creatures";
 import { Effects } from "./effects";
+import { Trophies } from "./trophies";
 import { loadSprites } from "./sprites";
 
 /* -------------------------------- STAGE ----------------------------------
@@ -27,8 +29,10 @@ class Stage {
   private world = new World(this.scene);
   private decor = new Decor();
   private dock = new DockScene();
+  private pet = new PetSprite();
   private creatures = new Creatures();
   private effects = new Effects();
+  private trophies = new Trophies();
   private eyeX = 0;
   private eyeY = 105;
   private last = 0;
@@ -39,7 +43,7 @@ class Stage {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
     this.camera.matrixAutoUpdate = true;
-    this.scene.add(this.decor.group, this.dock.group, this.creatures.group, this.effects.group);
+    this.scene.add(this.decor.group, this.dock.group, this.pet.group, this.creatures.group, this.effects.group, this.trophies.group);
     this.applyLevel();
     loadSprites();
   }
@@ -81,8 +85,10 @@ class Stage {
     this.decor.show(state.location);
     this.world.update(dn, skyColors(dn, season), waterColors(dn, season), this.eyeX, this.eyeY, view.scale / ratio);
     this.dock.update(dn);
+    this.pet.update();
     this.creatures.update(dt, this.eyeX, this.eyeY);
     this.effects.update();
+    this.trophies.update();
     this.renderer.render(this.scene, this.camera);
   }
 }

@@ -2,7 +2,9 @@ import { CONFIG, SPECIES, TREASURE_CHANCE, TREASURE_PRIZES, TREASURE_REACH, TREA
 import { state, setPhase } from "./state";
 import { letGo } from "./input";
 import { addBubbles, addPopup, addRipple, addSparkle, addSplash } from "./spawn";
-import { sfxLand } from "./audio";
+import { sfxChestSplash, sfxChestOpen, sfxCoins } from "./audio";
+import { buzzChest } from "./haptics";
+import { dailyChest } from "./daily";
 import { clamp, rand, rng } from "./util";
 import type { Location, Species, Wanted } from "./types";
 
@@ -60,6 +62,7 @@ export function tickChest(dt: number): void {
     r.chest = { x: rand(480, 1030), t: 0 };            // clear of the arrows and the JIG button
     addSplash(r.chest.x, CONFIG.WATER_TOP, 18, 190); addRipple(r.chest.x, CONFIG.WATER_TOP);
     addPopup(r.chest.x, CONFIG.WATER_TOP - 20, "TREASURE!", "#ffd75e");
+    sfxChestSplash();
   }
   const c = r.chest;
   if (!c) return;
@@ -69,14 +72,15 @@ export function tickChest(dt: number): void {
   if (state.phase !== "waiting" || Math.abs(h.x - c.x) > TREASURE_REACH || h.y < CHEST_FOOT - 58) return;
   r.chest = null;
   state.treasure = { prizes: shuffledPrizes(state.location), pick: null, t: 0 };
-  letGo(); sfxLand(); setPhase("treasure");            // not a fishing phase, so the clock waits
+  letGo(); sfxChestOpen(); buzzChest(); setPhase("treasure");            // not a fishing phase, so the clock waits
 }
 
 export function openChest(i: number): void {
   const t = state.treasure;
   if (!t || t.pick !== null) return;
   t.pick = i; t.t = 0; state.round.bonus += t.prizes[i]!;
-  sfxLand();
+  dailyChest();
+  sfxCoins();
 }
 
 /** Back to fishing, once a chest has been picked. */

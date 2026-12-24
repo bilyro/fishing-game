@@ -36,7 +36,8 @@ export const state: GameState = {
   round: {
     timeLeft: CONFIG.ROUND_SECONDS, score: 0, catches: [],
     endPending: false, started: false, combo: 0,
-    bonus: 0, wanted: null, chestIn: null, chest: null
+    bonus: 0, wanted: null, chestIn: null, chest: null,
+    bossAt: null, bossLeft: 0
   },
   skills: {},                    // permanent levels, bought in the shop
   skillUses: {},                 // (retired: skills are passive; kept blank for old saves)
@@ -83,9 +84,15 @@ export const state: GameState = {
   location: "dock",               // fishing spot pick, session-only — starts on the default lake
   // (nextLocation() below cycles this through only what state.unlocks allows)
   fishingMode: "auto",            // day/night pick, session-only — see dayFrac() below
-  settings: { colorblind: false, reduceShake: false, hudScale: 1, muteMusic: false },  // accessibility/audio prefs, persisted — see types.ts
+  settings: { colorblind: false, reduceShake: false, hudScale: 1, muteMusic: false, noVibration: false },  // accessibility/audio prefs, persisted — see types.ts
   rodCosmetic: "classic",         // selected rod/line color, persisted — see ROD_COSMETICS, config.ts
   wardrobe: { owned: {}, hat: HATS[0]!.id, coat: COATS[0]!.id },
+  pets: { owned: {}, out: "" },
+  daily: { day: "", got: 0, done: false },
+  trophies: {},
+  guided: true,                   // boot.ts puts the saved answer here; a new player's is false
+  guide: null,
+  goalsT: 0,
   treasure: null,
   settingsOpen: false             // ⚙ SETTINGS overlay — session-only, never persisted, see types.ts
 };
@@ -101,6 +108,8 @@ export function setPhase(next: Phase): void {
 /** True while a round is under way: the phases that can be paused. */
 export const inRound = (): boolean =>
   !["ready", "shop", "over", "paused", "treasure"].includes(state.phase);
+/** True from the first cast until the round is over, held or not. */
+export const roundOn = (): boolean => inRound() || state.phase === "paused" || state.phase === "treasure";
 /** True while a menu, not the lure, takes the input. */
 export const menuOpen = (): boolean => state.logOpen || state.settingsOpen || !inRound();
 

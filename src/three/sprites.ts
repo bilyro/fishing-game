@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Float32BufferAttribute, LinearFilter, Mesh, MeshLambertMaterial, NoColorSpace, PlaneGeometry, Texture } from "three";
+import { BOSS_IDS } from "../config";
 import { clamp } from "../util";
 import type { AnySpecies } from "../types";
 import { ART } from "./art-data";
@@ -11,8 +12,10 @@ import type { SpriteUniforms } from "./materials";
    art-data.ts. In the lake each is a flat picture standing in the 3D world;
    menus draw the same pictures straight onto the 2D canvas.                */
 
-/** Hidden creatures all wear one shape; big ones get it with finer pixels. */
+/** Hidden creatures all wear one shape; big ones get it with finer pixels. A giant is
+    no secret: it has a shape of its own. */
 const SHADOW = "shadow", SHADOW_BIG = "shadow_big", BIG = 100;
+const GIANTS: readonly string[] = BOSS_IDS;
 const PUFFED = 0.45;                 // past this a pufferfish is drawn blown up
 const SHAPE = "rgba(2, 14, 26, 0.55)";
 
@@ -20,7 +23,7 @@ export const hasArt = (id: string): boolean => id in ART;
 
 /** Which picture shows a creature: its own, or the shared shadow while hidden. */
 export function pictureFor(s: AnySpecies, shown: boolean, puff = 0): string {
-  if (!shown || !hasArt(s.id)) return s.length > BIG ? SHADOW_BIG : SHADOW;
+  if (!hasArt(s.id) || (!shown && !GIANTS.includes(s.id))) return s.length > BIG ? SHADOW_BIG : SHADOW;
   return puff > PUFFED && hasArt(s.id + "_big") ? s.id + "_big" : s.id;
 }
 

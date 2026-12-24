@@ -1,4 +1,5 @@
 import {
+  BOSS_BANNER_SECONDS,
   CONFIG, CHUM_EVERY, CHUM_RADIUS, GRIP_SECONDS, GRIP_RESET, GRIP_SAVES, TROPHY_PCT_PER_LEVEL, JUNK_BITE_POWER, TROPHY_SIZE_THRESHOLD, pointsFor, sizeFactor,
   TURN_RATE_SPOOKED, TURN_RATE_INTERESTED, TURN_RATE_ROAM,
   PITCH_SPOOKED, PITCH_INTERESTED, PITCH_ROAM, PITCH_CRAB, PITCH_JELLY,
@@ -26,12 +27,16 @@ import {
   CATCH_SPLASH_MIN_MULT, CATCH_SPLASH_MAX_MULT, SPARKLE_COUNT,
   JUNK_SPLASH_COUNT, JUNK_SPLASH_POWER
 } from "./config";
+import { bossDepth, bossFightX, bossLeaving, bossOnLine, bossRoam, claimBoss, isBoss, rollBoss, tickBoss, tickBossFight } from "./bosses";
 import { claimWanted, missingWanted, pickWanted, rollChest, tickChest } from "./bonus";
+import { beginGuide, leaveGuide, tickGuide } from "./guide";
+import { dailyCatch, tickGoals } from "./daily";
 import type { Outfit } from "./outfits";
 import { LURE_HANG, LURE_RING } from "./rod";
 import { gear, lvl, skillLevel, skillCost, upgradeCost, haulBonus } from "./gear";
-import { state, setPhase, comboMult, inRound, isStorm } from "./state";
-import { sfxCast, sfxJig, sfxBite, sfxLand, sfxSnap, sfxWhiff, sfxSpook, sfxLunge } from "./audio";
+import { state, setPhase, comboMult, inRound, roundOn, isStorm } from "./state";
+import { sfxCast, sfxSplash, sfxJig, sfxBite, sfxLand, sfxSnap, sfxWhiff, sfxSpook, sfxLunge, sfxBuy, sfxRoundOver } from "./audio";
+import { buzzBite, buzzLand, buzzSnap, buzzStrain } from "./haptics";
 import { persist } from "./storage";
 import { checkAchievements, checkSessionChallenges, speciesStat } from "./achievements";
 import { input, consumePress, consumeRelease, letGo } from "./input";
@@ -64,11 +69,22 @@ export function startRound(): void {
   state.phantomIn = rand(CONFIG.PHANTOM_MIN_GAP, CONFIG.PHANTOM_MAX_GAP);
   r.bonus = 0; r.chest = null; r.chestIn = rollChest();
   state.treasure = null;
+  r.bossAt = rollBoss(); r.bossLeft = 0;
   r.wanted = pickWanted(state.location, r.wanted?.id ?? null);
   resetSkillState();
   state.fish.length = 0;
   stockLake(missingWanted());
+  state.guide = null; state.goalsT = CONFIG.GOALS_SECONDS;
+  if (!state.guided) beginGuide();
   setPhase("aiming");
+}
+
+/** "Play the guide again", offered only between rounds. */
+export function replayGuide(): void {
+  state.logOpen = false;
+  if (roundOn()) return;
+  startRound();
+  if (!state.guide) beginGuide();
 }
 
 function endRound(): void {
@@ -85,8 +101,11 @@ function endRound(): void {
   checkAchievements();
   checkSessionChallenges();
   persist();
+  sfxRoundOver();
   state.hook.fish = null;
   state.reel = null;
+  state.round.bossLeft = 0;
+  leaveGuide();                            // quit part way: it is offered again
   setPhase("over");
 }
 
@@ -161,7 +180,7 @@ export function buySkill(id: string): boolean {
     state.effects.chumIn = CHUM_EVERY[skillLevel("chum") - 1]!;
   }
   persist();
-  sfxLand();
+  sfxBuy();
   return true;
 }
 
@@ -171,7 +190,7 @@ export function buyUpgrade(id: string): boolean {
   state.coins -= cost;
   state.upgrades[id] = lvl(id) + 1;
   persist();
-  sfxLand();
+  sfxBuy();
   return true;
 }
 
@@ -180,7 +199,7 @@ export function wear(kind: "hat" | "coat", o: Outfit): boolean {
   const w = state.wardrobe;
   if (o.cost && !w.owned[o.id]) {
     if (state.coins < o.cost) { sfxWhiff(); return false; }
-    state.coins -= o.cost; w.owned[o.id] = true; sfxLand();
+    state.coins -= o.cost; w.owned[o.id] = true; sfxBuy();
   }
   w[kind] = o.id;
   persist();
@@ -192,7 +211,7 @@ export function buyReef(): boolean {
   state.coins -= CONFIG.REEF_COST;
   state.unlocks.reef = true;
   persist();
-  sfxLand();
+  sfxBuy();
   return true;
 }
 
@@ -201,7 +220,7 @@ export function buyChannel(): boolean {
   state.coins -= CONFIG.CHANNEL_COST;
   state.unlocks.channel = true;
   persist();
-  sfxLand();
+  sfxBuy();
   return true;
 }
 
@@ -253,9 +272,10 @@ function jig(): void {
     }
 
     if (d > CONFIG.JIG_RADIUS) continue;
+    if (isBoss(f.species) && f.mood === "interested") continue;   // a giant does not scare
     if (f.mood === "interested") {
       // Over-jigging a curious fish can scare it off — that's the risk.
-      if (rng() < CONFIG.JIG_SPOOK_CHANCE) {
+      if (!state.guide && rng() < CONFIG.JIG_SPOOK_CHANCE) {
         f.mood = "spooked"; f.spookT = CONFIG.SPOOK_SECONDS;
         f.flinchT = SPOOK_FLINCH_DURATION;
         f.dir = (f.x < h.x) ? -1 : 1;
@@ -275,6 +295,8 @@ export function resolveCatch(
 ): void {
   state.banner = { title, sub, species, landed, t: 0, kg, golden, points, clean, mult: comboMult() };
   if (landed) {
+    const boss = isBoss(species);
+    if (boss) state.banner.boss = claimBoss(species, kg);
     state.banner.wanted = claimWanted(species.id);
     state.round.score += points;
     state.round.catches.push({
@@ -284,10 +306,12 @@ export function resolveCatch(
 
     // ---- the logbook ----
     const st = state.stats;
-    const rec = speciesStat(species.id);
-    rec.count++;
-    rec.kg += kg || 0;
-    if ((kg || 0) > rec.heaviest) rec.heaviest = kg || 0;
+    if (!boss) {                                 // a giant's record is its trophy
+      const rec = speciesStat(species.id);
+      rec.count++;
+      rec.kg += kg || 0;
+      if ((kg || 0) > rec.heaviest) rec.heaviest = kg || 0;
+    }
     st.catches++;
     st.totalKg += kg || 0;
     st.totalPoints += points;
@@ -329,10 +353,12 @@ export function resolveCatch(
       addSplash(state.hook.x, CONFIG.WATER_TOP, Math.round(18 * splashMult), Math.round(190 * splashMult));
       addRipple(state.hook.x, CONFIG.WATER_TOP, splashMult);
     }
-    if (golden) addSparkle(state.hook.x, CONFIG.WATER_TOP, SPARKLE_COUNT);
-    sfxLand();
+    if (golden || boss) addSparkle(state.hook.x, CONFIG.WATER_TOP, SPARKLE_COUNT * (boss ? 3 : 1));
+    sfxLand(species, golden, boss || sizeFactor({ kg, species }) >= TROPHY_SIZE_THRESHOLD);
+    buzzLand();
     checkAchievements();
     checkSessionChallenges();
+    dailyCatch(species, kg, clean, state.round.score);
     persist();                     // banked the moment it happens, not at round end
   }
   state.hook.fish = null;
@@ -342,7 +368,7 @@ export function resolveCatch(
 
 export function loseFish(species: Species | null, title: string, sub: string, snapSound: boolean): void {
   state.banner = { title, sub, species, landed: false, t: 0 };
-  if (species) {
+  if (species && !isBoss(species)) {              // a giant that gets away costs nothing
     state.round.catches.push({ speciesId: species.id, name: species.name, points: 0, landed: false });
     state.round.combo = 0;
     state.stats.lost++;
@@ -350,7 +376,7 @@ export function loseFish(species: Species | null, title: string, sub: string, sn
     checkSessionChallenges();
     persist();
   }
-  if (snapSound) sfxSnap(); else sfxWhiff();
+  if (snapSound) { sfxSnap(); buzzSnap(); } else sfxWhiff();
   addSplash(state.hook.x, CONFIG.WATER_TOP, 8, 110);
   addRipple(state.hook.x, CONFIG.WATER_TOP);
   state.hook.fish = null;
@@ -362,18 +388,22 @@ function startReel(fish: RoamingFish): void {
   const s = fish.species;
   const t = fish.sizeT || 0;                       // heavier = harder, per individual
   const stormMult = isStorm() ? CONFIG.STORM_FIGHT_MULT : 1;  // storm risk: faster zone on whatever bites
-  const zw = gear.zoneWidth(s.zoneWidth * (1 - 0.10 * t));
-  const zs = s.zoneSpeed * (1 + 0.06 * t) * stormMult;
+  const zw = gear.zoneWidth(s.zoneWidth * (1 - 0.10 * (isBoss(s) ? 0 : t)));
+  const zs = s.zoneSpeed * (1 + 0.06 * (isBoss(s) ? 0 : t)) * stormMult;
   state.reel = {
     marker: 0.18, vel: 0,
     zone: 0.5, zoneDir: rng() < 0.5 ? -1 : 1,
     zoneWidth: zw, baseWidth: zw,
     zoneSpeed: zs, baseSpeed: zs,
-    pull: gear.pull(s.pull * (1 - 0.15 * t)), grip: gear.grip(s.grip * (1 + 0.15 * t)),
+    pull: gear.pull(s.pull * (1 - 0.15 * (isBoss(s) ? 0 : t))), grip: gear.grip(s.grip * (1 + 0.15 * (isBoss(s) ? 0 : t))),
     progress: 0, strain: 0, inZoneT: 0,
     lungeIn: s.lungeEvery, lungeT: 0, flash: 0,
     neverStrained: true, fightTime: 0
   };
+  if (isBoss(s)) {
+    const r = state.reel;
+    r.boss = { runs: 0, t: 0, speed: zs, width: zw, x: bossFightX(s, state.hook.x) };
+  }
   setPhase("reeling");
 }
 
@@ -457,7 +487,7 @@ function updateFish(dt: number): void {
 
   for (let i = state.fish.length - 1; i >= 0; i--) {
     const f = state.fish[i]!;
-    const s = f.species;
+    const s = f.species, boss = isBoss(s);
 
     if (f.phantom) {
       f.phantomLife -= dt;
@@ -495,7 +525,7 @@ function updateFish(dt: number): void {
       drive = 2.0;
       if (f.spookT <= 0) { f.mood = "roam"; newWaypoint(f); }
 
-    } else if (f.mood === "interested" && lureLive) {
+    } else if (f.mood === "interested" && lureLive && !(boss && bossLeaving())) {
       const d = Math.hypot(h.x - f.x, h.y - f.y) || 1;
       // Curious approach: slower and more deliberate the closer it gets, with a
       // burst of nerve each time the lure twitches.
@@ -504,7 +534,8 @@ function updateFish(dt: number): void {
       drive = (0.55 + (h.jigT > 0 ? 0.75 : 0)) * (d < 90 ? 0.7 : 1);
       f.interestT += dt;
 
-      if (d < CONFIG.STRIKE_DISTANCE && f.interestT >= gear.interestDelay()) {
+      // A giant only has to get its mouth to the lure, and it always takes it.
+      if (d < CONFIG.STRIKE_DISTANCE + (boss ? s.length * 0.45 : 0) && f.interestT >= gear.interestDelay()) {
         // Phantom fish never reach mood "interested" while the lure is live
         // (jig()'s phantom branch only ever sets "spooked" — see spawnPhantom's
         // comment), so `s` here is always a real Species and `f` a RoamingFish.
@@ -512,29 +543,32 @@ function updateFish(dt: number): void {
         // Junk's bite chance is location-scaled (fix-junk-bite-rate), not the
         // species' own static bitePower field — see JUNK_BITE_POWER, config.ts.
         const bp = realSpecies.junk ? JUNK_BITE_POWER[state.location] : realSpecies.bitePower;
-        if (rng() < gear.bitePower(bp)) {
+        if (boss || rng() < gear.bitePower(bp)) {
           const rf = f as RoamingFish;
-          applyTrophySense(rf);                 // passive: it comes in heavier
+          if (!boss) applyTrophySense(rf);                 // passive: it comes in heavier
           h.fish = rf;
           state.fish.splice(i, 1);
           state.bite.timer = gear.reactWindow();
           addSplash(h.x, h.y, 6, 70);
           addBubbles(h.x, h.y, 6);
           sfxBite();
+          buzzBite();
           setPhase("biting");
           continue;
         }
         f.mood = "roam"; f.interestT = 0; f.burst = f.cruise * 0.9;  // shied off
         newWaypoint(f);
       }
-      if (f.interestT > 6) { f.mood = "roam"; newWaypoint(f); }      // lost interest
+      if (f.interestT > 6 && !boss) { f.mood = "roam"; newWaypoint(f); }      // lost interest
+      if (boss) { clampPitch(f, PITCH_ROAM * 0.6); drive = 1.5; }
 
     } else {
       f.mood = "roam";
       f.interestT = 0;
 
       f.wanderT -= dt;
-      if (f.wanderT <= 0 || Math.hypot(f.wanderX - f.x, f.wanderY - f.y) < 40) newWaypoint(f);
+      if (boss) { if (bossRoam(f)) { state.fish.splice(i, 1); continue; } }
+      else if (f.wanderT <= 0 || Math.hypot(f.wanderX - f.x, f.wanderY - f.y) < 40) newWaypoint(f);
 
       let tx = f.wanderX, ty = f.wanderY;
 
@@ -554,11 +588,11 @@ function updateFish(dt: number): void {
       }
 
       steer(f, dt, tx, ty, TURN_RATE_ROAM);
-      clampPitch(f, PITCH_ROAM);
+      clampPitch(f, boss ? PITCH_ROAM * 0.35 : PITCH_ROAM);
       drive = 0.85;
 
-      if (!f.phantom && state.phase === "waiting" &&
-          Math.hypot(h.x - f.x, h.y - f.y) < gear.biteRadius()) {
+      if (!f.phantom && !state.guide && state.phase === "waiting" && !(boss && bossLeaving()) &&
+          Math.hypot(h.x - f.x, h.y - f.y) < gear.biteRadius() + (boss ? s.length * 0.4 : 0)) {
         f.mood = "interested"; f.interestT = 0;
       }
     }
@@ -593,6 +627,7 @@ function updateFish(dt: number): void {
 
     // Keep everything inside the water and inside its own band.
     f.y = clamp(f.y, CONFIG.WATER_TOP + 22, CONFIG.VH - 18);
+    if (boss) { f.y = bossDepth(s as Species, f.y); continue; }   // it may swim in and out at the sides
 
     const margin = s.length + 80;
     const xMin = s.range[0] * CONFIG.VW - margin, xMax = s.range[1] * CONFIG.VW + margin;
@@ -694,6 +729,7 @@ function tickWeather(dt: number): void {
 
 function tickTimer(dt: number): void {
   if (!state.round.started) return;
+  if ((state.phase === "biting" || state.phase === "reeling") && bossOnLine()) return;   // the clock waits for a giant
   state.round.timeLeft -= dt;
   if (state.round.timeLeft > 0) return;
   state.round.timeLeft = 0;
@@ -721,9 +757,12 @@ export function update(dt: number): void {
   if (state.treasure) state.treasure.t += dt;
   if (!inRound()) { input.justPressed = false; input.justReleased = false; return; }   // menus: see ui.ts
 
-  tickTimer(dt);
-  tickPhantom(dt);
-  tickChest(dt);
+  if (!state.guide) {                      // the clock and the extras wait for the guide
+    tickTimer(dt);
+    tickPhantom(dt);
+    tickChest(dt);
+    tickBoss(dt);
+  }
   const h = state.hook;
   h.cooldown = Math.max(0, h.cooldown - dt);
   h.jigT = Math.max(0, h.jigT - dt);
@@ -751,6 +790,7 @@ export function update(dt: number): void {
         h.x = h.targetX; h.y = CONFIG.WATER_TOP;
         addSplash(h.x, CONFIG.WATER_TOP, 14, 150);
         addRipple(h.x, CONFIG.WATER_TOP);
+        sfxSplash();
         setPhase("sinking");
       }
       break;
@@ -827,6 +867,8 @@ export function update(dt: number): void {
         r.zoneSpeed = lerp(r.zoneSpeed, r.baseSpeed, Math.min(1, dt * 3));
       }
 
+      if (r.boss) tickBossFight(r, dt);
+
       // Zone: bounces, with a chance to reverse so it cannot be memorized.
       r.zone += r.zoneDir * r.zoneSpeed * dt;
       const half = r.zoneWidth / 2;
@@ -846,22 +888,26 @@ export function update(dt: number): void {
         r.strain = Math.min(1, r.strain + CONFIG.STRAIN_RATE * r.grip * dt);
         if (r.strain > 0.01) r.neverStrained = false;
       }
-      h.y = lerp(h.targetY, CONFIG.WATER_TOP + 30, r.progress);
+      // A giant is held in mid water, so it clears both the bed and the surface.
+      h.y = r.boss ? lerp(h.y, lerp(Math.min(h.targetY, 500), CONFIG.WATER_TOP + 70, r.progress), Math.min(1, dt * 4))
+                   : lerp(h.targetY, CONFIG.WATER_TOP + 30, r.progress);
+      buzzStrain(r.strain, state.time);
 
       if (r.progress >= 1) {
         const mult = comboMult();
         const clean = r.neverStrained && !s.junk;
         const base = pointsFor(fish) * (fish.golden ? CONFIG.GOLDEN_MULT : 1);
         const pts = Math.round(base * (s.junk ? 1 : mult) * (clean ? CONFIG.CLEAN_CATCH_MULT : 1));
-        const title = s.junk ? "Junk!"
+        const title = r.boss ? "Giant landed!"
+                    : s.junk ? "Junk!"
                     : fish.golden ? "Golden catch!"
                     : (fish.sizeT >= TROPHY_SIZE_THRESHOLD ? "Trophy catch!" : "Landed!");
         resolveCatch(s, true, title,
           s.junk ? "Worth nothing" : "",
           pts, fish.kg, clean, fish.golden, r.fightTime);
       } else if (r.strain >= 1 && !tryIronGrip()) {
-        loseFish(s, "Line snapped!",
-                 "Too much pull on the line", true);
+        loseFish(s, r.boss ? "It got away" : "Line snapped!",
+                 r.boss ? "Nothing lost but the fight" : "Too much pull on the line", true);
       }
       consumePress(); consumeRelease();
       break;
@@ -871,7 +917,7 @@ export function update(dt: number): void {
       state.banner!.t += dt;
       hangLure(dt);
       consumePress(); consumeRelease();
-      if (state.banner!.t >= CONFIG.BANNER_SECONDS) {
+      if (state.banner!.t >= (state.banner!.boss ? BOSS_BANNER_SECONDS : CONFIG.BANNER_SECONDS)) {
         state.banner = null;
         if (state.round.endPending || state.round.timeLeft <= 0) endRound();
         else { state.cast.power = 0; state.cast.dir = 1; setPhase("aiming"); }
@@ -880,6 +926,8 @@ export function update(dt: number): void {
     }
   }
 
+  tickGuide(dt);
+  tickGoals(dt);
   input.justPressed = false;    // never let a press survive into the next frame
   input.justReleased = false;
 }

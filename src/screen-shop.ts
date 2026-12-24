@@ -7,20 +7,22 @@ import { CONFIG, UPGRADES, SKILLS, BAITS, SPECIES, MAX_LEVEL } from "./config";
 import { state, setPhase, isLocationUnlocked } from "./state";
 import { lvl, upgradeCost, skillLevel, skillCost } from "./gear";
 import { startRound, buyUpgrade, buySkill, buyReef, buyChannel, wear } from "./update";
-import { HATS, COATS, manPicture } from "./outfits";
+import { HATS, COATS, PETS, manPicture } from "./outfits";
+import { buyPet, callPet, petFrame } from "./pets";
 import type { Location, ShopTab } from "./types";
 
 /* --------------------------------- SHOP ---------------------------------- */
 
 export const SHOP_TABS: readonly [ShopTab, string][] =
-  [["gear", "GEAR"], ["skills", "SKILLS"], ["bait", "BAIT"], ["places", "PLACES"], ["clothes", "CLOTHES"]];
+  [["gear", "GEAR"], ["skills", "SKILLS"], ["bait", "BAIT"], ["places", "PLACES"], ["clothes", "CLOTHES"], ["pets", "PETS"]];
 
 const NOTES: Record<ShopTab, string> = {
   gear: "Gear you buy is kept forever.",
   skills: "Skills work on their own. No button to press.",
   bait: "Bait is free. Pick one before each trip.",
   places: "Buy a place once and it stays open.",
-  clothes: "Just for looks. Tap to buy, tap again to change."
+  clothes: "Just for looks. Tap to buy, tap again to change.",
+  pets: "Just for company. Tap to buy, tap again to call or send home."
 };
 
 export function drawShop(): void {
@@ -28,7 +30,7 @@ export function drawShop(): void {
   sheetFrame("TACKLE SHOP", () => setPhase("ready"), [sign("coin", 23), word(String(state.coins), 18)]);
   onSheet(() => {
     tabs(SHOP_TABS, state.shopTab, (t) => { state.shopTab = t; });
-    ({ gear: drawGear, skills: drawSkills, bait: drawBait, places: drawPlaces, clothes: drawClothes })[state.shopTab]();
+    ({ gear: drawGear, skills: drawSkills, bait: drawBait, places: drawPlaces, clothes: drawClothes, pets: drawPets })[state.shopTab]();
     label(NOTES[state.shopTab], 82, 375, 14, C.soft, "left", 0, 600);
     goButton("fish", 622, 348, 230, 54, [word("GO FISHING", 22, C.ink)], startRound);
   });
@@ -137,4 +139,20 @@ function drawClothes(): void {
     else row([sign("coin", 16), word(String(o.cost), 13.5, state.coins >= o.cost ? C.coin : "#e59a9a")], x + 60, y + 86, "center", 4);
     tappable(kind + "-" + o.id, x, y, 120, 98, () => { wear(kind, o); });
   }));
+}
+
+const PET_BIG = 2.1;                 // one size for all four, so they compare true to life
+function drawPets(): void {
+  PETS.forEach((o, q) => {
+    const x = 80 + q * 195, own = !!state.pets.owned[o.id], out = state.pets.out === o.id;
+    const id = "pet_" + o.id, a = ART[id]!, w = a.w * PET_BIG, h = a.h * PET_BIG;
+    card(x, 130, 187, 206, out);
+    box(x + 22, 263, 143, 6, "#a8713f", 3);
+    picture(id, x + 93, 265 - h / 2, w, h, petFrame("idle", state.time + q * 2.1));
+    label(o.name, x + 93, 287, 18, C.white, "center", 170);
+    if (out) pill([sign("check", 15, C.ink), word("ON THE DOCK", 13, C.ink)], x + 93, 299, 30, "center", 14, C.gold, 5);
+    else if (own) pill([word("CALL", 13)], x + 93, 299, 30, "center", 22, C.button);
+    else row([sign("coin", 20), word(String(o.cost), 16, state.coins >= o.cost ? C.coin : "#e59a9a")], x + 93, 314, "center", 4);
+    tappable("pet-" + o.id, x, 130, 187, 206, () => { if (own) callPet(o.id); else buyPet(o); });
+  });
 }

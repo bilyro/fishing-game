@@ -2,6 +2,7 @@ import { Group } from "three";
 import { CONFIG, BITE_WRIGGLE_BODY_RATE, BITE_WRIGGLE_FIN_RATE, CRAB_DANCE_AMP, CRAB_DANCE_DURATION, CRAB_DANCE_FREQ,
          SPOOK_FLINCH_DURATION, SPOOK_FLINCH_SCALE } from "../config";
 import { state } from "../state";
+import { bossDepth, isBoss } from "../bosses";
 import { clamp, lerp } from "../util";
 import type { AnySpecies, CreatureDrawable } from "../types";
 import { BED_Y, EYE_Z, backLimit, placeOnRay, toWorldX, toWorldY } from "./projection";
@@ -45,15 +46,17 @@ export class Creatures {
       const level = shown && LEVEL.has(f.species.shape);
       const L = creatureLength(f.species, f.sizeT);
       // The lure is in its mouth, and the line pulls it up and toward the rod.
-      const heading = Math.PI + (level ? 0 : reeling ? 0.55 + Math.sin(state.time * 5) * 0.10 : 0.3);
+      // A giant hangs closer to level, or its tail would reach the bed.
+      const boss = isBoss(f.species);
+      const heading = Math.PI + (level ? 0 : reeling ? (boss ? 0.22 : 0.55) + Math.sin(state.time * 5) * 0.10 : boss ? 0.1 : 0.3);
       const shape: CreatureDrawable = {
         x: 0, y: 0, dir: -1, angle: heading, species: f.species, sizeT: f.sizeT, golden: f.golden, puff: reeling ? 1 : f.puff, phantom: f.phantom,   // a pufferfish fights blown up
         bodyPhase: reeling ? f.bodyPhase : state.time * BITE_WRIGGLE_BODY_RATE,
         finPhase: reeling ? f.finPhase : state.time * BITE_WRIGGLE_FIN_RATE
       };
       const x = level ? h.x : h.x - Math.cos(heading) * L * 0.44, y = level ? h.y + 16 + L * 0.36 : h.y - Math.sin(heading) * L * 0.44 + 8;
-      this.place(f, shape, shown, false, x, y, dt, eyeX, eyeY);
-    } else if (state.phase === "resolving" && state.banner?.landed && state.banner.species && h.y < CONFIG.WATER_TOP + 200) {
+      this.place(f, shape, shown, false, x, boss ? bossDepth(f.species, y) : y, dt, eyeX, eyeY);
+    } else if (state.phase === "resolving" && state.banner?.landed && !state.banner.boss && state.banner.species && h.y < CONFIG.WATER_TOP + 200) {
       // The catch swings up out of the water on the line.
       const s = state.banner.species, L = creatureLength(s, 0.5);
       const shape: CreatureDrawable = { x: 0, y: 0, dir: -1, angle: Math.PI + 1.2, species: s, sizeT: 0.5, golden: state.banner.golden,
@@ -118,8 +121,9 @@ export class Creatures {
     let fade = shown ? 1 : lerp(0.72, 0.48, deep);
     if (f.phantom && !shown) fade = Math.min(0.92, fade * 1.6);
     // Creatures wander a little past the playable width; dissolve them there.
-    const over = Math.max(-vx, vx - CONFIG.VW, 0);
-    fade *= clamp(1 - over / 60, 0, 1);
+    // A giant is long: it is still half in the lake when its middle has left.
+    const over = Math.max(-vx, vx - CONFIG.VW, 0), slack = isBoss(s) ? L * 0.4 : 0;
+    fade *= clamp(1 - (over - slack) / 60, 0, 1);
     u.uFade.value = fade;
     if (fade <= 0.02) b.art.mesh.visible = false;
   }

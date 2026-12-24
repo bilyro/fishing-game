@@ -1,6 +1,6 @@
-import { UPGRADES, SKILLS, MAX_LEVEL, SKILL_MAX_LEVEL, ACHIEVEMENTS, SPECIES, blankStats, ROD_COSMETICS } from "./config";
+import { UPGRADES, SKILLS, MAX_LEVEL, SKILL_MAX_LEVEL, ACHIEVEMENTS, BOSS_IDS, SPECIES, blankStats, ROD_COSMETICS } from "./config";
 import { state, HUD_SCALE_STEPS } from "./state";
-import { HATS, COATS } from "./outfits";
+import { HATS, COATS, PETS } from "./outfits";
 import type { Outfit } from "./outfits";
 import { clamp } from "./util";
 import type { SaveData, HudScale } from "./types";
@@ -22,9 +22,10 @@ export function blankSave(): SaveData {
   return { version: SAVE_VERSION, best: 0, coins: 0, upgrades: up, skills: sk,
            heaviest: 0, heaviestName: "", stats: blankStats(), achieved: {},
            sessions: 0, lastPlayed: 0, unlocks: { reef: false, channel: false },
-           settings: { colorblind: false, reduceShake: false, hudScale: 1, muteMusic: false },
+           settings: { colorblind: false, reduceShake: false, hudScale: 1, muteMusic: false, noVibration: false },
            rodCosmetic: ROD_COSMETICS[0]!.id,
-           wardrobe: { owned: {}, hat: HATS[0]!.id, coat: COATS[0]!.id } };
+           wardrobe: { owned: {}, hat: HATS[0]!.id, coat: COATS[0]!.id },
+           pets: { owned: {}, out: "" }, daily: { day: "", got: 0, done: false }, trophies: {}, guided: false };
 }
 
 export async function loadSave(): Promise<SaveData> {
@@ -123,6 +124,7 @@ export async function loadSave(): Promise<SaveData> {
       if (typeof s.colorblind === "boolean") save.settings.colorblind = s.colorblind;
       if (typeof s.reduceShake === "boolean") save.settings.reduceShake = s.reduceShake;
       if (typeof s.muteMusic === "boolean") save.settings.muteMusic = s.muteMusic;
+      if (typeof s.noVibration === "boolean") save.settings.noVibration = s.noVibration;
       // Only one of the three known steps is accepted — never an arbitrary
       // number — so a hand-edited or stale-schema save can't hand render
       // code a scale it wasn't built to expect.
@@ -150,6 +152,23 @@ export async function loadSave(): Promise<SaveData> {
         list.find((o) => o.id === id && (!o.cost || save.wardrobe.owned[o.id]))?.id ?? list[0]!.id;
       save.wardrobe.hat = worn(HATS, w.hat); save.wardrobe.coat = worn(COATS, w.coat);
     }
+    if (d.pets && typeof d.pets === "object") {
+      const p = d.pets as Record<string, unknown>, own = (p.owned && typeof p.owned === "object" ? p.owned : {}) as Record<string, unknown>;
+      for (const o of PETS) if (own[o.id] === true) save.pets.owned[o.id] = true;
+      if (typeof p.out === "string" && PETS.some((o) => o.id === p.out && save.pets.owned[o.id])) save.pets.out = p.out;
+    }
+    if (d.daily && typeof d.daily === "object") {
+      const g = d.daily as Record<string, unknown>;
+      if (typeof g.day === "string" && /^\d{4}-\d\d-\d\d$/.test(g.day)) {
+        save.daily = { day: g.day, got: isPositiveFiniteNumber(g.got) ? Math.floor(g.got) : 0, done: g.done === true };
+      }
+    }
+    if (d.trophies && typeof d.trophies === "object") {
+      const t = d.trophies as Record<string, unknown>;
+      for (const id of BOSS_IDS) { const kg = t[id]; if (isPositiveFiniteNumber(kg)) save.trophies[id] = kg; }
+    }
+    // Anyone who has played before the guide existed does not need it.
+    save.guided = typeof d.guided === "boolean" ? d.guided : save.stats.rounds > 0 || save.stats.catches > 0;
   } catch (e) { storageOK = false; }   // unreadable or blocked — play on with a blank save
   return save;
 }
@@ -177,7 +196,8 @@ export function persist(): void {
       unlocks: state.unlocks,
       settings: state.settings,
       rodCosmetic: state.rodCosmetic,
-      wardrobe: state.wardrobe
+      wardrobe: state.wardrobe,
+      pets: state.pets, daily: state.daily, trophies: state.trophies, guided: state.guided
     });
     window.localStorage.setItem(SAVE_KEY, json);
     // Mirrored fire-and-forget write to native storage for extra on-device

@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { PHANTOM, SPECIES, ROD_COSMETICS, BAITS } from "../src/config";
-import { MAN_PICTURES, RODS, TACKLE_PICTURES } from "../src/outfits";
+import { BOSSES, PHANTOM, SPECIES, ROD_COSMETICS, BAITS } from "../src/config";
+import { MAN_PICTURES, PET_PICTURES, PROP_PICTURES, RODS, TACKLE_PICTURES } from "../src/outfits";
 import { ART } from "../src/three/art-data";
 import { frameAt, pictureFor, puffScale, turnToward } from "../src/three/sprites";
 
@@ -12,7 +12,7 @@ const sizes = (id: string) => {
   return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
 };
 
-for (const s of SPECIES) {
+for (const s of [...SPECIES, ...BOSSES]) {
   test(`${s.id} has its own picture`, () => {
     assert.equal(pictureFor(s, true), s.id);
     const a = ART[s.id]!, png = sizes(s.id);
@@ -26,11 +26,12 @@ for (const s of SPECIES) {
 }
 
 test("every picture in art/ belongs to something", () => {
-  const known = new Set([...SPECIES.map((s) => s.id), "puffer_big", "shadow", "shadow_big", "chest", "chest_open", "seat", ...MAN_PICTURES, ...TACKLE_PICTURES]);
+  const known = new Set([...[...SPECIES, ...BOSSES].map((s) => s.id), "trophy_board", ...BOSSES.map((b) => "trophy_" + b.id), "puffer_big", "shadow", "shadow_big", "chest", "chest_open", "seat", ...MAN_PICTURES, ...TACKLE_PICTURES, ...PET_PICTURES, ...PROP_PICTURES]);
   assert.deepEqual(Object.keys(ART).filter((id) => !known.has(id)), []);
 });
 
 test("hidden creatures give nothing away", () => {
+  for (const b of BOSSES) assert.equal(pictureFor(b, false), b.id);      // a giant has a shape of its own
   for (const s of [...SPECIES, PHANTOM]) assert.match(pictureFor(s, false, 1), /^shadow(_big)?$/);
   const a = ART.shadow!, b = ART.shadow_big!;
   assert.ok(Math.abs(a.w / a.ppl / (b.w / b.ppl) - 1) < 0.05 && Math.abs(a.h / a.ppl / (b.h / b.ppl) - 1) < 0.08);

@@ -3,9 +3,10 @@ import { C, box, card, meter, icon, label, row, paragraph, word, sign, button, t
 import type { Bit } from "./ui";
 import type { IconName } from "./ui-icons";
 import { sheetFrame, onSheet, tabs } from "./screen-menus";
+import { replayGuide } from "./update";
 import { pageCount, pageOf, swimmer } from "./ui-layout";
-import { SPECIES, ACHIEVEMENTS, ROD_COSMETICS, fmtKg } from "./config";
-import { state, openLog } from "./state";
+import { BOSSES, SPECIES, ACHIEVEMENTS, ROD_COSMETICS, fmtKg } from "./config";
+import { state, openLog, roundOn } from "./state";
 import { achievedCount } from "./achievements";
 import { persist, storageOK } from "./storage";
 import type { LogTab, Species, Tier } from "./types";
@@ -96,9 +97,25 @@ function drawTank(): void {
 
 const PER_PAGE = 8;
 
+const PLACE = { dock: "THE DOCK", reef: "THE REEF", channel: "THE DEEP CHANNEL" } as const;
+
+/** The three giants: dark shapes until landed. */
+function drawGiants(): void {
+  BOSSES.forEach((b, i) => {
+    const x = 80 + i * 260, y = 128, kg = state.trophies[b.id];
+    if (kg) card(x, y, 252, 218); else box(x, y, 252, 218, "rgba(255,255,255,0.04)", 16, "rgba(255,255,255,0.08)");
+    label("GIANT OF " + PLACE[b.location], x + 126, y + 20, 11, kg ? C.gold : C.dim, "center");
+    creature(b, x + 126, y + 88, 224, 100, { shape: !kg, phase: state.time * 2 + i * 2 });
+    label(kg ? b.name : "? ? ?", x + 126, y + 164, 17, kg ? C.white : C.dim, "center", 230);
+    if (kg) row([sign("trophy", 18, C.gold), word(fmtKg(kg), 16, C.gold)], x + 126, y + 192, "center", 6);
+    else label("Not landed yet", x + 126, y + 192, 12.5, C.dim, "center");
+  });
+}
+
 function drawAwards(): void {
-  const pages = pageCount(ACHIEVEMENTS.length, PER_PAGE), page = pager(pages + 1);   // the last page is your records
-  if (page === pages) drawRecords();
+  const pages = pageCount(ACHIEVEMENTS.length, PER_PAGE), page = pager(pages + 2) - 1;   // the giants come first, your records last
+  if (page < 0) drawGiants();
+  else if (page === pages) drawRecords();
   else pageOf(ACHIEVEMENTS, page, PER_PAGE).forEach((a, q) => {
     const x = 80 + (q % 2) * 390, y = 128 + Math.floor(q / 2) * 56, won = !!state.achieved[a.id];
     card(x, y, 382, 50);
@@ -148,13 +165,14 @@ function drawRodColours(): void {
 
 const STEPS: readonly [string, string, IconName | null][] = [
   ["CAST", "Hold, then let go. Further out means bigger fish.", "hook"],
-  ["HUNT", "Use the arrows to move the lure. Every fish has its own depth.", "lure"],
+  ["HUNT", "Use the arrows to move the bait. Every fish has its own depth.", "lure"],
   ["JIG", "Tap JIG to pull fish closer. Too much scares them off.", "chum"],
-  ["FIGHT", "Tap to strike. Then hold and let go to keep the marker on the fish.", null]
+  ["FIGHT", "Tap to strike. Then hold and let go to keep the yellow mark on the fish.", null]
 ];
 const TIERS: readonly Tier[] = ["Easy", "Fair", "Tricky", "Tough", "Brutal", "Monstrous", "Abyssal"];
 
 function drawHelp(): void {
+  if (!roundOn()) button("guide", 630, 74, 222, 44, [sign("play", 18, C.gold), word("Play the guide again", 14)], replayGuide);
   STEPS.forEach(([name, body, i], q) => {
     const x = 80 + q * 195;
     card(x, 132, 187, 206);
@@ -165,5 +183,5 @@ function drawHelp(): void {
     paragraph(body, x + 14, 266, 13.5, C.soft, 163);
   });
   row([word("Easy to hard:", 14, C.dim), ...TIERS.map((t) => word(t, 15, tierColor(t)))], 466, 361, "center", 18);
-  row([word("Extra coins:", 14, C.dim), word("lower the lure onto a sunken chest, or land the wanted fish", 14, C.coin)], 466, 390, "center", 10);
+  row([word("Extra coins:", 14, C.dim), word("sunken chests, the wanted fish, the daily goal and the giants", 14, C.coin)], 466, 390, "center", 10);
 }

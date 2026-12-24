@@ -8,6 +8,7 @@ import {
 import { state } from "./state";
 import { getRodTip, LURE_HANG, LURE_RING } from "./rod";
 import { clamp } from "./util";
+import { C, box, lakeToUi } from "./ui";
 
 /* ------------------------- CREATURES, 2D SIDE -----------------------------
    The creatures in the lake are drawn by three/creatures.ts. What stays
@@ -48,7 +49,6 @@ export function drawFishMarkers(): void {
         ctx.stroke();
       }
       ctx.restore();
-      sceneText("!", f.x, f.y - 26, 22, "rgba(255,230,163,0.95)", "center", 800);
     } else if (f.mood === "spooked") {
       ctx.save();
       ctx.globalAlpha = 0.3;
@@ -57,6 +57,25 @@ export function drawFishMarkers(): void {
       ctx.restore();
       sceneText("?", f.x, f.y - 24, 22, "rgba(255,140,140,0.95)", "center", 800);
     }
+  }
+}
+
+/** Where the "!" of an interested creature goes, in UI units. */
+export function bangSpot(f: { x: number; y: number }): { x: number; y: number; r: number } {
+  const p = lakeToUi(f.x, f.y - 34);
+  return { x: p.x, y: Math.max(20, p.y - 4), r: 17 };
+}
+
+/** The "!" marks. The HUD draws these after its own parts: nothing may cover them. */
+export function drawBites(): void {
+  for (const f of state.fish) {
+    if (f.mood !== "interested") continue;
+    const s = bangSpot(f), r = s.r * (1 + Math.sin(state.time * 9) * 0.08);
+    box(s.x - r - 5, s.y - r - 5, r * 2 + 10, r * 2 + 10, C.white, r + 5);      // stands out on gold too
+    box(s.x - r - 3, s.y - r - 3, r * 2 + 6, r * 2 + 6, "#43290a", r + 3);
+    box(s.x - r, s.y - r, r * 2, r * 2, C.gold, r);
+    box(s.x - 3.5, s.y - 11, 7, 14, C.ink, 3.5);
+    box(s.x - 4, s.y + 5.5, 8, 8, C.ink, 4);
   }
 }
 

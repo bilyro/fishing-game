@@ -67,6 +67,8 @@ export interface Config {
   MIN_TOUCH_PX: number;
 
   CHALLENGE_REWARD: number;
+  GOALS_SECONDS: number;
+  GOALS_NEWS_SECONDS: number;
 
   CHANNEL_COST: number;
   REEF_COST: number;
@@ -451,6 +453,9 @@ export interface Reel {
   flash: number;
   neverStrained: boolean;
   fightTime: number;
+  /** Set for a giant: runs made, seconds left of the run and rest, and its
+      own zone speed, width and place on the lake. See bosses.ts. */
+  boss?: { runs: number; t: number; speed: number; width: number; x: number };
 }
 
 export interface BiteState {
@@ -471,6 +476,8 @@ export interface Banner {
   clean?: boolean;
   /** Extra coins paid because this was the wanted fish. */
   wanted?: number;
+  /** A giant: the coins it paid, and whether it is a new trophy. */
+  boss?: { prize: number; record: boolean };
 }
 
 export interface CatchRecord {
@@ -490,6 +497,15 @@ export interface Treasure { prizes: number[]; pick: number | null; t: number; }
 /** What the fisherman owns and wears: see outfits.ts. */
 export interface Wardrobe { owned: Partial<Record<string, boolean>>; hat: string; coat: string; }
 
+/** What lives on the dock beside the fisherman: see pets.ts. `out` is "" when none is. */
+export interface Pets { owned: Partial<Record<string, boolean>>; out: string; }
+
+/** Today's goal: see daily.ts. `day` is the player's own date, as 2026-12-24. */
+export interface Daily { day: string; got: number; done: boolean; }
+
+/** The guided first round: see guide.ts. */
+export interface Guide { step: string; t: number; }
+
 export interface RoundState {
   timeLeft: number;
   score: number;
@@ -502,6 +518,9 @@ export interface RoundState {
   wanted: Wanted | null;
   chestIn: number | null;
   chest: { x: number; t: number } | null;
+  /** When the giant swims in, in seconds from the start, and how long it has left. */
+  bossAt: number | null;
+  bossLeft: number;
 }
 
 export interface SkillEffects {
@@ -555,7 +574,7 @@ export interface Pulse {
 }
 
 export type LogTab = "creatures" | "tank" | "achievements" | "howto";
-export type ShopTab = "gear" | "skills" | "bait" | "places" | "clothes";
+export type ShopTab = "gear" | "skills" | "bait" | "places" | "clothes" | "pets";
 
 /* ---------------------------- ACCESSIBILITY -------------------------------- */
 // A player-facing preferences bundle, distinct from baitId/location above:
@@ -584,6 +603,8 @@ export interface Settings {
       and every sfx* function built on it) are gated by audio.muted only and
       stay audible when this is on. */
   muteMusic: boolean;
+  /** No buzzing: see haptics.ts. */
+  noVibration: boolean;
 }
 
 export interface GameState {
@@ -699,6 +720,16 @@ export interface GameState {
       already unlocked. */
   rodCosmetic: string;
   wardrobe: Wardrobe;
+  pets: Pets;
+  daily: Daily;
+  /** The heaviest of each boss landed, by id: see bosses.ts. */
+  trophies: Partial<Record<string, number>>;
+  /** True once the guided first round has been played or skipped. */
+  guided: boolean;
+  /** Set only while the guided first round is being played. */
+  guide: Guide | null;
+  /** Seconds the goal pills have left on screen: see daily.ts. */
+  goalsT: number;
   /** The chest being opened, during phase "treasure". */
   treasure: Treasure | null;
   /** The ⚙ SETTINGS overlay's own open/closed flag — same "own boolean,
@@ -736,6 +767,10 @@ export interface SaveData {
       unearned cosmetic — falls back to ROD_COSMETICS[0]'s id otherwise. */
   rodCosmetic: string;
   wardrobe: Wardrobe;
+  pets: Pets;
+  daily: Daily;
+  trophies: Partial<Record<string, number>>;
+  guided: boolean;
 }
 
 export interface View {

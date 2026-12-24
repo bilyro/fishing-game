@@ -16,9 +16,23 @@ const SKY_NIGHT = { top: "#020611", mid: "#0a1830", bottom: "#16233f" };
 const STORM_TINT = "#28323f";
 const NIGHT_DEEP = "#020b14";
 
-const LOCATION_TINT: Partial<Record<Location, { sky: string; water: string; mix: number }>> = {
-  reef:    { sky: "#2f6b52", water: "#1f9a7c", mix: 0.22 },
-  channel: { sky: "#2b3a6b", water: "#16234a", mix: 0.30 }
+/** Each place has its own sky: day, dusk and night. */
+const SKY: Record<Location, { day: Stops; dusk: Stops; night: Stops }> = {
+  dock: { day: SKY_DAY, dusk: SKY_DUSK, night: SKY_NIGHT },
+  reef: {
+    day:   { top: "#1478d4", mid: "#4fc0ee", bottom: "#fff0d2" },
+    dusk:  { top: "#20225c", mid: "#72478a", bottom: "#ffa35e" },
+    night: { top: "#04081e", mid: "#10224a", bottom: "#1d3a58" }
+  },
+  channel: {
+    day:   { top: "#142650", mid: "#2f5384", bottom: "#8ba3c2" },
+    dusk:  { top: "#0a102a", mid: "#26305e", bottom: "#94607a" },
+    night: { top: "#01040d", mid: "#08132b", bottom: "#182848" }
+  }
+};
+const WATER_TINT: Partial<Record<Location, { color: string; mix: number }>> = {
+  reef:    { color: "#14c2ac", mix: 0.45 },
+  channel: { color: "#16234a", mix: 0.36 }
 };
 
 /** 1 = full day, 0 = full night, 0.5 = dusk or dawn. */
@@ -31,15 +45,14 @@ function mixStops(s: Stops, tint: string, t: number): Stops {
 }
 
 export function skyColors(dn: number, season: SeasonInfo): Stops {
-  const from = dn < 0.5 ? SKY_NIGHT : SKY_DUSK;
-  const to   = dn < 0.5 ? SKY_DUSK  : SKY_DAY;
+  const own = SKY[state.location];
+  const from = dn < 0.5 ? own.night : own.dusk;
+  const to   = dn < 0.5 ? own.dusk  : own.day;
   const t = dn < 0.5 ? dn * 2 : (dn - 0.5) * 2;
   let sky: Stops = {
     top: mixHex(from.top, to.top, t), mid: mixHex(from.mid, to.mid, t), bottom: mixHex(from.bottom, to.bottom, t)
   };
   sky = mixStops(sky, STORM_TINT, state.rainAlpha * 0.5);
-  const loc = LOCATION_TINT[state.location];
-  if (loc) sky = mixStops(sky, loc.sky, loc.mix);
   return mixStops(sky, season.tint, SEASON_TINT_MIX);
 }
 
@@ -50,8 +63,9 @@ export function waterColors(dn: number, season: SeasonInfo): Stops {
     mid:    mixHex("#17608c", NIGHT_DEEP, clamp(night * 0.62 + storm * 0.22, 0, 1)),
     bottom: mixHex("#0a3150", NIGHT_DEEP, clamp(night * 0.66 + storm * 0.15, 0, 1))
   };
-  const loc = LOCATION_TINT[state.location];
-  if (loc) w = mixStops(w, loc.water, loc.mix);
+  const loc = WATER_TINT[state.location];
+  // At night the reef's turquoise fades with the light.
+  if (loc) w = mixStops(w, loc.color, loc.mix * (state.location === "reef" ? 0.25 + 0.75 * dn : 1));
   return mixStops(w, season.waterTint, SEASON_TINT_MIX * 0.7);
 }
 

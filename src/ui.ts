@@ -1,3 +1,4 @@
+import { sfxTap } from "./audio";
 import { canvas, ctx, font, roundRect, view } from "./render-scene";
 import { fitUi, inRect, nextInDirection } from "./ui-layout";
 import type { Rect } from "./ui-layout";
@@ -66,7 +67,7 @@ export function tappable(id: string, x: number, y: number, w: number, h: number,
 
 export function tap(x: number, y: number): boolean {
   focus = null;
-  for (let i = hots.length - 1; i >= 0; i--) if (inRect(hots[i]!, x, y)) { hots[i]!.act(); return true; }
+  for (let i = hots.length - 1; i >= 0; i--) if (inRect(hots[i]!, x, y)) { sfxTap(); hots[i]!.act(); return true; }
   return false;
 }
 const mainButton = (): number => Math.max(0, hots.findIndex((h) => h.main));
@@ -76,7 +77,8 @@ export function moveFocus(dx: number, dy: number): void {
   focus = hots[i < 0 ? mainButton() : nextInDirection(hots, i, dx, dy)]!.id;
 }
 export function pressFocus(): void {
-  (hots.find((h) => h.id === focus) ?? hots[mainButton()])?.act();
+  const h = hots.find((b) => b.id === focus) ?? hots[mainButton()];
+  if (h) { sfxTap(); h.act(); }
 }
 /** Ring round the button the arrow keys are on. Drawn last. */
 export function drawFocus(): void {

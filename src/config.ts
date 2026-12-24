@@ -97,6 +97,8 @@ export const CONFIG: Config = {
   MIN_TOUCH_PX: 48,        // Apple asks 44, Android 48 — take the larger
 
   CHALLENGE_REWARD: 40,    // coins paid the instant a session challenge completes
+  GOALS_SECONDS: 6,        // the goal pills show this long as a round starts
+  GOALS_NEWS_SECONDS: 4,   // and this long again when one moves, or the weather turns
 
   CHANNEL_COST: 900,       // one-time shop unlock price for the Deep Channel
   REEF_COST: 350,          // one-time shop unlock price for the Reef
@@ -365,6 +367,30 @@ export const SPECIES: Species[] = [
     trait:"none", tier:"Easy", junk:true, location:"dock", points:0 }
 ];
 
+/* The giants are kept apart from SPECIES, so pickSpecies(), the logbook's counts,
+   awards and the wanted fish never see them; speciesById() finds both. They have
+   their own fight: see bosses.ts. */
+export const BOSSES: Species[] = [
+  { id:"old_whiskers", name:"Old Whiskers", shape:"fish", rarity:0,
+    weight:[60, 120], ptsPerKg:3, length:235, color:"#6f755a", accent:"#e4dcbc", speed:34,
+    depth:[500, 620], range:[0, 1], bitePower:1,
+    zoneWidth:0.212, zoneSpeed:0.185, pull:0.2, grip:1.12, lungeEvery:2.4,
+    trait:"lunge", tier:"Monstrous", junk:false, location:"dock", points:0 },
+  { id:"big_bruno", name:"Big Bruno", shape:"fish", rarity:0,
+    weight:[150, 350], ptsPerKg:1.6, length:215, color:"#b9924c", accent:"#573e1d", speed:30,
+    depth:[490, 610], range:[0, 1], bitePower:1,
+    zoneWidth:0.208, zoneSpeed:0.187, pull:0.198, grip:1.15, lungeEvery:2.3,
+    trait:"lunge", tier:"Monstrous", junk:false, location:"reef", points:0 },
+  { id:"sea_serpent", name:"The Sea Serpent", shape:"fish", rarity:0,
+    weight:[100, 270], ptsPerKg:2.8, length:280, color:"#dbe4ec", accent:"#c8252f", speed:40,
+    depth:[480, 610], range:[0, 1], bitePower:1,
+    zoneWidth:0.202, zoneSpeed:0.19, pull:0.2, grip:1.2, lungeEvery:1.9,
+    trait:"thrash", tier:"Abyssal", junk:false, location:"channel", points:0 }
+];
+
+export const speciesById = (id: string): Species | undefined =>
+  SPECIES.find((s) => s.id === id) ?? BOSSES.find((s) => s.id === id);
+
 /* The Phantom is not a SPECIES entry — pickSpecies() only ever draws from that
    array above, so this can never be hooked, weighed, scored, or logged. It's a
    single oversized shadow that occasionally drifts through the lake and bolts
@@ -430,7 +456,7 @@ export const fmtKg = (kg: number): string =>
             : kg.toFixed(2) + " kg";
 
 // Typical points for the roster display: what a mid-weight example is worth.
-for (const sp of SPECIES) {
+for (const sp of [...SPECIES, ...BOSSES]) {
   sp.points = sp.junk ? 0
     : Math.max(1, Math.round((sp.weight[0] + sp.weight[1]) / 2 * sp.ptsPerKg));
 }
@@ -572,7 +598,7 @@ export const SKILL_MAX_LEVEL = SKILL_COSTS.length;
 
 export const SKILLS: Skill[] = [
   { id:"chum", name:"Chum Slick", icon:"chum",
-    blurb:"Your lure calls fish over by itself",
+    blurb:"Your bait calls fish over by itself",
     detail: lv => "auto-chum every " + CHUM_EVERY[lv - 1] + "s" },
 
   { id:"trophy", name:"Trophy Sense", icon:"trophy",
@@ -706,6 +732,28 @@ export const BITE_WRIGGLE_BODY_RATE = 14;
 export const BITE_WRIGGLE_FIN_RATE = 18;
 
 /* ----------------------------- ROUND BONUSES ----------------------------- */
+/** The giants, one for each place: see bosses.ts. */
+export const BOSS_IDS = ["old_whiskers", "big_bruno", "sea_serpent"] as const;
+
+export const BOSS_CHANCE = 0.2;           // odds a round has one
+export const BOSS_AFTER = 20;             // earliest it swims in, seconds into the round
+export const BOSS_LATEST = 55;            // latest, so there is time to reach it
+export const BOSS_BEFORE_END = 15;        // never in the last seconds
+export const BOSS_STAY = 35;              // seconds it swims before leaving
+export const BOSS_DRAW_SIZE = 1.15;       // its length in the lake is `length` times this
+export const BOSS_PRIZES = { dock: 400, reef: 900, channel: 2000 } as const;
+/* The fight. A third reeled in starts a run: it takes some line back and the
+   zone quickens, then it tires. BOSS_SPEED_MAX holds even in a storm, well
+   under the marker's 0.31 (see REEL_GRAVITY above). */
+export const BOSS_RUN_LOSS = 0.08;
+export const BOSS_RUN_SECONDS = 2.2;
+export const BOSS_RUN_SPEED = 1.4;
+export const BOSS_TIRED_SECONDS = 3;
+export const BOSS_TIRED_SPEED = 0.7;
+export const BOSS_TIRED_WIDTH = 1.12;
+export const BOSS_SPEED_MAX = 0.265;
+export const BOSS_BANNER_SECONDS = 4.5;   // the catch card stays up longer
+
 // Chests and the wanted fish: see bonus.ts.
 export const TREASURE_CHANCE = 0.5;       // odds a round has a chest
 export const TREASURE_PRIZES = { dock: [60, 120, 250], reef: [150, 300, 600], channel: [300, 600, 1200] } as const;
@@ -768,7 +816,7 @@ const ofTier = (tier?: Tier): string[] =>
   SPECIES.filter(sp => !sp.junk && (!tier || sp.tier === tier)).map(sp => sp.id);
 
 export const ACHIEVEMENTS: Achievement[] = [
-  { id:"first",    name:"First Blood",     desc:"Land your first catch.",
+  { id:"first",    name:"First Catch",     desc:"Land your first catch.",
     ...count(s => s.catches, 1) },
   { id:"two_five", name:"Making a Living", desc:"Land 25 catches.",
     ...count(s => s.catches, 25) },
@@ -900,6 +948,9 @@ export function blankStats(): Stats {
     species: {}                      // id -> { count, heaviest, kg }
   };
 }
+
+/** Coins for the goal of the day (daily.ts). */
+export const DAILY_REWARD = 150;
 
 /* ------------------------------ CHALLENGES ------------------------------- */
 /* Two of these are picked at random every time the page loads (see

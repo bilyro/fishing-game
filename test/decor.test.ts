@@ -1,3 +1,4 @@
+import "./browser";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Mesh, Vector3 } from "three";

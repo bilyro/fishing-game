@@ -5,10 +5,14 @@ import { gear } from "./gear";
 import { input, PAD, PAD_BUTTONS, padRect, steering, isCoarsePointer } from "./input";
 import { audio } from "./audio";
 import { pauseRound } from "./update";
+import { dailyNow } from "./daily";
+import { drawBites, bangSpot } from "./render-creatures";
+import { drawGuide } from "./render-guide";
 import {
-  C, ui, lakeToUi, box, panel, meter, icon, label, lakeLabel, row, pill, word, sign, button, goFace, creature
+  C, ui, lakeToUi, box, panel, meter, icon, label, lakeLabel, row, rowWidth, pill, word, sign, button, goFace, creature
 } from "./ui";
 import type { Bit } from "./ui";
+import { drawBossCall, drawBossCard, drawBossHeader, drawZoneFish } from "./render-boss";
 import { clamp, lerp } from "./util";
 import type { Banner, Species } from "./types";
 
@@ -74,17 +78,19 @@ export function drawHud(): void {
   button("pause", right - 44, TOP, 44, 44, [sign("pause", 24)], pauseRound);
 
   if (state.phase === "reeling") drawFight();
-  else if (state.phase !== "resolving") { drawWanted(); drawGoals(right, hs); }
+  else if (state.phase !== "resolving" && !state.guide) { drawWanted(); drawGoals(right, hs); }
 
   if (state.phase === "aiming") drawCastBar();
   else if (steering()) drawSteering(right);
   else if (state.phase === "biting") drawStrike();
-  drawHint(hs);
+  if (!state.guide) drawHint(hs);
   if (state.phase === "resolving" && state.banner) drawCatchCard(state.banner);
+  drawGuide(hs);
+  if (steering()) drawBites();             // last, so the "!" is never covered
 }
 
-/** Under the score: the combo, the two goals of this visit, and anything
-    changing the fishing right now. */
+/** Under the score: the combo, then the goals. They step back after a few
+    seconds (daily.ts says when), and the pause menu always lists them. */
 function drawGoals(right: number, hs: number): void {
   let y = 66;
   if (state.round.combo > 0) {
@@ -95,11 +101,23 @@ function drawGoals(right: number, hs: number): void {
     ctx.restore();
     y += 34;
   }
-  for (const c of state.session.challenges) {
-    pill([sign(c.done ? "check" : "ring", 15, c.done ? C.green : C.dim), word(c.text, 12.5 * hs, c.done ? C.green : C.white)],
+  const alpha = clamp(state.goalsT / 0.6, 0, 1);
+  if (!alpha || state.phase === "paused") return;
+  ctx.save(); ctx.globalAlpha *= alpha;
+  goalList(right, y, hs);
+  ctx.restore();
+}
+
+/** The two goals of this visit, the day's goal, and anything changing the fishing right now. */
+export function goalList(right: number, y: number, hs: number): void {
+  const goal = (done: boolean, text: string): void => {
+    pill([sign(done ? "check" : "ring", 15, done ? C.green : C.dim), word(text, 12.5 * hs, done ? C.green : C.white)],
          right, y, 28, "right", 12, C.panel, 6);
     y += 34;
-  }
+  };
+  for (const c of state.session.challenges) goal(c.done, c.text);
+  const d = dailyNow(), count = d.goal.target > 1 ? "  " + d.got + " / " + d.goal.target : "";
+  goal(d.done, d.done ? "Daily goal done" : "Today: " + d.goal.text + count);
   const news: string[] = [];
   if (isStorm()) news.push("Storm: easier bites, harder fights");
   if (isNight()) news.push("Night: easier bites");
@@ -127,7 +145,7 @@ function drawHint(hs: number): void {
     case "aiming":
       s = input.pressed ? "LET GO TO CAST" : touch ? "HOLD TO CAST" : "HOLD SPACE TO CAST"; break;
     case "waiting":
-      if (!touch) s = "ARROWS MOVE THE LURE  ·  SPACE TO JIG"; break;
+      if (!touch) s = "ARROWS MOVE THE BAIT  ·  SPACE TO JIG"; break;
     case "biting": s = touch ? "TAP NOW" : "PRESS SPACE NOW"; break;
     case "reeling": s = touch ? "HOLD TO PULL UP" : "HOLD SPACE TO PULL UP"; x = Math.max(x, fightX() + FIGHT_W + 150); break;
   }
@@ -155,16 +173,43 @@ function drawSteering(right: number): void {
   }
   // JIG only marks the spot: a tap anywhere on the lake twitches the lure.
   // It steps aside when the lure is behind it, and dims until it is ready again.
-  const size = Math.max(84, PAD.s * 1.45), jx = right - size, jy = ui.H - 22 - size;
+  const { x: jx, y: jy, w: size } = jigRect();
   const covers = Math.hypot(lure.x - jx - size / 2, lure.y - jy - size / 2) < size * 0.62;
   ctx.globalAlpha *= covers ? 0.3 : state.hook.cooldown > 0 ? 0.6 : 1;
   goFace(jx, jy, size, size, size / 2);
   label("JIG", jx + size / 2, jy + size / 2, 22, C.ink, "center");
   ctx.restore();
 
+  if (!state.guide) drawDepth(right, lure);
+}
+
+export function jigRect(): { x: number; y: number; w: number; h: number } {
+  const size = Math.max(84, PAD.s * 1.45);
+  return { x: ui.W - EDGE - size, y: ui.H - 22 - size, w: size, h: size };
+}
+
+/* Which side of the bait the depth pill sits on: right, left, then the same two
+   below. It only moves when a "!" is in its way, and only goes home when there is
+   plenty of room, so it never flickers. Where a label sits is drawing, not rules. */
+let depthSide = 0;
+
+function drawDepth(right: number, lure: { x: number; y: number }): void {
   const depth = Math.round((state.hook.targetY - CONFIG.WATER_TOP) / 10), far = Math.round((state.hook.targetX - CONFIG.ROD_X) / 10);
-  const flip = lure.x > right - 190;
-  pill([word(depth + " m deep", 13), word(far + " m out", 13, C.dim)], lure.x + (flip ? -16 : 16), Math.min(lure.y - 14, ui.H - 34), 28, flip ? "right" : "left", 12);
+  const bits = [word(depth + " m deep", 13), word(far + " m out", 13, C.dim)], w = rowWidth(bits) + 24;
+  const spot = (side: number): { x: number; y: number } => ({
+    x: side % 2 ? lure.x - 16 - w : lure.x + 16,
+    y: Math.min(side < 2 ? lure.y - 14 : lure.y + 20, ui.H - 34)
+  });
+  const marks = state.fish.filter((f) => f.mood === "interested").map(bangSpot);
+  const clear = (side: number, gap: number): boolean => {
+    const p = spot(side);
+    return p.x >= 4 && p.x + w <= right
+      && marks.every((m) => m.x + m.r + gap < p.x || m.x - m.r - gap > p.x + w || m.y + m.r + gap < p.y || m.y - m.r - gap > p.y + 28);
+  };
+  if (depthSide && clear(0, 40)) depthSide = 0;
+  if (!clear(depthSide, 6)) depthSide = [0, 1, 2, 3].find((s) => clear(s, 6)) ?? depthSide;
+  const p = spot(depthSide);
+  pill(bits, p.x, p.y, 28, "left", 12);
 }
 
 function drawStrike(): void {
@@ -178,6 +223,7 @@ function drawStrike(): void {
 const FIGHT_W = 132, FIGHT_H = 276;
 /** Past the end of the dock and the rod tip, so neither is ever covered. */
 const fightX = (): number => lakeToUi(362, 0).x;
+export const fightRect = (): { x: number; y: number; w: number; h: number } => ({ x: fightX(), y: 92, w: FIGHT_W, h: FIGHT_H });
 
 /* Green against orange is hard to tell apart for some, so the colour-blind
    setting moves this panel onto blue and magenta. */
@@ -193,12 +239,15 @@ function drawFight(): void {
 
   // What is on the line
   const cx = ui.W / 2, gold = fish.golden, pts = Math.round(pointsFor(fish) * (gold ? CONFIG.GOLDEN_MULT : 1));
+  if (r.boss) drawBossHeader(r, fish);
+  else {
   panel(cx - 135, 12, 270, 58);
   creature(sp, cx - 87, 41, 76, 44, { phase: state.time * 6, golden: gold ? 0.5 : 0 });
   label(sp.name, cx - 40, 31, 16, gold ? C.gold : C.white, "left", 165);
   row([word(fmtKg(fish.kg), 13.5, C.dim), word("+" + pts, 13.5, C.green), word(sp.tier, 13.5, tierColor(sp.tier))], cx - 40, 52);
 
   if (state.round.wanted && !state.round.wanted.done && state.round.wanted.id === sp.id) pill([word("WANTED  +" + state.round.wanted.reward, 12, C.ink)], cx, 62, 22, "center", 10, C.gold);
+  }
 
   // The gauge: keep the yellow marker on the moving zone
   panel(x, y, FIGHT_W, FIGHT_H);
@@ -206,7 +255,8 @@ function drawFight(): void {
   box(gx, gy, gw, gh, C.well, 9);
   const zoneH = r.zoneWidth * gh, zoneY = gy + gh * (1 - r.zone) - zoneH / 2, on = Math.abs(r.marker - r.zone) <= r.zoneWidth / 2;
   box(gx + 3, zoneY, gw - 6, zoneH, on ? c.zone : c.off, 8, on ? c.edge : "rgba(200,225,245,0.6)", 2);
-  creature(sp, gx + gw / 2, zoneY + zoneH / 2, 34, Math.min(28, zoneH - 6), { phase: state.time * 12, puff: 1 });
+  if (r.boss) drawZoneFish(sp, gx + gw / 2, zoneY + zoneH / 2, zoneH - 6);
+  else creature(sp, gx + gw / 2, zoneY + zoneH / 2, 34, Math.min(28, zoneH - 6), { phase: state.time * 12, puff: 1 });
   box(gx - 6, gy + gh * (1 - r.marker) - 5, gw + 12, 10, "#ffd34d", 5, "#4a2c14", 1.5);
 
   // How much is reeled in, and how close the line is to snapping
@@ -216,7 +266,8 @@ function drawFight(): void {
   creature(sp, x + 83, gy + bh + 15, 26, 16);
   icon("line", x + 111, gy + bh + 15, danger ? 19 + Math.sin(state.time * 18) * 2 : 18, danger ? c.danger : c.line);
 
-  if (r.flash > 0) {
+  if (r.boss) drawBossCall(r, Math.max(cx, x + FIGHT_W + 130));
+  else if (r.flash > 0) {
     ctx.save(); ctx.globalAlpha = Math.min(1, r.flash * 1.4);
     lakeLabel("IT FIGHTS BACK!", Math.max(cx, x + FIGHT_W + 130), 100, 26, "#ffb27a");
     ctx.restore();
@@ -226,6 +277,7 @@ function drawFight(): void {
 /* --------------------------- LANDED, OR LOST ----------------------------- */
 
 function drawCatchCard(b: Banner): void {
+  if (b.boss) { drawBossCard(b); return; }
   const k = clamp(b.t / 0.25, 0, 1), cx = ui.W / 2, y = 84 - (1 - k) * 16, sp = b.species as Species | null;
   ctx.save(); ctx.globalAlpha = k;
   if (b.landed && sp) {
