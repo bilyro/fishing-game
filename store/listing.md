@@ -11,7 +11,7 @@ Dockside
 
 ## Promotional text (App Store, 170 char max — can be updated anytime without a new review)
 
-You never know what's down there until you hook it. Follow the shadows, win the fight, and look out for treasure chests on the lake bed.
+You never know what's down there until you hook it. Follow the shadows, win the fight, and watch for the giants that swim by now and then.
 
 ## Full description (both stores, up to 4000 char)
 
@@ -25,19 +25,24 @@ HOW TO PLAY
 • Jig: tap to bring fish closer, but do it too much and you'll scare them off.
 • Fight: tap to strike, then hold and let go to keep your marker on the fish before the line snaps.
 
-Land one fish after another to build a combo worth up to 4 times the points.
+Your first round shows you how, one step at a time. Land one fish after another to build a combo worth up to 4 times the points.
+
+MEET THE GIANTS
+Now and then, something huge swims in. Old Whiskers lives at the Dock, Big Bruno at the Reef, and The Sea Serpent in the Deep Channel. Each one puts up a long fight in three parts. Land it to win a big coin prize and a place on your trophy board.
 
 LOOK FOR EXTRA COINS
 • Treasure chests: some rounds, a chest sinks to the lake bed. Lower your bait onto it and pick one of three. Every chest has coins inside.
 • Wanted fish: each round names one fish that pays a bonus if you land it.
+• Daily goal: a small new goal every day. Miss a day and you lose nothing.
 
 THREE PLACES TO FISH
-Start at the Dock, then open the Reef and the Deep Channel. Each has its own creatures, more than 30 in all, from tiny minnows to giants of the deep. Fish by day or by night, in calm weather or in a storm.
+Start on the wooden dock by the mountains. Then open the Reef, with its palm islands and bamboo pier, and the Deep Channel, where you fish from a boat near the lighthouse. Each place has its own music and its own creatures, more than 30 in all. Fish by day or by night, in calm weather or in a storm.
 
 MAKE IT YOURS
 • Spend your coins on better gear and new skills.
 • Choose a bait: worm, feather fly, shrimp or gold spinner.
 • Dress your fisherman in hats and coats, from a straw hat to a gold crown.
+• Bring a pet along: a cat, a dog, a duck or a penguin.
 • Win awards to earn new rod colors.
 • Fill your logbook with every fish you catch, and see them swim in your tank.
 
