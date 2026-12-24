@@ -53,7 +53,7 @@ test("the bars hold still for a leap; letting go helps, holding on costs nothing
 });
 
 test("leaps leave the odds much the same, answered or not", () => {
-  for (const id of ["marlin", "trout"]) {
+  for (const id of ["marlin", "trout", "ray"]) {
     const yes = odds(id, 150).win, no = odds(id, 150, 0, 200, false).win;
     assert.ok(Math.abs(yes - no) < 0.15, id + " " + yes + " " + no);
   }

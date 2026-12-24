@@ -25,7 +25,6 @@ const splash = (x: number): void => {
 
 /** Moves the leap on. True while it holds the bars still. */
 export function tickJump(r: Reel, dt: number): boolean {
-  r.grace = Math.max(0, (r.grace ?? 0) - dt);
   const h = state.hook;
   if (!r.jump) {
     if (r.run || r.jumpAt === undefined || (r.progress < r.jumpAt && r.fightTime < r.jumpAt * 14)) return false;
@@ -48,7 +47,7 @@ export function tickJump(r: Reel, dt: number): boolean {
     r.strain = Math.max(0, r.strain - RUN_RELIEF);
     sfxBite();
   }
-  if (m.t >= JUMP_SECONDS) { r.jump = null; r.jumped = true; r.grace = JUMP_GRACE; }
+  if (m.t >= JUMP_SECONDS) { r.jump = null; r.settle = true; r.grace = JUMP_GRACE; }
   return true;
 }
 
@@ -58,6 +57,6 @@ export function jumpPose(): { angle: number; grow: number } | null {
   if (!m) return null;
   const [up, down] = JUMP_AIR, u = clamp((m.t - up) / (down - up), 0, 1);
   const tilt = m.t < up ? -0.6 : lerp(-1.1, 1.1, u);
-  return { angle: m.dir > 0 ? tilt : Math.PI - tilt, grow: 1 + 1.1 * Math.sin(Math.PI * u) };
+  return { angle: m.dir > 0 ? tilt : Math.PI - tilt, grow: 1 + (state.hook.fish?.species.shape === "ray" ? 0.45 : 1.1) * Math.sin(Math.PI * u) };   // a ray is wide enough already
 }
 

@@ -1,8 +1,8 @@
 import { ctx } from "./render-scene";
-import { C, ui, lakeToUi, lakeLabel, pill, word } from "./ui";
+import { lakeToUi } from "./ui";
+import { callX, fightCall } from "./render-calls";
 import { CONFIG, JUMP_AIR, JUMP_CALM } from "./config";
 import { state } from "./state";
-import { clamp } from "./util";
 
 /* ------------------------------ JUMPS, DRAWN ----------------------------- */
 
@@ -40,14 +40,7 @@ export function drawJumpSplash(): void {
 export function drawJumpCall(): void {
   const m = state.reel?.jump;
   if (!m) return;
-  const p = lakeToUi(state.hook.x, CONFIG.WATER_TOP + 130), x = clamp(p.x, Math.min(lakeToUi(362, 0).x + 320, ui.W - 185), ui.W - 185);
-  const call = (title: string, sub = ""): void => {
-    const k = m.calm ? 1 : 1 + Math.sin(state.time * 12) * 0.03;
-    ctx.save(); ctx.translate(x, p.y); ctx.scale(k, k);
-    lakeLabel(title, 0, 0, 30, m.calm ? C.green : C.gold);
-    if (sub) pill([word(sub, 16, C.white)], 0, 22, 32, "center", 16);
-    ctx.restore();
-  };
+  const p = lakeToUi(state.hook.x, CONFIG.WATER_TOP + 130), call = (title: string, sub = ""): void => fightCall(callX(p.x), p.y, title, sub, m.calm);
   if (m.calm) call("NICE JUMP!");
   else if (m.held) call("SPLASH!");
   else if (m.t < JUMP_AIR[0]) call("IT'S GOING TO JUMP!", "LET GO");

@@ -1,9 +1,9 @@
 import { ctx } from "./render-scene";
-import { C, ui, lakeToUi, lakeLabel, pill, word } from "./ui";
+import { C, ui, lakeToUi } from "./ui";
+import { callX, fightCall } from "./render-calls";
 import { CONFIG } from "./config";
 import { state } from "./state";
 import { isCoarsePointer } from "./input";
-import { clamp } from "./util";
 
 /* ------------------------------ RUNS, DRAWN ------------------------------ */
 
@@ -39,14 +39,9 @@ export function drawRunCall(): void {
   const m = state.reel?.run;
   if (!m) return;
   const fish = lakeToUi(state.hook.x, state.hook.y);
-  // Clear of the fight panel where there is room, and never off the right side or the bottom.
-  const x = clamp(fish.x, Math.min(lakeToUi(362, 0).x + 320, ui.W - 185), ui.W - 185), y = Math.min(fish.y + 104, ui.H - 74);
-  if (m.turned) { lakeLabel("TURNED IT!", x, y, 30, C.green); return; }
-  const k = 1 + Math.sin(state.time * 12) * 0.03;
-  ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
-  lakeLabel("IT'S RUNNING!", 0, 0, 30, C.gold);
-  pill([word(isCoarsePointer ? "SWIPE THE OTHER WAY" : "PRESS THE OTHER ARROW", 16, C.white)], 0, 22, 32, "center", 16);
-  ctx.restore();
+  const x = callX(fish.x), y = Math.min(fish.y + 104, ui.H - 74);
+  if (m.turned) { fightCall(x, y, "TURNED IT!", "", true); return; }
+  fightCall(x, y, "IT'S RUNNING!", isCoarsePointer ? "SWIPE THE OTHER WAY" : "PRESS THE OTHER ARROW");
   for (let i = 0; i < 3; i++) {
     ctx.globalAlpha = ((state.time * 3 - i / 3) % 1 + 1) % 1 > 0.5 ? 1 : 0.7;
     chevron(x - m.dir * (i - 1) * 30, y - 44, -m.dir);

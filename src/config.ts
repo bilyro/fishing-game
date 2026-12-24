@@ -1044,11 +1044,24 @@ export const RUN_MIN_X = 660, RUN_MAX_X = 1140; // clear of the fight panel
 export const SWIPE_UNITS = 30;                  // how far a thumb slides to count as a swipe
 
 /* --------------------------------- JUMPS --------------------------------- */
-export const JUMPERS: readonly string[] = ["trout", "bluegill", "clown", "marlin"];
+export const JUMPERS: readonly string[] = ["trout", "bluegill", "clown", "marlin", "ray", "void_ray"];
 export const JUMP_SECONDS = 1.9;
 export const JUMP_AIR = [0.5, 1.6] as const;    // out of the water between these seconds
 export const JUMP_CALM = [0.75, 1.4] as const;  // the line must be let go all through this
 export const JUMP_GRACE = 0.25;                 // no strain for this long after it lands
+
+/* --------------------------------- MOVES --------------------------------- */
+export const MOVERS: Partial<Record<string, "crab" | "ray" | "squid" | "puffer">> = {
+  crab: "crab", hermitcrab: "crab", stingray: "ray",
+  cuttlefish: "squid", reefoctopus: "squid", squid: "squid", channel_squid: "squid", puffer: "puffer", lionfish: "puffer"
+};
+export const MOVE_AT = 0.32;                    // how far reeled in it is by then
+export const MOVE_SECONDS = { crab: 2.2, ray: 2.2, squid: 2.2, puffer: 1.8 } as const;
+export const MOVE_TAPS = 3;                     // to shake a crab off its rock
+export const MOVE_HOLD = 0.9;                   // seconds of steady hold to peel a ray up
+export const MOVE_CALM = JUMP_CALM;             // a puffer's line must be let go all through this
+export const SQUID_HIDE = 0.8;                  // seconds a squid is gone in its ink
+export const MOVE_REACH = 170;                  // how near a squid a tap must land
 
 /* ------------------------------- A NEW FISH ------------------------------ */
 export const REVEAL_TURN = 0.9;                 // when the shadow turns into the fish

@@ -3,6 +3,7 @@ import { CONFIG, pointsFor, fmtKg, COMBO_POP_SCALE, COMBO_POP_DURATION, SPECIES 
 import { state, revealing, toastFits, comboMult, inRound, isNight, isStorm } from "./state";
 import { drawRunCall } from "./render-runs";
 import { drawJumpCall } from "./render-jumps";
+import { drawMoveCall } from "./render-moves";
 import { catchTags, drawReveal, medalTag } from "./render-reveal";
 import { gear } from "./gear";
 import { input, PAD, PAD_BUTTONS, padRect, steering, isCoarsePointer } from "./input";
@@ -153,7 +154,7 @@ function drawHint(hs: number): void {
       else if (!touch) s = "ARROWS MOVE THE BAIT  ·  SPACE TO JIG";
       break;
     case "biting": s = touch ? "TAP NOW" : "PRESS SPACE NOW"; break;
-    case "reeling": if (state.reel?.run || state.reel?.jump) break;
+    case "reeling": if (state.reel?.run || state.reel?.jump || state.reel?.move) break;
       s = touch ? "HOLD TO PULL UP" : "HOLD SPACE TO PULL UP"; x = Math.max(x, fightX() + FIGHT_W + 150); break;
   }
   if (s) pill([word(s, 16 * hs)], x, y, 40, "center", 18);
@@ -273,7 +274,7 @@ function drawFight(): void {
   creature(sp, x + 83, gy + bh + 15, 26, 16);
   icon("line", x + 111, gy + bh + 15, danger ? 19 + Math.sin(state.time * 18) * 2 : 18, danger ? c.danger : c.line);
 
-  if (r.jump) { box(x, y, FIGHT_W, FIGHT_H, "rgba(4, 16, 30, 0.55)", 22); drawJumpCall(); }   // held still
+  if (r.jump || r.move) { box(x, y, FIGHT_W, FIGHT_H, "rgba(4, 16, 30, 0.55)", 22); drawJumpCall(); drawMoveCall(); }   // held still
   else if (r.run) drawRunCall();
   else if (r.boss) drawBossCall(r, Math.max(cx, x + FIGHT_W + 130));
   else if (r.flash > 0) {

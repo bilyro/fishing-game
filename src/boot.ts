@@ -179,7 +179,7 @@ canvas.addEventListener("pointerdown", (e) => {
   if (tap(p.x, p.y) || menuOpen()) return;
   if (padHit(p.x, p.y)) { padFinger = e.pointerId; steerAt(p.x, p.y); return; }
   pressFinger = e.pointerId; swipeFrom = p.x;
-  press();
+  press({ x: (p.x * ui.scale + ui.offX - view.offX) / view.scale, y: (p.y * ui.scale + ui.offY - view.offY) / view.scale });
 });
 
 window.addEventListener("pointermove", (e) => {

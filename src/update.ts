@@ -30,6 +30,7 @@ import {
 import { bossDepth, bossFightX, bossLeaving, bossOnLine, bossRoam, claimBoss, isBoss, rollBoss, tickBoss, tickBossFight } from "./bosses";
 import { planRuns, runBend, runPace, tickRun } from "./runs";
 import { planJump, tickJump } from "./jumps";
+import { planMove, tickMove } from "./moves";
 import { medal } from "./medals";
 import { claimWanted, missingWanted, pickWanted, rollChest, tickChest } from "./bonus";
 import { beginGuide, leaveGuide, tickGuide } from "./guide";
@@ -416,7 +417,7 @@ function startReel(fish: RoamingFish): void {
     const r = state.reel;
     r.boss = { runs: 0, t: 0, speed: zs, width: zw, x: bossFightX(s, state.hook.x) };
   }
-  planRuns(state.reel, s); planJump(state.reel, s);
+  planRuns(state.reel, s); planJump(state.reel, s); planMove(state.reel, s);
   setPhase("reeling");
 }
 
@@ -868,7 +869,8 @@ export function update(dt: number): void {
       fish.bodyPhase += dt * (REEL_WRIGGLE_BODY_BASE + r.strain * REEL_WRIGGLE_BODY_STRAIN_MULT);
       fish.finPhase  += dt * (REEL_WRIGGLE_FIN_BASE  + r.strain * REEL_WRIGGLE_FIN_STRAIN_MULT);
 
-      if (tickJump(r, dt)) { consumePress(); consumeRelease(); break; }   // the bars hold still for a leap
+      r.grace = Math.max(0, (r.grace ?? 0) - dt);
+      if (tickJump(r, dt) || tickMove(r, dt)) { consumePress(); consumeRelease(); break; }   // the bars hold still for these
 
       // Marker: held pulls up, released drops.
       r.vel += (input.pressed ? CONFIG.REEL_LIFT : -CONFIG.REEL_GRAVITY) * dt;
@@ -911,7 +913,7 @@ export function update(dt: number): void {
       }
       // A giant is held in mid water, so it clears both the bed and the surface.
       h.y = r.boss ? lerp(h.y, lerp(Math.min(h.targetY, 500), CONFIG.WATER_TOP + 70, r.progress), Math.min(1, dt * 4))
-         : r.jumped ? lerp(h.y, lerp(h.targetY, CONFIG.WATER_TOP + 30, r.progress), Math.min(1, dt * 4))   // sinks back after a leap
+         : r.settle ? lerp(h.y, lerp(h.targetY, CONFIG.WATER_TOP + 30, r.progress), Math.min(1, dt * 4))   // eases back after a leap or a move
                    : lerp(h.targetY, CONFIG.WATER_TOP + 30, r.progress);
       buzzStrain(r.strain, state.time);
 

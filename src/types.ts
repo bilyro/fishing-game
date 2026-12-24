@@ -268,6 +268,8 @@ export interface InputState {
   dy: number;
   /** A sideways swipe of the pressing finger this frame, -1 or 1. */
   swipe: number;
+  /** Where the last press landed, in lake units; null for a key. */
+  at: { x: number; y: number } | null;
 }
 
 export interface Pad {
@@ -466,10 +468,14 @@ export interface Reel {
   /** How far reeled in it will next run across the lake, and the run under way (runs.ts). */
   runsAt?: number[];
   run?: { t: number; dir: number; fromX: number; toX: number; turned: boolean } | null;
-  /** The same for its one leap (jumps.ts): under way, already done, and seconds of no strain after it. */
+  /** The same for its one leap (jumps.ts). */
   jumpAt?: number;
   jump?: Jump | null;
-  jumped?: boolean;
+  /** Its one move (moves.ts), the same way. */
+  moveAt?: number;
+  move?: Move | null;
+  /** After either: the lure eases back to its depth, with no strain for a moment. */
+  settle?: boolean;
   grace?: number;
   /** Set for a giant: runs made, seconds left of the run and rest, and its
       own zone speed, width and place on the lake. See bosses.ts. */
@@ -482,6 +488,9 @@ export interface BiteState {
 
 /** A leap out of the water: which way it goes, where it began and comes up, and what the thumb did. */
 export interface Jump { t: number; dir: number; fromX: number; fromY: number; upX: number; held: boolean; calm: boolean; }
+
+/** A crab, ray, squid or puffer doing its own thing: where it goes, the taps or seconds held, and whether it was answered. */
+export interface Move { kind: "crab" | "ray" | "squid" | "puffer"; t: number; fromX: number; fromY: number; toX: number; toY: number; count: number; ok: boolean; }
 
 export interface Banner {
   title: string;

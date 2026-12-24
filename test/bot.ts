@@ -7,7 +7,7 @@ import { spawnFish } from "../src/spawn";
 import { speciesById, sizeFactor } from "../src/config";
 import { initSeed, rng } from "../src/util";
 
-/** `answers`: does it turn a running fish, and let go for a leap? */
+/** `answers`: does it answer runs, leaps and moves? */
 export function fight(id: string, seed: number, gearLevel = 0, delayMs = 200, answers = true): { won: boolean; seconds: number } {
   initSeed(seed + 1);
   for (const g of ["hook", "line", "reel"]) state.upgrades[g] = gearLevel;
@@ -28,7 +28,11 @@ export function fight(id: string, seed: number, gearLevel = 0, delayMs = 200, an
     const s = seen[Math.max(0, seen.length - 1 - late)]!;
     if (frames % 14 === 0) off = (rng() + rng() + rng() - 1.5) * 0.09;     // unsteady eye
     if (frames % 4 === 0) hold = s.m + s.v * 0.27 < s.z + s.zv * 0.2 + off;  // no faster than a thumb
-    input.pressed = hold && !(answers && r.jump && r.jump.t > 0.35);
+    let thumb = hold && !(answers && r.jump && r.jump.t > 0.35);
+    const m = answers ? r.move : null;
+    if (m && m.t > 0.35) thumb = m.kind === "ray" || (m.kind === "crab" ? frames % 16 < 5 : m.kind === "squid" && m.t > 1.2 && m.t < 1.3);
+    if (thumb && !input.pressed) { input.justPressed = true; input.at = null; }
+    input.pressed = thumb;
     if (answers && r.run && !r.run.turned && r.run.t > 0.45) input.swipe = -r.run.dir;
     update(1 / 60); frames++;
   }

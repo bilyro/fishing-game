@@ -24,7 +24,8 @@ at the moment you start pulling it up.
 | **3. Jig** | tap Space | Twitches the lure. Nearby shadows turn and come — watch for the stirring ring and the `!`. Jig one that's *already* coming and you may spook it (`?`) and lose it. |
 | **4. Fight** | tap, then hold / release Space | You get about a second to set the hook. **Now you see what you caught.** Hold to pull the yellow marker up, release to let it fall, and keep it inside the moving green zone. **CATCH** fills while you're on it, **STRAIN** fills while you're off it, and a full STRAIN bar snaps the line. |
 | **When it runs** | swipe, or ◀ ▶ | Strong fish bolt across the lake. Swipe the other way, or press the other arrow, to turn them. Missing it only takes longer. |
-| **When it jumps** | let go | Trout, bluegill, clownfish and marlin leap out of the water once in a fight. The bars hold still for it; letting go helps a little, and holding on costs nothing. |
+| **When it jumps** | let go | Trout, bluegill, clownfish, marlin and the big rays leap out of the water once in a fight. The bars hold still for it; letting go helps a little, and holding on costs nothing. |
+| **Its own move** | as it says | Crabs grip a rock (tap three times), stingrays lie on the sand (hold steady), squid and octopus hide in ink (tap them as they come out, or press Space), puffers and lionfish are too round or spiky to pull (let go). The bars hold still, and missing it costs nothing. |
 
 `Esc` or `P` pauses, `M` mutes, `H` opens the how-to-play and `L` your logbook,
 which both hold the round. In any menu the arrow keys move a ring from button to
