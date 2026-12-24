@@ -23,9 +23,14 @@ HOW TO PLAY
 • Cast: hold, then let go. Bigger fish live further out.
 • Hunt: keep your bait moving with the arrows. Every fish has its own depth.
 • Jig: tap to bring fish closer, but do it too much and you'll scare them off.
-• Fight: tap to strike, then hold and let go to keep your marker on the fish before the line snaps. If a strong fish runs, swipe the other way to turn it.
+• Fight: tap to strike, then hold and let go to keep your marker on the fish before the line snaps.
 
 Your first round shows you how, one step at a time. Land one fish after another to build a combo worth up to 4 times the points. When time is up, see everything you caught, what was new and what to aim for next.
+
+WATCH FOR THEIR TRICKS
+• Sharks run across the lake. Swipe the other way to turn them.
+• Marlin and manta rays leap out of the water. Let go of the line!
+• Crabs grip a rock, stingrays stick to the sand, and squid hide in a cloud of ink.
 
 MEET THE GIANTS
 Now and then, something huge swims in. Old Whiskers lives at the Dock, Big Bruno at the Reef, and The Sea Serpent in the Deep Channel. Each one puts up a long fight in three parts. Land it to win a big coin prize and a place on your trophy board.
@@ -45,6 +50,7 @@ MAKE IT YOURS
 • Bring a pet along: a cat, a dog, a duck or a penguin.
 • Win awards to earn new rod colors.
 • Fill your logbook with every fish you catch, and see them swim in your tank.
+• Land bigger ones to win a bronze, silver and gold medal for each fish.
 
 NO ADS, NO ACCOUNTS, NO INTERNET NEEDED
 Coins are only earned by playing. There is nothing to buy with real money. Dockside works fully offline, and nothing you do in it is ever sent anywhere.
