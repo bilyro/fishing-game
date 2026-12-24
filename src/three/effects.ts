@@ -23,7 +23,7 @@ export class Effects {
   readonly group = new Group();
   private drops = new InstancedMesh(new IcosahedronGeometry(1, 1), new MeshBasicMaterial({ transparent: true, opacity: 0.9 }), MAX);
   private rings = new InstancedMesh(new RingGeometry(0.88, 1, 28).rotateX(-Math.PI / 2),
-    new MeshBasicMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }), MAX);
+    new MeshBasicMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, forceSinglePass: true }), MAX);
   private at = new Object3D();
   private color = new Color();
 

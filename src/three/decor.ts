@@ -3,6 +3,7 @@ import type { Location } from "../types";
 import { mixHex } from "../util";
 import { GeoBuilder, fromTriangles, loft, makeRandom, tube } from "./geo";
 import { sceneMaterial } from "./materials";
+import { Built, type Steps } from "./steps";
 import { bedHeight, trapezoid } from "./world";
 
 /* -------------------------------- DECOR ----------------------------------
@@ -69,57 +70,61 @@ function branchCoral(b: GeoBuilder, rnd: Rnd, x: number, z: number, h: number, c
   grow([x, bedHeight(x, z) - 5, z], rnd(0, 6), 0.1, h * 0.45, h * 0.075, 2);
 }
 
-function dock(rnd: Rnd): [GeoBuilder, GeoBuilder] {
+function* dock(rnd: Rnd): Steps<[GeoBuilder, GeoBuilder]> {
   const solid = new GeoBuilder(), soft = new GeoBuilder();
-  for (let i = 0; i < 16; i++) rock(solid, rnd, rnd(-1050, 1050), rnd(-900, -230), rnd(34, 95), rnd(0.55, 0.9), "#87919a", "#7f9a6a");
-  for (let i = 0; i < 14; i++) rock(solid, rnd, rnd(-900, 900), rnd(-190, 40), rnd(6, 15), 0.6, "#9aa0a2", "#a9ab9d");
-  for (let i = 0; i < 30; i++) kelp(soft, rnd, rnd(-1100, 1100), rnd(-880, -190), rnd(130, 300), rnd() < 0.35);
-  for (let i = 0; i < 26; i++) kelp(soft, rnd, rnd(-900, 900), rnd(-180, 10), rnd(18, 42), rnd() < 0.2);
+  for (let i = 0; i < 16; i++) { rock(solid, rnd, rnd(-1050, 1050), rnd(-900, -230), rnd(34, 95), rnd(0.55, 0.9), "#87919a", "#7f9a6a"); yield; }
+  for (let i = 0; i < 14; i++) { rock(solid, rnd, rnd(-900, 900), rnd(-190, 40), rnd(6, 15), 0.6, "#9aa0a2", "#a9ab9d"); yield; }
+  for (let i = 0; i < 30; i++) { kelp(soft, rnd, rnd(-1100, 1100), rnd(-880, -190), rnd(130, 300), rnd() < 0.35); yield; }
+  for (let i = 0; i < 26; i++) { kelp(soft, rnd, rnd(-900, 900), rnd(-180, 10), rnd(18, 42), rnd() < 0.2); yield; }
   // A sunken rowing boat, half buried.
   const hull = loft([-1, -0.7, 0, 0.6, 1].map((t) => ({ x: t * 120, up: 4, down: 40 * (1 - t * t * 0.7), side: 44 * (1 - Math.pow(Math.abs(t), 3)) + 1 })), 8);
   solid.add(hull, (c) => (Math.floor(c.y / 9) % 2 ? "#7a5638" : "#6a4a30"), { at: [330, bedHeight(330, -420) + 34, -420], rot: [0.5, 0.5, 0.14] });
   return [solid, soft];
 }
 
-function reef(rnd: Rnd): [GeoBuilder, GeoBuilder] {
+function* reef(rnd: Rnd): Steps<[GeoBuilder, GeoBuilder]> {
   const solid = new GeoBuilder(), soft = new GeoBuilder();
   const hues = ["#ff6f91", "#ff9f5a", "#c77dff", "#ffd166", "#4fd1c5"];
   const pick = () => hues[Math.floor(rnd() * hues.length)]!;
-  for (let i = 0; i < 18; i++) rock(solid, rnd, rnd(-1050, 1050), rnd(-900, -220), rnd(40, 110), rnd(0.6, 1), "#a08f86", pick());
-  for (let i = 0; i < 24; i++) branchCoral(solid, rnd, rnd(-1000, 1000), rnd(-760, -190), rnd(70, 170), pick());
-  for (let i = 0; i < 14; i++) branchCoral(solid, rnd, rnd(-900, 900), rnd(-170, 20), rnd(16, 32), pick());
+  for (let i = 0; i < 18; i++) { rock(solid, rnd, rnd(-1050, 1050), rnd(-900, -220), rnd(40, 110), rnd(0.6, 1), "#a08f86", pick()); yield; }
+  for (let i = 0; i < 24; i++) { branchCoral(solid, rnd, rnd(-1000, 1000), rnd(-760, -190), rnd(70, 170), pick()); yield; }
+  for (let i = 0; i < 14; i++) { branchCoral(solid, rnd, rnd(-900, 900), rnd(-170, 20), rnd(16, 32), pick()); yield; }
   for (let i = 0; i < 12; i++) {                       // table coral
     const x = rnd(-1000, 1000), z = rnd(-640, -260), y = bedHeight(x, z), h = rnd(40, 90), c = pick();
     solid.add(new CylinderGeometry(4, 8, h, 6), c, { at: [x, y + h / 2, z] });
     solid.add(new CylinderGeometry(h * 0.8, h * 0.45, 10, 9), (v) => (v.y > y + h ? mixHex(c, "#ffffff", 0.3) : c), { at: [x, y + h, z], rot: [rnd(-0.15, 0.15), 0, rnd(-0.15, 0.15)] });
+    yield;
   }
-  for (let i = 0; i < 16; i++) kelp(soft, rnd, rnd(-1100, 1100), rnd(-880, -200), rnd(90, 210), true);
+  for (let i = 0; i < 16; i++) { kelp(soft, rnd, rnd(-1100, 1100), rnd(-880, -200), rnd(90, 210), true); yield; }
   for (let i = 0; i < 22; i++) {                       // sea fans and anemones
     const x = rnd(-950, 950), z = rnd(-420, 10), c = pick(), h = z > -235 ? rnd(12, 26) : rnd(34, 64);
     for (let k = 0; k < 9; k++) blade(soft, x + Math.cos(k) * h * 0.22, z + Math.sin(k) * h * 0.22, h, h * 0.09, Math.cos(k) * 0.55, k, c, mixHex(c, "#ffffff", 0.55));
+    yield;
   }
   return [solid, soft];
 }
 
-function channel(rnd: Rnd): [GeoBuilder, GeoBuilder] {
+function* channel(rnd: Rnd): Steps<[GeoBuilder, GeoBuilder]> {
   const solid = new GeoBuilder(), soft = new GeoBuilder();
-  for (let i = 0; i < 13; i++) rock(solid, rnd, rnd(-1250, 1250), rnd(-900, -280), rnd(80, 150), rnd(1.0, 1.9), "#4d5878", "#6a78a0");
-  for (let i = 0; i < 12; i++) rock(solid, rnd, rnd(-900, 900), rnd(-190, 20), rnd(8, 18), 0.8, "#55607c", "#66729a");
+  for (let i = 0; i < 13; i++) { rock(solid, rnd, rnd(-1250, 1250), rnd(-900, -280), rnd(80, 150), rnd(1.0, 1.9), "#4d5878", "#6a78a0"); yield; }
+  for (let i = 0; i < 12; i++) { rock(solid, rnd, rnd(-900, 900), rnd(-190, 20), rnd(8, 18), 0.8, "#55607c", "#66729a"); yield; }
   for (let i = 0; i < 26; i++) {                       // pale glowing crystals
     const x = rnd(-1000, 1000), z = rnd(-560, -120), h = z > -210 ? rnd(12, 24) : rnd(26, 66);
     solid.add(new OctahedronGeometry(1), i % 3 ? "#7dfff0" : "#c79bff",
               { at: [x, bedHeight(x, z) + h * 0.55, z], rot: [rnd(-0.35, 0.35), rnd(0, 3), rnd(-0.35, 0.35)], scale: [h * 0.24, h, h * 0.24] });
+    yield;
   }
   for (let i = 0; i < 9; i++) {                        // tube worms
     const x = rnd(-900, 900), z = rnd(-420, -215);
     for (let k = 0; k < 6; k++) blade(soft, x + rnd(-24, 24), z + rnd(-16, 16), rnd(40, 100), 5, rnd(-0.1, 0.1), rnd(0, 3), "#d8d2e6", "#ff5470");
+    yield;
   }
   return [solid, soft];
 }
 
 export class Decor {
   readonly group = new Group();
-  private sets: Partial<Record<Location, { all: Group; extras: Mesh[] }>> = {};
+  private sets = new Built<Location, { all: Group; extras: Mesh[] }>((loc) => this.make(loc));
   private current: Location | null = null;
   private extrasOn = true;
   private solidMat = sceneMaterial({ caustics: true });
@@ -127,27 +132,33 @@ export class Decor {
 
   show(loc: Location): void {
     if (this.current === loc) return;
-    if (this.current) this.sets[this.current]!.all.visible = false;
-    if (!this.sets[loc]) this.sets[loc] = this.make(loc);
-    this.sets[loc]!.all.visible = true;
+    if (this.current) this.sets.get(this.current).all.visible = false;
+    this.sets.get(loc).all.visible = true;
     this.current = loc;
     this.setExtras(this.extrasOn);
   }
 
+  /** Builds a little more of a place ahead of time; false when it is ready. */
+  prepare(loc: Location): boolean { return this.sets.step(loc); }
+
   setExtras(on: boolean): void {
     this.extrasOn = on;
-    for (const s of Object.values(this.sets)) for (const m of s!.extras) m.visible = on;
+    for (const s of this.sets.all()) for (const m of s.extras) m.visible = on;
   }
 
-  private make(loc: Location): { all: Group; extras: Mesh[] } {
+  private *make(loc: Location): Steps<{ all: Group; extras: Mesh[] }> {
     const rnd = makeRandom({ dock: 21, reef: 34, channel: 55 }[loc]);
     const [light, dark] = BED[loc];
     const bed = new Mesh(new GeoBuilder().add(fromTriangles(trapezoid(56, 34, 620, -3900, bedHeight)),
       (c) => mixHex(light, dark, 0.5 + 0.5 * Math.sin(c.x * 0.013 + c.z * 0.019) * rnd(0.5, 1))).build(), this.solidMat);
-    const [solid, soft] = { dock, reef, channel }[loc](rnd);
-    const rocks = new Mesh(solid.build(), this.solidMat), plants = new Mesh(soft.build(), this.softMat);
+    yield;
+    const [solid, soft] = yield* { dock, reef, channel }[loc](rnd);
+    const rocks = new Mesh(solid.build(), this.solidMat);
+    yield;
+    const plants = new Mesh(soft.build(), this.softMat);
     bed.receiveShadow = true; rocks.receiveShadow = true; rocks.castShadow = true;
     const all = new Group();
+    all.visible = false;                                 // until someone goes there
     all.add(bed, rocks, plants);
     for (const m of [bed, rocks, plants]) m.frustumCulled = false;
     this.group.add(all);

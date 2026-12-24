@@ -3,6 +3,7 @@ import type { Location } from "../types";
 import { mixHex } from "../util";
 import { toWorldX } from "./projection";
 import { GeoBuilder, fromTriangles, makeRandom, tube } from "./geo";
+import { finish, type Steps } from "./steps";
 
 /* --------------------------------- PIER ----------------------------------
    What the fisherman sits on: a timber pier, a bamboo pier on the reef, or a
@@ -29,12 +30,13 @@ function rope(b: GeoBuilder, p: V3, q: V3, sag: number, color = "#e8d6a8"): void
   b.add(tube(pts, 2.1, 2.1, 4), color);
 }
 
-function pier(deck: number, loc: "dock" | "reef"): GeoBuilder {
+function* pier(deck: number, loc: "dock" | "reef"): Steps<GeoBuilder> {
   const b = new GeoBuilder(), rnd = makeRandom(3), k = TIMBER[loc], bamboo = loc === "reef";
   const right = toWorldX(300), left = right - 1500;
   for (let x = right - 12; x > left; x -= 25) {
     b.add(new BoxGeometry(23, 7, FRONT - BACK + rnd(-6, 8)), mixHex(k.plank[0], k.plank[1], rnd(0, 0.75)),
           { at: [x, deck - 3.5 + rnd(-0.8, 0.8), (FRONT + BACK) / 2 + rnd(-3, 3)], rot: [0, rnd(-0.012, 0.012), 0] });
+    yield;
   }
   for (const z of [FRONT - 14, BACK + 14]) b.add(new BoxGeometry(1500, 11, 9), k.beam, { at: [(left + right) / 2, deck - 13, z] });
   // Bamboo takes more triangles, so it stops just past the widest screen.
@@ -53,6 +55,7 @@ function pier(deck: number, loc: "dock" | "reef"): GeoBuilder {
       rope(b, [x, deck + 19, BACK + 8], [x - 150, deck + 19, BACK + 8], 11);
       rope(b, [x, deck - 14, FRONT], [x - 150, deck - 14, FRONT], 14);
     }
+    yield;
   }
   if (bamboo) net(b, deck);
   return b;
@@ -72,7 +75,7 @@ function net(b: GeoBuilder, deck: number): void {
 }
 
 /** The boat: its stern runs off to the left, its bow ends where the pier did. */
-function boat(deck: number): GeoBuilder {
+function* boat(deck: number): Steps<GeoBuilder> {
   const b = new GeoBuilder(), rnd = makeRandom(5);
   // The stem sits well back, so the bait hanging off the rod stays in front.
   const stern = toWorldX(-300), tip = toWorldX(320), turn = toWorldX(232), mid = -60;
@@ -107,12 +110,14 @@ function boat(deck: number): GeoBuilder {
       geo.userData.panels = true;
       b.add(geo, mixHex(LAYERS[i]![3], "#000000", (k % 3) * 0.05));
     }
+    yield;
   }
   // Deck planks, cut to the hull.
   for (let x = tip - 22; x > stern; x -= 25) {
     const z0 = back(x + 8) + 2, z1 = front(x + 8) - 2;
     if (z1 - z0 < 8) continue;
     b.add(new BoxGeometry(23, 6, z1 - z0), mixHex("#b58556", "#85603c", rnd(0, 0.8)), { at: [x, deck - 3.4, (z0 + z1) / 2] });
+    yield;
   }
   // The far side stands up as a low bulwark with a pale rail.
   for (let k = 0; k + 1 < xs.length; k++) {
@@ -120,6 +125,7 @@ function boat(deck: number): GeoBuilder {
     b.fan([[x, deck, back(x)], [n, deck, back(n)], [n, up(n), back(n)], [x, up(x), back(x)]], "#2f6470");
     b.add(tube([[x, up(x), back(x)], [n, up(n), back(n)]], 3.4, 3.4, 5), "#d9b77a");
     b.add(tube([[x, deck + 3 + 7 * Math.pow(bow(x), 2), front(x)], [n, deck + 3 + 7 * Math.pow(bow(n), 2), front(n)]], 2.2, 2.2, 5), "#8a5c33");
+    yield;
   }
   b.add(tube([[tip - 34, -46, mid], [tip - 10, -12, mid], [tip + 1, deck + 4, mid], [tip + 3, deck + 30, mid]], 4.5, 3.4, 6), "#8a5c33");
   b.add(new IcosahedronGeometry(5.5, 0), "#d9b77a", { at: [tip + 3, deck + 32, mid] });
@@ -138,6 +144,8 @@ function boat(deck: number): GeoBuilder {
   return b;
 }
 
-export function buildPlace(loc: Location, deck: number): BufferGeometry {
-  return (loc === "channel" ? boat(deck) : pier(deck, loc)).build();
+export function* placeSteps(loc: Location, deck: number): Steps<BufferGeometry> {
+  return (yield* loc === "channel" ? boat(deck) : pier(deck, loc)).build();
 }
+
+export const buildPlace = (loc: Location, deck: number): BufferGeometry => finish(placeSteps(loc, deck));

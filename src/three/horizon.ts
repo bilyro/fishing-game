@@ -4,6 +4,7 @@ import { lerp, mixHex } from "../util";
 import { EYE_Z, toWorldX, toWorldY } from "./projection";
 import { GeoBuilder, makeRandom, tube } from "./geo";
 import { glowMaterial } from "./materials";
+import { Built, type Steps } from "./steps";
 
 /* ------------------------------- HORIZON ---------------------------------
    What stands far off: snowy mountains at the dock, palm islands on the reef,
@@ -85,7 +86,7 @@ function palm(b: GeoBuilder, rnd: Rnd, x: number, y: number, z: number, h: numbe
 }
 
 /** Low green islands with sandy beaches; places and sizes are in screen units. */
-function islands(rnd: Rnd): Layer[] {
+function* islands(rnd: Rnd): Steps<Layer[]> {
   const near = new GeoBuilder(), far = new GeoBuilder();
   const isle = (b: GeoBuilder, vx: number, z: number, w: number, h: number, palms: number) => {
     const s = spread(z), x = worldX(vx, z), r = w * s / 2, up = h * s, k = rnd(1, 9);
@@ -99,13 +100,13 @@ function islands(rnd: Rnd): Layer[] {
       palm(b, rnd, x + t * r * 1.2 + rnd(-r, r) * 0.06, up * 0.45, z + 30, s * rnd(42, 58), t * 1.3 + rnd(-0.2, 0.2));
     }
   };
-  isle(near, 455, -2300, 210, 22, 3);
-  isle(near, 1215, -2000, 300, 30, 4);
-  isle(near, 45, -2600, 270, 26, 2);
-  isle(far, 735, -3700, 150, 11, 0);
-  isle(far, 950, -3900, 90, 8, 0);
-  isle(far, -170, -3600, 260, 30, 0);
-  isle(far, 1500, -3400, 240, 26, 2);
+  isle(near, 455, -2300, 210, 22, 3); yield;
+  isle(near, 1215, -2000, 300, 30, 4); yield;
+  isle(near, 45, -2600, 270, 26, 2); yield;
+  isle(far, 735, -3700, 150, 11, 0); yield;
+  isle(far, 950, -3900, 90, 8, 0); yield;
+  isle(far, -170, -3600, 260, 30, 0); yield;
+  isle(far, 1500, -3400, 240, 26, 2); yield;
   return [land(near, 0.06, 0.04), land(far, 0.42, 0.05)];
 }
 
@@ -129,13 +130,13 @@ function stack(b: GeoBuilder, rnd: Rnd, vx: number, z: number, w: number, top: n
   for (let i = 0; i < 5; i++) lump(b, i + 1, "#c4d6e6", [x + (i / 4 - 0.5) * r * 2.3, 1, z + r * 0.62], [r * rnd(0.2, 0.34), s * 3, r * 0.1]);
 }
 
-function cliffs(rnd: Rnd): Layer[] {
+function* cliffs(rnd: Rnd): Steps<Layer[]> {
   const near = new GeoBuilder(), far = new GeoBuilder();
   const rock = "#1b2440", dim = "#2c3a5e";
   // A headland behind the boat.
-  for (const [vx, w, top] of [[-190, 190, 8], [-60, 150, 45], [45, 120, 28], [135, 95, 88], [205, 70, 128]] as const) stack(near, rnd, vx, -2500 + rnd(-90, 90), w, top, rock);
-  for (const [vx, w, top] of [[1085, 52, 92], [1185, 100, 14], [1290, 120, 55], [1420, 170, 5]] as const) stack(near, rnd, vx, -2400 + rnd(-90, 90), w, top, rock);
-  for (const [vx, w, top] of [[300, 90, 112], [405, 44, 138], [790, 34, 146], [925, 52, 120], [985, 80, 98], [1530, 150, 60]] as const) stack(far, rnd, vx, -3600, w, top, dim);
+  for (const [vx, w, top] of [[-190, 190, 8], [-60, 150, 45], [45, 120, 28], [135, 95, 88], [205, 70, 128]] as const) { stack(near, rnd, vx, -2500 + rnd(-90, 90), w, top, rock); yield; }
+  for (const [vx, w, top] of [[1085, 52, 92], [1185, 100, 14], [1290, 120, 55], [1420, 170, 5]] as const) { stack(near, rnd, vx, -2400 + rnd(-90, 90), w, top, rock); yield; }
+  for (const [vx, w, top] of [[300, 90, 112], [405, 44, 138], [790, 34, 146], [925, 52, 120], [985, 80, 98], [1530, 150, 60]] as const) { stack(far, rnd, vx, -3600, w, top, dim); yield; }
 
   const z = LIGHT_Z, s = spread(z), x = worldX(LIGHT_VX, z), foot = worldY(155, z), lamp = worldY(LIGHT_VY, z);
   lump(near, 4, rock, [x, 0, z], [46 * s, foot + 4 * s, 16 * s]);
@@ -152,11 +153,11 @@ function cliffs(rnd: Rnd): Layer[] {
 
 export class Horizon {
   readonly group = new Group();
-  private sets: Partial<Record<Location, Layer[]>> = {};
+  private sets = new Built<Location, Layer[]>((loc) => this.make(loc));
   private light: Mesh<PlaneGeometry, ShaderMaterial>;
 
   /** `rnd` is the world's own, so the dock's mountains stay as they were. */
-  constructor(rnd: Rnd) {
+  constructor(private rnd: Rnd) {
     this.light = new Mesh(new PlaneGeometry(1, 1), glowMaterial());
     const s = spread(LIGHT_Z);
     this.light.position.set(worldX(LIGHT_VX, LIGHT_Z), worldY(LIGHT_VY, LIGHT_Z), LIGHT_Z + 80);
@@ -164,17 +165,21 @@ export class Horizon {
     this.light.material.uniforms.uColor!.value.set("#ffd98a");
     this.light.frustumCulled = false; this.light.visible = false;
     this.group.add(this.light);
-    this.add("dock", mountains(rnd));
+    this.sets.get("dock");
   }
 
-  private add(loc: Location, layers: Layer[]): Layer[] {
-    for (const l of layers) this.group.add(l.mesh);
-    return (this.sets[loc] = layers);
+  private *make(loc: Location): Steps<Layer[]> {
+    const layers = loc === "dock" ? mountains(this.rnd) : yield* loc === "reef" ? islands(makeRandom(12)) : cliffs(makeRandom(19));
+    for (const l of layers) { l.mesh.visible = false; this.group.add(l.mesh); }
+    return layers;
   }
+
+  /** Builds a little more of a shore ahead of time; false when it is ready. */
+  prepare(loc: Location): boolean { return this.sets.step(loc); }
 
   show(loc: Location): Layer[] {
-    const set = this.sets[loc] ?? this.add(loc, loc === "reef" ? islands(makeRandom(12)) : cliffs(makeRandom(19)));
-    for (const s of Object.values(this.sets)) for (const l of s!) l.mesh.visible = s === set;
+    const set = this.sets.get(loc);
+    for (const s of this.sets.all()) for (const l of s) l.mesh.visible = s === set;
     this.light.visible = loc === "channel";
     return set;
   }

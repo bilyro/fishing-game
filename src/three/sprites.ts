@@ -82,7 +82,8 @@ export class Sprite {
   constructor(lit: boolean) {
     // Writes depth although it is transparent: the lake surface is drawn later
     // and must stay behind whoever stands or hangs in front of it.
-    const m = new MeshLambertMaterial({ side: DoubleSide, transparent: true, depthWrite: true });
+    // One pass is enough for a flat picture; the default for this kind is two.
+    const m = new MeshLambertMaterial({ side: DoubleSide, forceSinglePass: true, transparent: true, depthWrite: true });
     patchSprite(m, this.u, lit);
     this.mesh = new Mesh(quad, m);
     this.mesh.frustumCulled = false;
@@ -119,7 +120,7 @@ export class Ribbon {
     this.at = new BufferAttribute(new Float32Array((segments + 1) * 6), 3);
     g.setAttribute("position", this.at); g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
     g.setAttribute("normal", new Float32BufferAttribute(up, 3)); g.setIndex(idx);
-    const m = new MeshLambertMaterial({ side: DoubleSide, transparent: true, depthWrite: true });
+    const m = new MeshLambertMaterial({ side: DoubleSide, forceSinglePass: true, transparent: true, depthWrite: true });
     patchSprite(m, this.u, true);
     this.mesh = new Mesh(g, m); this.mesh.frustumCulled = false;
   }

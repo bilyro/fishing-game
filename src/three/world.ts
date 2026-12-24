@@ -4,6 +4,7 @@ import {
   Scene, ShaderMaterial, Vector3
 } from "three";
 import { state } from "../state";
+import type { Location } from "../types";
 import { clamp, lerp } from "../util";
 import type { Stops } from "../palette";
 import { skyBody } from "../palette";
@@ -116,7 +117,7 @@ export class World {
     this.buildClouds(rnd);
 
     this.surface = new ShaderMaterial({
-      transparent: true, side: DoubleSide,
+      transparent: true, side: DoubleSide, forceSinglePass: true,
       uniforms: {
         ...shared, uStorm: { value: 0 }, uSkyMid: { value: new Color() }, uSkyBot: { value: new Color() },
         uSunDir: { value: new Vector3() }, uSunColor: { value: new Color() }
@@ -146,7 +147,7 @@ export class World {
     surface.renderOrder = 10;
 
     this.shafts = new ShaderMaterial({
-      transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
+      transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, forceSinglePass: true,
       uniforms: { uTime: shared.uTime, uColor: { value: new Color() }, uAlpha: { value: 0.1 } },
       vertexShader: "varying vec2 vUv; varying float vS; void main() { vUv = uv; vS = modelMatrix[3].x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
       fragmentShader: `varying vec2 vUv; varying float vS; uniform vec3 uColor; uniform float uAlpha, uTime;
@@ -253,6 +254,9 @@ export class World {
       c.mesh.position.set(((c.x + state.time * c.speed + 4200) % 8400) - 4200, c.y, -3700 - c.y * 0.4);
     }
   }
+
+  /** Builds a little more of a far shore ahead of time; false when it is ready. */
+  prepare(loc: Location): boolean { return this.horizon.prepare(loc); }
 
   setDecor(on: boolean): void { this.shaftGroup.visible = on; }
 }

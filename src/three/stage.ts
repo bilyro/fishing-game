@@ -3,6 +3,7 @@ import { CONFIG } from "../config";
 import { state } from "../state";
 import { clamp } from "../util";
 import type { SeasonInfo } from "../palette";
+import type { Location } from "../types";
 import { skyColors, waterColors } from "../palette";
 import { EYE_Z, FAR, NEAR, frustumFor, visibleRect } from "./projection";
 import { LEVELS, QualityGovernor } from "./quality";
@@ -22,6 +23,8 @@ import { loadSprites } from "./sprites";
 
 interface Overlay { scale: number; offX: number; offY: number; }
 
+const PREPARE_MS = 3;
+
 class Stage {
   private scene = new Scene();
   private camera = new PerspectiveCamera();
@@ -38,6 +41,7 @@ class Stage {
   private last = 0;
   private cssW = 1;
   private cssH = 1;
+  private ahead: Location[] = ["dock", "reef", "channel"];   // places still to be prepared
 
   constructor(readonly renderer: WebGLRenderer) {
     renderer.shadowMap.enabled = true;
@@ -90,6 +94,16 @@ class Stage {
     this.effects.update();
     this.trophies.update();
     this.renderer.render(this.scene, this.camera);
+    if (title) this.prepare();
+  }
+
+  /** Spends a little of each menu frame building the other places, so the first trip there does not stutter. */
+  private prepare(): void {
+    const until = performance.now() + PREPARE_MS;
+    while (this.ahead.length && performance.now() < until) {
+      const loc = this.ahead[0]!;
+      if (!this.world.prepare(loc) && !this.dock.prepare(loc) && !this.decor.prepare(loc)) this.ahead.shift();
+    }
   }
 }
 

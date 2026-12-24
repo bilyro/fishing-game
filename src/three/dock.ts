@@ -11,7 +11,8 @@ import type { Location } from "../types";
 import { getRodTip, LURE_HANG, LURE_RING, ROD_CTRL } from "../rod";
 import { toWorldX, toWorldY } from "./projection";
 import { GeoBuilder } from "./geo";
-import { buildPlace } from "./pier";
+import { placeSteps } from "./pier";
+import { Built, type Steps } from "./steps";
 import { glowMaterial, sceneMaterial } from "./materials";
 import { frameAt, Ribbon, Sprite } from "./sprites";
 import { ART } from "./art-data";
@@ -70,7 +71,7 @@ export class DockScene {
   private post = new Sprite(true);
   private lantern = new Sprite(false);
   private ring = new Sprite(true);
-  private places: Partial<Record<Location, Mesh>> = {};
+  private places = new Built<Location, Mesh>((loc) => this.makePlace(loc));
   private mat = sceneMaterial();
   private float: Mesh;
   private rod = new Ribbon(ROD_STEPS);
@@ -93,14 +94,19 @@ export class DockScene {
   }
 
   /** The pier or boat for this place, built once. */
+  private *makePlace(loc: Location): Steps<Mesh> {
+    const m = new Mesh(yield* placeSteps(loc, DECK_Y), this.mat);
+    m.castShadow = m.receiveShadow = true; m.visible = false;
+    this.group.add(m);
+    return m;
+  }
+
+  /** Builds a little more of a place ahead of time; false when it is ready. */
+  prepare(loc: Location): boolean { return this.places.step(loc); }
+
   private showPlace(loc: Location): void {
-    let m = this.places[loc];
-    if (!m) {
-      m = this.places[loc] = new Mesh(buildPlace(loc, DECK_Y), this.mat);
-      m.castShadow = m.receiveShadow = true;
-      this.group.add(m);
-    }
-    for (const other of Object.values(this.places)) other!.visible = other === m;
+    const m = this.places.get(loc);
+    for (const other of this.places.all()) other.visible = other === m;
   }
 
   private placeThings(dn: number): void {
