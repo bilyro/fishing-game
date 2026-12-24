@@ -1,5 +1,5 @@
 import {
-  BOSS_BANNER_SECONDS, NEW_BANNER_SECONDS,
+  BOSS_BANNER_SECONDS, NEW_BANNER_SECONDS, REVEAL_SECONDS, REVEAL_STAMP, REVEAL_TURN,
   CONFIG, CHUM_EVERY, CHUM_RADIUS, GRIP_SECONDS, GRIP_RESET, GRIP_SAVES, TROPHY_PCT_PER_LEVEL, JUNK_BITE_POWER, TROPHY_SIZE_THRESHOLD, pointsFor, sizeFactor,
   TURN_RATE_SPOOKED, TURN_RATE_INTERESTED, TURN_RATE_ROAM,
   PITCH_SPOOKED, PITCH_INTERESTED, PITCH_ROAM, PITCH_CRAB, PITCH_JELLY,
@@ -29,14 +29,16 @@ import {
 } from "./config";
 import { bossDepth, bossFightX, bossLeaving, bossOnLine, bossRoam, claimBoss, isBoss, rollBoss, tickBoss, tickBossFight } from "./bosses";
 import { planRuns, runBend, runPace, tickRun } from "./runs";
+import { planJump, tickJump } from "./jumps";
+import { medal } from "./medals";
 import { claimWanted, missingWanted, pickWanted, rollChest, tickChest } from "./bonus";
 import { beginGuide, leaveGuide, tickGuide } from "./guide";
 import { dailyCatch, tickGoals } from "./daily";
 import type { Outfit } from "./outfits";
 import { LURE_HANG, LURE_RING } from "./rod";
 import { gear, lvl, skillLevel, skillCost, upgradeCost, haulBonus } from "./gear";
-import { state, setPhase, comboMult, inRound, roundOn, isStorm } from "./state";
-import { sfxCast, sfxSplash, sfxJig, sfxBite, sfxLand, sfxSnap, sfxWhiff, sfxSpook, sfxLunge, sfxBuy, sfxRoundOver } from "./audio";
+import { state, setPhase, comboMult, inRound, revealing, roundOn, toastFits, isStorm } from "./state";
+import { sfxTap, sfxCast, sfxSplash, sfxJig, sfxBite, sfxLand, sfxSnap, sfxWhiff, sfxSpook, sfxLunge, sfxBuy, sfxRoundOver } from "./audio";
 import { buzzBite, buzzLand, buzzSnap, buzzStrain } from "./haptics";
 import { persist } from "./storage";
 import { checkAchievements, checkSessionChallenges, speciesStat } from "./achievements";
@@ -312,10 +314,15 @@ export function resolveCatch(
       const rec = speciesStat(species.id);
       if (!species.junk && !rec.count) state.banner.news = "new";
       else if (!species.junk && (kg || 0) > rec.heaviest) state.banner.news = "biggest";
-      if (state.banner.news === "new") state.banner.stay = NEW_BANNER_SECONDS;
+      const won = medal(species, rec);
+      if (state.banner.news === "new") {          // the guide has its own words to say, so it keeps the card
+        state.banner.reveal = !state.guide;
+        state.banner.stay = state.guide ? NEW_BANNER_SECONDS : REVEAL_SECONDS;
+      }
       rec.count++;
       rec.kg += kg || 0;
       if ((kg || 0) > rec.heaviest) rec.heaviest = kg || 0;
+      if (medal(species, rec) > won) state.banner.medal = medal(species, rec);
     }
     st.catches++;
     st.totalKg += kg || 0;
@@ -409,7 +416,7 @@ function startReel(fish: RoamingFish): void {
     const r = state.reel;
     r.boss = { runs: 0, t: 0, speed: zs, width: zw, x: bossFightX(s, state.hook.x) };
   }
-  planRuns(state.reel, s);
+  planRuns(state.reel, s); planJump(state.reel, s);
   setPhase("reeling");
 }
 
@@ -682,7 +689,7 @@ function updateEffects(dt: number): void {
   state.comboPopT += dt;
   state.shakeMag = Math.max(0, state.shakeMag - SHAKE_DECAY * dt);
   // Achievement toasts run one at a time so a burst still reads.
-  if (state.unlockQueue.length) {
+  if (state.unlockQueue.length && toastFits()) {
     state.unlockQueue[0]!.t += dt;
     if (state.unlockQueue[0]!.t > 3.4) state.unlockQueue.shift();
   }
@@ -767,7 +774,7 @@ export function update(dt: number): void {
   if (state.treasure) state.treasure.t += dt;
   if (!inRound()) { input.justPressed = false; input.justReleased = false; return; }   // menus: see ui.ts
 
-  if (!state.guide) {                      // the clock and the extras wait for the guide
+  if (!state.guide && !revealing()) {      // the clock and the extras wait for the guide, and for a new fish
     tickTimer(dt);
     tickPhantom(dt);
     tickChest(dt);
@@ -861,6 +868,8 @@ export function update(dt: number): void {
       fish.bodyPhase += dt * (REEL_WRIGGLE_BODY_BASE + r.strain * REEL_WRIGGLE_BODY_STRAIN_MULT);
       fish.finPhase  += dt * (REEL_WRIGGLE_FIN_BASE  + r.strain * REEL_WRIGGLE_FIN_STRAIN_MULT);
 
+      if (tickJump(r, dt)) { consumePress(); consumeRelease(); break; }   // the bars hold still for a leap
+
       // Marker: held pulls up, released drops.
       r.vel += (input.pressed ? CONFIG.REEL_LIFT : -CONFIG.REEL_GRAVITY) * dt;
       r.vel *= Math.pow(CONFIG.REEL_DAMP, dt * 60);
@@ -896,12 +905,13 @@ export function update(dt: number): void {
       if (inZone) {
         r.progress = Math.min(1, r.progress + CONFIG.PROGRESS_RATE * r.pull * haulBonus(r) * runPace(r) * dt);
         r.strain = Math.max(0, r.strain - (CONFIG.STRAIN_RECOVER / r.grip) * runPace(r) * dt);
-      } else if (state.effects.grip <= 0) {          // Iron Grip's grace period
+      } else if (state.effects.grip <= 0 && !r.grace) {          // Iron Grip's grace period
         r.strain = Math.min(1, r.strain + CONFIG.STRAIN_RATE * r.grip * runPace(r) * dt);
         if (r.strain > 0.01) r.neverStrained = false;
       }
       // A giant is held in mid water, so it clears both the bed and the surface.
       h.y = r.boss ? lerp(h.y, lerp(Math.min(h.targetY, 500), CONFIG.WATER_TOP + 70, r.progress), Math.min(1, dt * 4))
+         : r.jumped ? lerp(h.y, lerp(h.targetY, CONFIG.WATER_TOP + 30, r.progress), Math.min(1, dt * 4))   // sinks back after a leap
                    : lerp(h.targetY, CONFIG.WATER_TOP + 30, r.progress);
       buzzStrain(r.strain, state.time);
 
@@ -926,10 +936,15 @@ export function update(dt: number): void {
     }
 
     case "resolving": {
-      state.banner!.t += dt;
+      const b = state.banner!, was = b.t;
+      b.t += dt;
       hangLure(dt);
-      const b = state.banner!, stay = b.boss ? BOSS_BANNER_SECONDS : b.stay ?? CONFIG.BANNER_SECONDS;
-      const skip = consumePress() && b.t >= CONFIG.BANNER_TAP * (stay > NEW_BANNER_SECONDS ? 3 : 1);   // the long ones hold on a little
+      if (b.reveal) {
+        if (was < REVEAL_TURN && consumePress()) b.t = REVEAL_TURN;      // the first tap shows it, the next moves on
+        if (was < REVEAL_STAMP && b.t >= REVEAL_STAMP) sfxTap();
+      }
+      const stay = b.boss ? BOSS_BANNER_SECONDS : b.stay ?? CONFIG.BANNER_SECONDS;
+      const skip = consumePress() && b.t >= (b.reveal ? REVEAL_TURN : 0) + CONFIG.BANNER_TAP * (b.boss || b.reveal ? 3 : 1);   // the long ones hold on a little
       consumeRelease();
       if (skip) letGo();                                   // this tap is not the next cast
       if (skip || b.t >= stay) {

@@ -1042,3 +1042,15 @@ export const RUN_PACE = 0.35;                   // both bars move this much slow
 export const RUN_FAR = 250;                     // how far across the lake it goes
 export const RUN_MIN_X = 660, RUN_MAX_X = 1140; // clear of the fight panel
 export const SWIPE_UNITS = 30;                  // how far a thumb slides to count as a swipe
+
+/* --------------------------------- JUMPS --------------------------------- */
+export const JUMPERS: readonly string[] = ["trout", "bluegill", "clown", "marlin"];
+export const JUMP_SECONDS = 1.9;
+export const JUMP_AIR = [0.5, 1.6] as const;    // out of the water between these seconds
+export const JUMP_CALM = [0.75, 1.4] as const;  // the line must be let go all through this
+export const JUMP_GRACE = 0.25;                 // no strain for this long after it lands
+
+/* ------------------------------- A NEW FISH ------------------------------ */
+export const REVEAL_TURN = 0.9;                 // when the shadow turns into the fish
+export const REVEAL_STAMP = 1.7;                // when the logbook stamp lands
+export const REVEAL_SECONDS = 4.2;              // unless tapped away; the clock waits

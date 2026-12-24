@@ -4,8 +4,9 @@ import { onSheet, coinPill, PLACE_NAMES } from "./screen-menus";
 import { speciesById, CONFIG, COIN_FLY_DURATION, SKILLS, SPECIES, UPGRADES, fmtKg } from "./config";
 import { state, setPhase, isLocationUnlocked, openLog } from "./state";
 import { startRound } from "./update";
+import { medal, MEDAL_COLORS, MEDAL_NAMES } from "./medals";
 import { skillCost, upgradeCost } from "./gear";
-import { clamp, lerp } from "./util";
+import { clamp, lerp, smooth } from "./util";
 import type { CatchRecord, GameState, Location, Species } from "./types";
 
 /* ------------------------------- ROUND OVER ------------------------------
@@ -24,7 +25,7 @@ export function affordableTab(): GameState["shopTab"] {
 
 const nameOf = (loc: Location): string => "the " + PLACE_NAMES[loc].replace("The ", "");
 
-interface Group { species: Species; n: number; kg: number; points: number; isNew: boolean; record: boolean; }
+interface Group { species: Species; n: number; kg: number; points: number; isNew: boolean; record: boolean; medal: number; }
 
 /** This round's catches, one per kind, the news first. */
 function groups(catches: CatchRecord[]): Group[] {
@@ -32,11 +33,13 @@ function groups(catches: CatchRecord[]): Group[] {
   for (const c of catches) {
     if (!c.landed) continue;
     const species = speciesById(c.speciesId) as Species;
-    const g = by.get(c.speciesId) ?? { species, n: 0, kg: 0, points: 0, isNew: false, record: false };
+    const g = by.get(c.speciesId) ?? { species, n: 0, kg: 0, points: 0, isNew: false, record: false, medal: 0 };
     g.n++; g.kg = Math.max(g.kg, c.kg ?? 0); g.points += c.points;
     const was = state.round.before[c.speciesId];
     g.isNew = !species.junk && !was?.count;
     g.record = !species.junk && !!was?.count && g.kg > was.heaviest;
+    const won = g.record ? medal(species, { ...was!, heaviest: g.kg }) : 0;
+    g.medal = won > medal(species, was) ? won : 0;                   // a better size than before the round
     by.set(c.speciesId, g);
   }
   return [...by.values()].sort((a, b) => +b.isNew - +a.isNew || +b.record - +a.record || b.points - a.points);
@@ -82,12 +85,11 @@ function nextWant(): Want {
 }
 
 const settled = (act: () => void) => (): void => { if (state.coinFlyT > 0.6) act(); };
-const ease = (v: number): number => { const e = clamp(v, 0, 1); return e * e * (3 - 2 * e); };
 
 export function drawRoundOver(): void {
   if (state.phase !== "over") return;
   cover();
-  const t = state.coinFlyT, paid = Math.round(state.earned * ease(t / COIN_FLY_DURATION));
+  const t = state.coinFlyT, paid = Math.round(state.earned * smooth(t / COIN_FLY_DURATION));
   coinPill(state.coins - state.earned + paid);
   onSheet(() => {
     panel(148, 12, 636, 406);
@@ -97,7 +99,7 @@ export function drawRoundOver(): void {
     row([sign("coin", 26), word("+" + paid, 28, C.coin)], 760, 56, "right", 6);
     label(state.round.bonus ? "with " + state.round.bonus + " bonus coins" : "Best score " + state.best, 760, 86, 13, C.dim, "right", 0, 600);
     drawStrip(groups(state.round.catches), t);
-    drawWant(nextWant(), ease((t - 0.7) / 0.9));
+    drawWant(nextWant(), smooth((t - 0.7) / 0.9));
     button("home", 160, 346, 116, 60, [sign("home", 22), word("HOME", 16)], settled(() => setPhase("ready")));
     button("shop", 286, 346, 116, 60, [sign("bag", 22), word("SHOP", 16)], settled(() => { state.shopTab = affordableTab(); setPhase("shop"); }));
     goButton("again", 412, 346, 360, 60, [sign("play", 30, C.ink), word("AGAIN", 30, C.ink)], settled(startRound));
@@ -116,7 +118,7 @@ function drawStrip(all: Group[], t: number): void {
   const show = all.length > SLOTS ? all.slice(0, SLOTS - 1) : all;
   const count = show.length + (all.length > SLOTS ? 1 : 0), left = 466 - (count * (SLOT + GAP) - GAP) / 2;
   show.forEach((g, i) => {
-    const x = left + i * (SLOT + GAP), k = ease((t - 0.1 - i * 0.1) / 0.25);
+    const x = left + i * (SLOT + GAP), k = smooth((t - 0.1 - i * 0.1) / 0.25);
     ctx.save(); ctx.globalAlpha *= k;
     at(0, (1 - k) * 14, () => {
       card(x, 108, SLOT, 108, g.isNew);
@@ -124,6 +126,7 @@ function drawStrip(all: Group[], t: number): void {
       label(g.species.name, x + SLOT / 2, 184, 12, C.white, "center", SLOT - 8);
       label((g.n > 1 ? "x" + g.n + "   " : "") + (g.species.junk ? "junk" : fmtKg(g.kg)), x + SLOT / 2, 202, 11.5, C.dim, "center", SLOT - 8);
       if (g.isNew) pill([word("NEW", 11.5, C.ink)], x + SLOT / 2, 100, 20, "center", 10, C.gold);
+      else if (g.medal) pill([word(MEDAL_NAMES[g.medal]!.toUpperCase() + " SIZE", 10, C.ink)], x + SLOT / 2, 100, 20, "center", 7, MEDAL_COLORS[g.medal]!);
       else if (g.record) pill([word("BIGGEST YET", 10, C.ink)], x + SLOT / 2, 100, 20, "center", 7, C.green);
     });
     ctx.restore();

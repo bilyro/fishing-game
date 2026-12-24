@@ -40,3 +40,5 @@ export function mixHex(hexA: string, hexB: string, t: number): string {
   const [rb, gb, bb] = parseColor(hexB);
   return "rgb(" + Math.round(lerp(ra, rb, t)) + "," + Math.round(lerp(ga, gb, t)) + "," + Math.round(lerp(ba, bb, t)) + ")";
 }
+/** 0 to 1, easing in and out. */
+export const smooth = (k: number): number => { const t = clamp(k, 0, 1); return t * t * (3 - 2 * t); };

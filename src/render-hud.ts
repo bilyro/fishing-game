@@ -1,7 +1,9 @@
 import { ctx, sceneText, tierColor, fillScreen, worldBounds } from "./render-scene";
 import { CONFIG, pointsFor, fmtKg, COMBO_POP_SCALE, COMBO_POP_DURATION, SPECIES } from "./config";
-import { state, toastFits, comboMult, inRound, isNight, isStorm } from "./state";
+import { state, revealing, toastFits, comboMult, inRound, isNight, isStorm } from "./state";
 import { drawRunCall } from "./render-runs";
+import { drawJumpCall } from "./render-jumps";
+import { catchTags, drawReveal, medalTag } from "./render-reveal";
 import { gear } from "./gear";
 import { input, PAD, PAD_BUTTONS, padRect, steering, isCoarsePointer } from "./input";
 import { audio } from "./audio";
@@ -85,8 +87,9 @@ export function drawHud(): void {
   else if (steering()) drawSteering(right);
   else if (state.phase === "biting") drawStrike();
   if (!state.guide) drawHint(hs);
-  if (state.phase === "resolving" && state.banner) drawCatchCard(state.banner);
+  if (state.phase === "resolving" && state.banner && !state.banner.reveal) drawCatchCard(state.banner);
   drawGuide(hs);
+  if (revealing()) drawReveal(state.banner!);
   if (steering()) drawBites();             // last, so the "!" is never covered
 }
 
@@ -150,7 +153,7 @@ function drawHint(hs: number): void {
       else if (!touch) s = "ARROWS MOVE THE BAIT  ·  SPACE TO JIG";
       break;
     case "biting": s = touch ? "TAP NOW" : "PRESS SPACE NOW"; break;
-    case "reeling": if (state.reel?.run) break;
+    case "reeling": if (state.reel?.run || state.reel?.jump) break;
       s = touch ? "HOLD TO PULL UP" : "HOLD SPACE TO PULL UP"; x = Math.max(x, fightX() + FIGHT_W + 150); break;
   }
   if (s) pill([word(s, 16 * hs)], x, y, 40, "center", 18);
@@ -244,7 +247,7 @@ function drawFight(): void {
   // What is on the line
   const cx = ui.W / 2, gold = fish.golden, pts = Math.round(pointsFor(fish) * (gold ? CONFIG.GOLDEN_MULT : 1));
   if (r.boss) drawBossHeader(r, fish);
-  else {
+  else if (!r.jump) {                          // a leap has the sky to itself
   panel(cx - 135, 12, 270, 58);
   creature(sp, cx - 87, 41, 76, 44, { phase: state.time * 6, golden: gold ? 0.5 : 0 });
   label(sp.name, cx - 40, 31, 16, gold ? C.gold : C.white, "left", 165);
@@ -270,7 +273,8 @@ function drawFight(): void {
   creature(sp, x + 83, gy + bh + 15, 26, 16);
   icon("line", x + 111, gy + bh + 15, danger ? 19 + Math.sin(state.time * 18) * 2 : 18, danger ? c.danger : c.line);
 
-  if (r.run) drawRunCall();
+  if (r.jump) { box(x, y, FIGHT_W, FIGHT_H, "rgba(4, 16, 30, 0.55)", 22); drawJumpCall(); }   // held still
+  else if (r.run) drawRunCall();
   else if (r.boss) drawBossCall(r, Math.max(cx, x + FIGHT_W + 130));
   else if (r.flash > 0) {
     ctx.save(); ctx.globalAlpha = Math.min(1, r.flash * 1.4);
@@ -286,11 +290,10 @@ function drawCatchCard(b: Banner): void {
   const k = clamp(b.t / 0.25, 0, 1), cx = ui.W / 2, y = 84 - (1 - k) * 16, sp = b.species as Species | null;
   ctx.save(); ctx.globalAlpha = k;
   if (b.landed && sp) {
-    const tags: Bit[] = [];
-    if (b.news) tags.push(word(b.news === "new" ? "NEW FISH" : "BIGGEST YET", 14, C.gold));
-    if ((b.mult ?? 1) > 1 && !sp.junk) tags.push(word("COMBO x" + b.mult, 14, C.gold));
-    if (b.clean) tags.push(word("CLEAN CATCH", 14, C.green));
-    if (b.wanted) tags.push(word("WANTED +" + b.wanted, 14, C.coin));
+    const tags = sp.junk ? [] : catchTags(b);
+    if (b.news === "new") tags.unshift(word("NEW FISH", 14, C.gold));
+    else if (b.medal) tags.unshift(medalTag(b.medal));
+    else if (b.news) tags.unshift(word("BIGGEST YET", 14, C.gold));
     panel(cx - 180, y, 360, tags.length ? 236 : 204);
     label(b.title.toUpperCase(), cx, y + 24, 15, b.golden ? C.gold : C.green, "center");
     creature(sp, cx, y + 82, 190, 84, { phase: state.time * 6, golden: b.golden ? 0.5 : 0 });
@@ -298,7 +301,10 @@ function drawCatchCard(b: Banner): void {
     row(sp.junk ? [word(b.sub, 17, C.dim)]
                 : [word(fmtKg(b.kg ?? 0), 17, C.dim), word(sp.tier, 17, tierColor(sp.tier)), word("+" + (b.points ?? 0), 19, C.gold)],
         cx, y + 177, "center", 18);
-    if (tags.length) pill(tags, cx, y + 196, 28, "center", 14, C.well, 16);
+    if (tags.length) {                                    // four at once are drawn a little smaller
+      const fit = Math.min(1, 340 / (rowWidth(tags, 16) + 28));
+      ctx.save(); ctx.translate(cx, y + 210); ctx.scale(fit, fit); pill(tags, 0, -14, 28, "center", 14, C.well, 16); ctx.restore();
+    }
   } else {
     panel(cx - 160, y, 320, sp ? 156 : 84);
     if (sp) creature(sp, cx, y + 46, 130, 58, { phase: state.time * 6, alpha: 0.55 });

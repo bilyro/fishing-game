@@ -40,7 +40,7 @@ test("a lure left alone goes dull until it moves", () => {
 });
 
 test("a tap closes the catch card, but does not cast", () => {
-  fresh(); state.stats.species = {}; land(2); step(6);
+  fresh(); state.stats.species = { trout: { count: 1, heaviest: 9, kg: 9 } }; land(2); step(6);
   input.pressed = input.justPressed = true; step(1);
   assert.equal(state.phase, "resolving");                      // too soon
   step(30); input.pressed = input.justPressed = true; step(1);

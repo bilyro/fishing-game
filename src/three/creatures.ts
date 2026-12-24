@@ -3,6 +3,7 @@ import { CONFIG, BITE_WRIGGLE_BODY_RATE, BITE_WRIGGLE_FIN_RATE, CRAB_DANCE_AMP, 
          SPOOK_FLINCH_DURATION, SPOOK_FLINCH_SCALE } from "../config";
 import { state } from "../state";
 import { runPose } from "../runs";
+import { jumpPose } from "../jumps";
 import { bossDepth, isBoss } from "../bosses";
 import { clamp, lerp } from "../util";
 import type { AnySpecies, CreatureDrawable } from "../types";
@@ -45,7 +46,7 @@ export class Creatures {
     if (h.fish && (reeling || state.phase === "biting")) {
       const f = h.fish, shown = reeling || !CONFIG.HIDE_FISH;
       const level = shown && LEVEL.has(f.species.shape);
-      const pose = runPose(), grow = pose?.grow ?? 1, L = creatureLength(f.species, f.sizeT) * grow;
+      const pose = runPose() ?? jumpPose(), grow = pose?.grow ?? 1, L = creatureLength(f.species, f.sizeT) * grow;
       // The lure is in its mouth, and the line pulls it up and toward the rod.
       // A giant hangs closer to level, or its tail would reach the bed.
       const boss = isBoss(f.species);

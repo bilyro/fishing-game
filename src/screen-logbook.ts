@@ -9,6 +9,7 @@ import { BOSSES, SPECIES, ACHIEVEMENTS, ROD_COSMETICS, fmtKg } from "./config";
 import { state, openLog, roundOn } from "./state";
 import { achievedCount } from "./achievements";
 import { persist, storageOK } from "./storage";
+import { medal, medalKg, MEDAL_COLORS } from "./medals";
 import type { LogTab, Species, Tier } from "./types";
 
 /* ------------------------------- LOGBOOK ---------------------------------
@@ -51,10 +52,23 @@ function drawFish(): void {
   pageOf(BY_VALUE, page, 12).forEach((sp, q) => {
     const x = 80 + (q % 6) * 130, y = 128 + Math.floor(q / 6) * 140, n = caught(sp);
     if (n) card(x, y, 122, 132); else box(x, y, 122, 132, "rgba(255,255,255,0.04)", 16, "rgba(255,255,255,0.08)");
-    creature(sp, x + 61, y + 48, 96, 58, { shape: !n, phase: state.time * 2 + q });
-    label(n ? sp.name : "? ? ?", x + 61, y + 94, 12.5, n ? C.white : C.dim, "center", 112);
-    if (n) row([word("x" + n, 12.5, C.gold), word(fmtKg(state.stats.species[sp.id]!.heaviest), 12.5, C.dim)], x + 61, y + 113, "center");
+    creature(sp, x + 61, y + (sp.junk ? 48 : 40), 96, 54, { shape: !n, phase: state.time * 2 + q });
+    const low = sp.junk ? 94 : 80;
+    label(n ? sp.name : "? ? ?", x + 61, y + low, 12.5, n ? C.white : C.dim, "center", 112);
+    if (n) row([word("x" + n, 12.5, C.gold), word(fmtKg(state.stats.species[sp.id]!.heaviest), 12.5, C.dim)], x + 61, y + low + 18, "center");
+    if (!sp.junk) drawMedals(sp, x, y + 117);
   });
+}
+
+/** The three sizes of a fish: those won, and the weight that wins the next. */
+function drawMedals(sp: Species, x: number, y: number): void {
+  const won = medal(sp, state.stats.species[sp.id]), next = won > 0 && won < 3, left = next ? x + 18 : x + 43;
+  for (let m = 1; m <= 3; m++) {
+    ctx.beginPath(); ctx.arc(left + (m - 1) * 18, y, 6.5, 0, Math.PI * 2);
+    ctx.fillStyle = won >= m ? MEDAL_COLORS[m]! : C.well; ctx.fill();
+    ctx.strokeStyle = won >= m ? "rgba(0,0,0,0.35)" : "rgba(255,255,255,0.22)"; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  if (next) label(fmtKg(medalKg(sp, won + 1)), x + 114, y, 11, MEDAL_COLORS[won + 1]!, "right", 46);
 }
 
 /* Everything you have landed, drifting about without ever overlapping. */

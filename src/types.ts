@@ -466,6 +466,11 @@ export interface Reel {
   /** How far reeled in it will next run across the lake, and the run under way (runs.ts). */
   runsAt?: number[];
   run?: { t: number; dir: number; fromX: number; toX: number; turned: boolean } | null;
+  /** The same for its one leap (jumps.ts): under way, already done, and seconds of no strain after it. */
+  jumpAt?: number;
+  jump?: Jump | null;
+  jumped?: boolean;
+  grace?: number;
   /** Set for a giant: runs made, seconds left of the run and rest, and its
       own zone speed, width and place on the lake. See bosses.ts. */
   boss?: { runs: number; t: number; speed: number; width: number; x: number };
@@ -474,6 +479,9 @@ export interface Reel {
 export interface BiteState {
   timer: number;
 }
+
+/** A leap out of the water: which way it goes, where it began and comes up, and what the thumb did. */
+export interface Jump { t: number; dir: number; fromX: number; fromY: number; upX: number; held: boolean; calm: boolean; }
 
 export interface Banner {
   title: string;
@@ -493,6 +501,10 @@ export interface Banner {
   wanted?: number;
   /** The first of its kind, or the heaviest yet. */
   news?: "new" | "biggest";
+  /** The size medal it newly won, 1 to 3 (medals.ts). */
+  medal?: number;
+  /** Shown as a new fish, full screen, with the clock held (render-reveal.ts). */
+  reveal?: boolean;
   /** A giant: the coins it paid, and whether it is a new trophy. */
   boss?: { prize: number; record: boolean };
 }
