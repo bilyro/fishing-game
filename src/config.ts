@@ -59,6 +59,9 @@ export const CONFIG: Config = {
   JIG_COOLDOWN: 0.45,
   JIG_SPOOK_CHANCE: 0.28,  // chance an already-interested fish bolts if you over-jig
   SPOOK_SECONDS: 2.2,
+  SHY_SECONDS: 3,          // a fish that looked and left ignores the lure this long, unless you jig
+  STILL_SECONDS: 1.2,      // a lure left alone this long goes dull...
+  STILL_NOTICE: 0.25,      // ...and is noticed from only this share of the distance
 
   // The Phantom — a rare, oversized, uncatchable shadow. Pure atmosphere: it
   // never bites and never touches the logbook, and flees the instant a jig
@@ -93,15 +96,16 @@ export const CONFIG: Config = {
   COMBO_STEP: 0.5,         // each consecutive landing adds this to the multiplier
   COMBO_MAX: 4,
   CLEAN_CATCH_MULT: 1.3,   // reward for landing a fish without the line ever straining
-  BANNER_SECONDS: 1.9,
+  BANNER_SECONDS: 1.5,      // a catch card; a tap closes it sooner
+  BANNER_TAP: 0.5,         // but not in its first moments, when a thumb may still be fighting
   MIN_TOUCH_PX: 48,        // Apple asks 44, Android 48 — take the larger
 
   CHALLENGE_REWARD: 40,    // coins paid the instant a session challenge completes
   GOALS_SECONDS: 6,        // the goal pills show this long as a round starts
   GOALS_NEWS_SECONDS: 4,   // and this long again when one moves, or the weather turns
 
-  CHANNEL_COST: 900,       // one-time shop unlock price for the Deep Channel
-  REEF_COST: 350,          // one-time shop unlock price for the Reef
+  CHANNEL_COST: 5000,      // one-time shop unlock price for the Deep Channel
+  REEF_COST: 1200,         // one-time shop unlock price for the Reef
 
   // Blind fishing: creatures under the surface are not drawn. All you get is the
   // disturbance they make when your lure interests them — you find out what you
@@ -292,22 +296,22 @@ export const SPECIES: Species[] = [
   // draws these while state.location === "channel".
   { id:"lantern_ghost", name:"Ghost Lanternfish", shape:"fish", rarity:4,
     weight:[4, 18], ptsPerKg:20, length:70, color:"#3fe0d0", accent:"#0d5c56", speed:50,
-    depth:[660, 690], range:[0.90, 1.0], bitePower:0.55,
+    depth:[420,520], range:[0.55,1], bitePower:0.55,
     zoneWidth:0.220, zoneSpeed:0.190, pull:0.85, grip:1.05, lungeEvery:2.6,
     trait:"none", tier:"Abyssal", junk:false, location:"channel", points:0 },
   { id:"channel_squid", name:"Channel Squid", shape:"squid", rarity:3,
     weight:[10, 40], ptsPerKg:12, length:80, color:"#8f4dff", accent:"#3a1a66", speed:60,
-    depth:[665, 695], range:[0.91, 1.0], bitePower:0.45,
+    depth:[500,600], range:[0.6,1], bitePower:0.45,
     zoneWidth:0.200, zoneSpeed:0.210, pull:0.78, grip:1.12, lungeEvery:2.3,
     trait:"ink", tier:"Abyssal", junk:false, location:"channel", points:0 },
   { id:"void_ray", name:"Void Ray", shape:"ray", rarity:2,
     weight:[70, 240], ptsPerKg:1.8, length:140, color:"#4a2f7a", accent:"#c9a6ff", speed:70,
-    depth:[670, 700], range:[0.92, 1.0], bitePower:0.38,
+    depth:[560,670], range:[0.65,1], bitePower:0.38,
     zoneWidth:0.185, zoneSpeed:0.222, pull:0.70, grip:1.18, lungeEvery:2.1,
     trait:"glide", tier:"Abyssal", junk:false, location:"channel", points:0 },
   { id:"abyssal_leviathan", name:"Abyssal Leviathan", shape:"shark", rarity:0.8,
     weight:[350, 1000], ptsPerKg:1.1, length:180, color:"#2a2f45", accent:"#7a3cff", speed:130,
-    depth:[680, 705], range:[0.95, 1.0], bitePower:0.22,
+    depth:[620,705], range:[0.75,1], bitePower:0.22,
     zoneWidth:0.165, zoneSpeed:0.230, pull:0.60, grip:1.22, lungeEvery:1.8,
     trait:"lunge", tier:"Abyssal", junk:false, location:"channel", points:0 },
   // This block was originally "The Reef" roster in full (a second fishing
@@ -545,20 +549,18 @@ export const JUNK_SPAWN_CHANCE: Record<Location, number> = (() => {
 /* Gear you buy between rounds with the points you landed. Every upgrade moves a
    real number in the simulation — nothing here is cosmetic. Levels are permanent
    and persist across sessions alongside the coin wallet.                        */
-export const UPGRADE_COSTS = [500, 950, 1800, 3400, 6500];   // cost of reaching level 1-5
+export const UPGRADE_COSTS = [500, 1200, 2800, 6000, 12000];   // cost of reaching level 1-5
 
 // Per-level effect constants (relevel-gear-to-match-skills) — each read by
 // both a gear item's shop-tooltip `detail` text below and the matching
 // mechanic in gear.ts, so the two can never drift apart (the same
 // duplicated-magic-number risk already found and fixed for abilities'
-// TROPHY_PCT_PER_LEVEL/HAUL_PCT_PER_LEVEL/GRIP_SAVES). Chosen so the
-// level-5 (max) effect equals the old level-4 max exactly: additive ones
-// via `5 * new = 4 * old`, the two multiplicative decay ones (line, lure's
-// interest delay) via `new_base^5 = old_base^4` — more granular
-// progression, not a different power ceiling.
-export const HOOK_PCT_PER_LEVEL = 0.072;          // was 0.09 — zone width, max still +36%
-export const LINE_GRIP_DECAY_PER_LEVEL = 0.8946;  // was 0.87 — max still x0.5729 grip
-export const REEL_PCT_PER_LEVEL = 0.104;          // was 0.13 — pull, max still +52%
+// TROPHY_PCT_PER_LEVEL/HAUL_PCT_PER_LEVEL/GRIP_SAVES). The hook,
+// line and reel are kept mild on purpose: stronger, they won every fight by
+// themselves and left nothing for the player to do.
+export const HOOK_PCT_PER_LEVEL = 0.03;            // zone width, max +15%
+export const LINE_GRIP_DECAY_PER_LEVEL = 0.96;    // max x0.82 grip
+export const REEL_PCT_PER_LEVEL = 0.05;            // pull, max +25%
 export const LURE_RADIUS_PCT_PER_LEVEL = 0.128;   // was 0.16 — bite radius, max still +64%
 export const LURE_DELAY_DECAY_PER_LEVEL = 0.9192; // was 0.90 — max still x0.6561 interest delay
 export const NERVE_SEC_PER_LEVEL = 0.144;         // was 0.18 — react window, max still +0.72s
@@ -593,7 +595,7 @@ export const MAX_LEVEL = UPGRADE_COSTS.length;
    acts on it by itself: the lure chums on its own timer, a hooked fish is
    quietly weighed heavier, a line about to snap is caught, a clean run on the
    zone builds momentum. You buy them and then forget them.                    */
-export const SKILL_COSTS = [220, 420, 800, 1500, 2800];       // cost of reaching level 1, 2, 3, 4, 5
+export const SKILL_COSTS = [300, 600, 1400, 2800, 5500];       // cost of reaching level 1, 2, 3, 4, 5
 export const SKILL_MAX_LEVEL = SKILL_COSTS.length;
 
 export const SKILLS: Skill[] = [
@@ -621,7 +623,7 @@ export const GRIP_RESET = 0.55;              // strain drops back to this when c
 export const HAUL_RAMP = 2.5;                // seconds in the zone to reach full momentum
 export const TROPHY_PCT_PER_LEVEL = 0.072;   // Trophy Sense: fraction pulled toward top weight, per level
 export const HAUL_PCT_PER_LEVEL = 0.09;      // Power Haul: reel-speed fraction, per level
-export const GRIP_SAVES = [1, 1, 2, 2, 3];   // Iron Grip: saves/round by level (not 1:1 with level — see reprice-shop-and-skill-levels)
+export const GRIP_SAVES = [1, 1, 1, 1, 2];   // Iron Grip: saves/round by level (not 1:1 with level — see reprice-shop-and-skill-levels)
 
 /* ------------------------------ TACKLE BOX -------------------------------- */
 /* A per-round bait *choice*, picked freely in the shop (state.baitId, never
@@ -633,16 +635,18 @@ export const GRIP_SAVES = [1, 1, 2, 2, 3];   // Iron Grip: saves/round by level 
    (missing entries read as 1, i.e. no change). "gold" instead multiplies
    CONFIG.GOLDEN_CHANCE in spawnFish(), spawn.ts. BAITS[0] is the neutral
    default state.baitId starts on (state.ts). */
+// Each place has two or three tiers of its own, so what matters is how far
+// apart the numbers of Easy/Fair, Tricky/Tough and Brutal/Monstrous/Abyssal are.
 export const BAITS: Bait[] = [
   { id:"plain", name:"Worm", picture:"worm", tag:"no effect",
     blurb:"A bit of everything",
     tierMult:{} },
   { id:"light", name:"Feather Fly", picture:"fly", tag:"Easy/Fair ↑",
     blurb:"More small, easy fish",
-    tierMult:{ Easy:1.6, Fair:1.35, Tricky:1.0, Tough:0.65, Brutal:0.5, Monstrous:0.4, Abyssal:0.4 } },
+    tierMult:{ Easy:2.5, Fair:1, Tricky:2, Tough:0.5, Brutal:1.8, Monstrous:0.4, Abyssal:0.5 } },
   { id:"heavy", name:"Shrimp", picture:"shrimp", tag:"Tough+ ↑",
     blurb:"More big, hard fish",
-    tierMult:{ Easy:0.6, Fair:0.75, Tricky:1.0, Tough:1.5, Brutal:1.7, Monstrous:1.9, Abyssal:1.4 } },
+    tierMult:{ Easy:0.7, Fair:1.3, Tricky:0.5, Tough:2, Brutal:0.6, Monstrous:2.5, Abyssal:2 } },
   { id:"gold", name:"Gold Spinner", picture:"spinner", tag:"golden odds ↑",
     blurb:"More golden fish",
     tierMult:{}, goldMult:1.8 }
@@ -752,6 +756,7 @@ export const BOSS_TIRED_SECONDS = 3;
 export const BOSS_TIRED_SPEED = 0.7;
 export const BOSS_TIRED_WIDTH = 1.12;
 export const BOSS_SPEED_MAX = 0.265;
+export const NEW_BANNER_SECONDS = 2.2;   // a first of its kind stays up a little longer
 export const BOSS_BANNER_SECONDS = 4.5;   // the catch card stays up longer
 
 // Chests and the wanted fish: see bonus.ts.
@@ -1026,3 +1031,14 @@ export const JUNK_SPLASH_POWER = 55;      // ...compared to CONFIG's real-catch 
 // above, just much smaller in amplitude since it's a whole figure, not a fin.
 export const ANGLER_IDLE_SWAY_RATE = 0.35; // rad/s phase advance for the weight-shift sway
 export const ANGLER_IDLE_SWAY_AMP = 0.025; // radians of lean at the peak of that sway
+
+/* ---------------------------------- RUNS --------------------------------- */
+export const RUNNERS: readonly string[] = ["trout", "eel", "moray", "reefshark", "tigershark", "hammer", "white", "abyssal_leviathan", "marlin", "napoleon"];
+export const RUN_SECONDS = 2.2;
+export const RUN_ANSWER = 0.2;                  // too soon to be an answer before this
+export const RUN_BONUS = 0.04;                  // catch bar for turning it...
+export const RUN_RELIEF = 0.05;                 // ...and this much strain eased
+export const RUN_PACE = 0.35;                   // both bars move this much slower until it is turned
+export const RUN_FAR = 250;                     // how far across the lake it goes
+export const RUN_MIN_X = 660, RUN_MAX_X = 1140; // clear of the fight panel
+export const SWIPE_UNITS = 30;                  // how far a thumb slides to count as a swipe

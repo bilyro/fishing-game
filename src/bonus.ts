@@ -87,4 +87,5 @@ export function openChest(i: number): void {
 export function leaveTreasure(): void {
   if (state.phase !== "treasure" || state.treasure?.pick == null) return;
   state.treasure = null; setPhase("waiting");
+  state.hook.targetY = CONFIG.DEFAULT_DEPTH;          // back up to where the fish are
 }

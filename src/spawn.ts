@@ -107,6 +107,7 @@ function makeFishBase(x: number, y: number, dir: number) {
     mood: "roam" as const,            // roam | interested | spooked
     interestT: 0,
     spookT: 0,
+    shyT: 0,
     puff: 0,                          // pufferfish inflation, 0..1
     flinchT: 0,                       // seconds left of an exaggerated spook-flinch
     idleTicT: 0,                      // seconds left of a species idle personality tic

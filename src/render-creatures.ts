@@ -49,7 +49,7 @@ export function drawFishMarkers(): void {
         ctx.stroke();
       }
       ctx.restore();
-    } else if (f.mood === "spooked") {
+    } else if (f.mood === "spooked" || f.shyT > CONFIG.SHY_SECONDS - 1.2) {
       ctx.save();
       ctx.globalAlpha = 0.3;
       ctx.strokeStyle = "#ff9d9d"; ctx.lineWidth = 2;
@@ -68,8 +68,11 @@ export function bangSpot(f: { x: number; y: number }): { x: number; y: number; r
 
 /** The "!" marks. The HUD draws these after its own parts: nothing may cover them. */
 export function drawBites(): void {
-  for (const f of state.fish) {
-    if (f.mood !== "interested") continue;
+  // Only over the nearest two, or a crowd of them hides the fish. The rest still stir the water.
+  if (state.popups.some((u) => u.size)) return;               // big news has the lake to itself
+  const h = state.hook, far = (f: { x: number; y: number }): number => Math.hypot(f.x - h.x, f.y - h.y);
+  const near = state.fish.filter((f) => f.mood === "interested").sort((a, b) => far(a) - far(b)).slice(0, 2);
+  for (const f of near) {
     const s = bangSpot(f), r = s.r * (1 + Math.sin(state.time * 9) * 0.08);
     box(s.x - r - 5, s.y - r - 5, r * 2 + 10, r * 2 + 10, C.white, r + 5);      // stands out on gold too
     box(s.x - r - 3, s.y - r - 3, r * 2 + 6, r * 2 + 6, "#43290a", r + 3);

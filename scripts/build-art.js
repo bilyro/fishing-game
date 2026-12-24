@@ -72,6 +72,7 @@ const men = mod.exports.MAN_PICTURES;
 const tackle = mod.exports.TACKLE_PICTURES;
 // Bigger families: art/<file>.ts exports draw(name) for each of these names.
 const families = { pets: mod.exports.PET_PICTURES, props: mod.exports.PROP_PICTURES,
+  lake: mod.exports.LAKE_PICTURES,
   trophy: ["trophy_board", "trophy_old_whiskers", "trophy_big_bruno", "trophy_sea_serpent"] };
 const everything = [...creatures, "shadow", "shadow_big", "chest", "chest_open", "seat", ...men, ...tackle, ...Object.values(families).flat()];
 

@@ -40,7 +40,7 @@ export function summonBoss(): RoamingFish {
   state.fish.push(f);
   state.phantomIn = Math.max(state.phantomIn, BOSS_STAY);     // no second big shadow beside it
   for (let i = state.fish.length - 1; i >= 0; i--) if (state.fish[i]!.phantom) state.fish.splice(i, 1);
-  state.popups.push({ x: CONFIG.VW / 2, y: 500, text: "SOMETHING HUGE IS HERE!", color: "#ffd75e", t: 0, life: 2.8 });
+  state.popups.push({ x: 610, y: 470, text: "SOMETHING HUGE IS HERE!", color: "#ffd75e", size: 54, t: 0, life: 2.8 });
   state.round.bossLeft = BOSS_STAY;
   sfxHuge(); buzzGiant();
   return f;

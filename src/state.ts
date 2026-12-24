@@ -27,14 +27,14 @@ export const state: GameState = {
   fish: [],
   hook: {
     x: 640, y: CONFIG.WATER_TOP, targetX: 640, targetY: CONFIG.DEFAULT_DEPTH,
-    fromX: CONFIG.ROD_X, fish: null, castT: 0, jigT: 0, cooldown: 0
+    fromX: CONFIG.ROD_X, fish: null, castT: 0, jigT: 0, cooldown: 0, stillT: 0
   },
   cast: { power: 0, dir: 1 },
   reel: null,
   bite: { timer: 0 },
   banner: null,                  // { title, sub, species, landed, t }
   round: {
-    timeLeft: CONFIG.ROUND_SECONDS, score: 0, catches: [],
+    timeLeft: CONFIG.ROUND_SECONDS, score: 0, catches: [], before: {},
     endPending: false, started: false, combo: 0,
     bonus: 0, wanted: null, chestIn: null, chest: null,
     bossAt: null, bossLeft: 0
@@ -110,6 +110,8 @@ export const inRound = (): boolean =>
   !["ready", "shop", "over", "paused", "treasure"].includes(state.phase);
 /** True from the first cast until the round is over, held or not. */
 export const roundOn = (): boolean => inRound() || state.phase === "paused" || state.phase === "treasure";
+/** False while a message would cover the fish being fought. Messages wait until it is true. */
+export const toastFits = (): boolean => state.phase !== "biting" && state.phase !== "reeling" && state.phase !== "paused" && state.phase !== "over";
 /** True while a menu, not the lure, takes the input. */
 export const menuOpen = (): boolean => state.logOpen || state.settingsOpen || !inRound();
 

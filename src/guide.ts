@@ -24,8 +24,8 @@ const HELP_MOVE = 14, HELP_JIG = 10;
 const MAX_STRAIN = 0.6;
 /** The catch creeps up by itself, so even a player who never gets it lands the fish. */
 const REEL_HELP = 0.03;
-/** Extra seconds the first catch stays up, so it can be read. */
-const SHOW_OFF = 1.6;
+/** Seconds the first catch stays up, so it can be read. */
+const SHOW_OFF = 3.5;
 
 let pupil: RoamingFish | null = null;
 let called = false;                               // it has noticed the bait
@@ -87,7 +87,7 @@ export function tickGuide(dt: number): void {
   if (g.step === "done") { if (state.phase !== "resolving") endGuide(); return; }
   if (state.phase === "resolving" && state.banner?.landed) {
     state.guided = true; persist();               // learnt, even if the app closes now
-    state.banner.t = -SHOW_OFF;
+    state.banner.stay = SHOW_OFF;
     setStep("done");
     return;
   }

@@ -1,6 +1,7 @@
 import { ctx, sceneText, tierColor, fillScreen, worldBounds } from "./render-scene";
 import { CONFIG, pointsFor, fmtKg, COMBO_POP_SCALE, COMBO_POP_DURATION, SPECIES } from "./config";
-import { state, comboMult, inRound, isNight, isStorm } from "./state";
+import { state, toastFits, comboMult, inRound, isNight, isStorm } from "./state";
+import { drawRunCall } from "./render-runs";
 import { gear } from "./gear";
 import { input, PAD, PAD_BUTTONS, padRect, steering, isCoarsePointer } from "./input";
 import { audio } from "./audio";
@@ -49,7 +50,7 @@ export function drawFightShade(): void {
 export function drawEffects(): void {
   for (const u of state.popups) {
     ctx.globalAlpha = clamp(1 - u.t / u.life, 0, 1);
-    sceneText(u.text, u.x, u.y, 40, u.color, "center", 800);
+    sceneText(u.text, u.x, u.y, u.size ?? 40, u.color, "center", 800);
   }
   ctx.globalAlpha = 1;
   if (state.ink > 0) {                       // squid ink cloud
@@ -145,9 +146,12 @@ function drawHint(hs: number): void {
     case "aiming":
       s = input.pressed ? "LET GO TO CAST" : touch ? "HOLD TO CAST" : "HOLD SPACE TO CAST"; break;
     case "waiting":
-      if (!touch) s = "ARROWS MOVE THE BAIT  ·  SPACE TO JIG"; break;
+      if (state.hook.stillT > CONFIG.STILL_SECONDS && !state.guide && !state.fish.some((f) => f.mood === "interested")) s = touch ? "MOVE IT, OR TAP JIG" : "MOVE IT, OR PRESS SPACE";
+      else if (!touch) s = "ARROWS MOVE THE BAIT  ·  SPACE TO JIG";
+      break;
     case "biting": s = touch ? "TAP NOW" : "PRESS SPACE NOW"; break;
-    case "reeling": s = touch ? "HOLD TO PULL UP" : "HOLD SPACE TO PULL UP"; x = Math.max(x, fightX() + FIGHT_W + 150); break;
+    case "reeling": if (state.reel?.run) break;
+      s = touch ? "HOLD TO PULL UP" : "HOLD SPACE TO PULL UP"; x = Math.max(x, fightX() + FIGHT_W + 150); break;
   }
   if (s) pill([word(s, 16 * hs)], x, y, 40, "center", 18);
 }
@@ -266,7 +270,8 @@ function drawFight(): void {
   creature(sp, x + 83, gy + bh + 15, 26, 16);
   icon("line", x + 111, gy + bh + 15, danger ? 19 + Math.sin(state.time * 18) * 2 : 18, danger ? c.danger : c.line);
 
-  if (r.boss) drawBossCall(r, Math.max(cx, x + FIGHT_W + 130));
+  if (r.run) drawRunCall();
+  else if (r.boss) drawBossCall(r, Math.max(cx, x + FIGHT_W + 130));
   else if (r.flash > 0) {
     ctx.save(); ctx.globalAlpha = Math.min(1, r.flash * 1.4);
     lakeLabel("IT FIGHTS BACK!", Math.max(cx, x + FIGHT_W + 130), 100, 26, "#ffb27a");
@@ -282,6 +287,7 @@ function drawCatchCard(b: Banner): void {
   ctx.save(); ctx.globalAlpha = k;
   if (b.landed && sp) {
     const tags: Bit[] = [];
+    if (b.news) tags.push(word(b.news === "new" ? "NEW FISH" : "BIGGEST YET", 14, C.gold));
     if ((b.mult ?? 1) > 1 && !sp.junk) tags.push(word("COMBO x" + b.mult, 14, C.gold));
     if (b.clean) tags.push(word("CLEAN CATCH", 14, C.green));
     if (b.wanted) tags.push(word("WANTED +" + b.wanted, 14, C.coin));
@@ -305,7 +311,7 @@ function drawCatchCard(b: Banner): void {
 /* A short toast when something unlocks, so you never miss it. */
 export function drawToast(): void {
   const u = state.unlockQueue[0];
-  if (!u) return;
+  if (!u || !toastFits()) return;
   const fade = Math.min(1, u.t / 0.3, (3.4 - u.t) / 0.5);
   if (fade <= 0) return;
   const w = 330, x = (ui.W - w) / 2;

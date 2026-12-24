@@ -165,9 +165,9 @@ function drawRodColours(): void {
 
 const STEPS: readonly [string, string, IconName | null][] = [
   ["CAST", "Hold, then let go. Further out means bigger fish.", "hook"],
-  ["HUNT", "Use the arrows to move the bait. Every fish has its own depth.", "lure"],
+  ["HUNT", "Keep the bait moving with the arrows. Every fish has its own depth.", "lure"],
   ["JIG", "Tap JIG to pull fish closer. Too much scares them off.", "chum"],
-  ["FIGHT", "Tap to strike. Then hold and let go to keep the yellow mark on the fish.", null]
+  ["FIGHT", "Tap to strike. Hold and let go to keep the mark on the fish. If it runs, swipe back.", null]
 ];
 const TIERS: readonly Tier[] = ["Easy", "Fair", "Tricky", "Tough", "Brutal", "Monstrous", "Abyssal"];
 

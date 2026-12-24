@@ -28,5 +28,6 @@ playing never do.
   lit lantern and life ring (`PROP_PICTURES` in `src/outfits.ts`).
 - `trophy.ts` is the trophy board on the dock and the mounted pictures of the three giants.
 - `puffer_big` is the pufferfish blown up.
-- `shadow.ts` is the one shape every hidden creature wears.
+- `shadow.ts` is the plain shape of a hidden creature, and `lake.ts` the shapes for kinds
+  that several species of one place share (`LAKE_PICTURES` in `src/outfits.ts`).
 - Glow: an emissive material with intensity above 1. See-through: `userData.alpha`.

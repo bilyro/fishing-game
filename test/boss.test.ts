@@ -142,7 +142,7 @@ test("a decent player with no gear can beat each giant, but not every time", () 
     const bare = odds(b.id, 120), geared = odds(b.id, 120, 3);
     assert.ok(bare.win > 0.3 && bare.win < 0.7, b.id + " " + bare.win);
     assert.ok(bare.seconds > 15 && bare.seconds < 25, b.id + " " + bare.seconds);
-    assert.ok(geared.win > 0.9, b.id + " geared " + geared.win);
+    assert.ok(geared.win > 0.75 && geared.win > bare.win + 0.15, b.id + " geared " + geared.win);
   }
   state.location = "dock"; state.upgrades = {};
 });

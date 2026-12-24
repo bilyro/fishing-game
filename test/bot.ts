@@ -7,7 +7,8 @@ import { spawnFish } from "../src/spawn";
 import { speciesById, sizeFactor } from "../src/config";
 import { initSeed, rng } from "../src/util";
 
-export function fight(id: string, seed: number, gearLevel = 0, delayMs = 200): { won: boolean; seconds: number } {
+/** `answers`: does it turn a running fish? */
+export function fight(id: string, seed: number, gearLevel = 0, delayMs = 200, answers = true): { won: boolean; seconds: number } {
   initSeed(seed + 1);
   for (const g of ["hook", "line", "reel"]) state.upgrades[g] = gearLevel;
   state.location = speciesById(id)!.location;
@@ -28,14 +29,15 @@ export function fight(id: string, seed: number, gearLevel = 0, delayMs = 200): {
     if (frames % 14 === 0) off = (rng() + rng() + rng() - 1.5) * 0.09;     // unsteady eye
     if (frames % 4 === 0) hold = s.m + s.v * 0.27 < s.z + s.zv * 0.2 + off;  // no faster than a thumb
     input.pressed = hold;
+    if (answers && r.run && !r.run.turned && r.run.t > 0.45) input.swipe = -r.run.dir;
     update(1 / 60); frames++;
   }
   input.pressed = false;
   return { won: !!state.banner?.landed, seconds: frames / 60 };
 }
 
-export function odds(id: string, n: number, gearLevel = 0, delayMs = 200): { win: number; seconds: number } {
+export function odds(id: string, n: number, gearLevel = 0, delayMs = 200, answers = true): { win: number; seconds: number } {
   let won = 0, secs = 0;
-  for (let i = 0; i < n; i++) { const r = fight(id, i * 7919, gearLevel, delayMs); if (r.won) { won++; secs += r.seconds; } }
+  for (let i = 0; i < n; i++) { const r = fight(id, i * 7919, gearLevel, delayMs, answers); if (r.won) { won++; secs += r.seconds; } }
   return { win: won / n, seconds: won ? secs / won : 0 };
 }

@@ -8,7 +8,7 @@ import type { InputState, Pad, PadButton } from "./types";
 // mirrored by on-screen buttons so touch has full control. `justPressed` and
 // `justReleased` are edge triggered and consumed once, so mashing cannot queue.
 
-export const input: InputState = { pressed: false, justPressed: false, justReleased: false, dx: 0, dy: 0 };
+export const input: InputState = { pressed: false, justPressed: false, justReleased: false, dx: 0, dy: 0, swipe: 0 };
 
 export function consumePress(): boolean   { if (!input.justPressed)   return false; input.justPressed   = false; return true; }
 export function consumeRelease(): boolean { if (!input.justReleased) return false; input.justReleased = false; return true; }
@@ -16,7 +16,7 @@ export function consumeRelease(): boolean { if (!input.justReleased) return fals
 export function press(): void { input.pressed = true; input.justPressed = true; }
 export function release(): void { if (input.pressed) input.justReleased = true; input.pressed = false; }
 /** Drops everything held, without it counting as a release. */
-export function letGo(): void { input.pressed = input.justPressed = input.justReleased = false; input.dx = input.dy = 0; }
+export function letGo(): void { input.pressed = input.justPressed = input.justReleased = false; input.dx = input.dy = input.swipe = 0; }
 
 // Coarse/touch-primary pointer (no physical keyboard) — used to hide
 // keyboard-shortcut hints that don't apply on touch devices.

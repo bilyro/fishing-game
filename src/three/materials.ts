@@ -100,9 +100,10 @@ export function patchSprite(material: MeshLambertMaterial, u: SpriteUniforms, li
       outgoingLight = mix(diffuseColor.rgb, outgoingLight * 1.2, uLit);
       vec3 shape = uTintColor * (0.7 + 0.5 * dot(diffuseColor.rgb, vec3(0.33)));
       outgoingLight = mix(outgoingLight, outgoingLight * vec3(1.25, 0.95, 0.4) + vec3(0.42, 0.26, 0.03), uGolden * (0.55 + 0.2 * sin(uTime * 4.0)));
+      shape = mix(shape, waterAt() * 1.35 + vec3(0.05, 0.10, 0.12), rim * 0.55);
       outgoingLight = mix(outgoingLight, shape, uDark);`, false);
     s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec2 vSheet; uniform sampler2D uMap; uniform vec4 uSheet;")
+      .replace("#include <common>", "#include <common>\nvarying vec2 vSheet; uniform sampler2D uMap; uniform vec4 uSheet; float rim;")
       // Blends only across the seam between two art pixels, so they look crisp
       // at any size or angle without shimmering.
       .replace("#include <map_fragment>", `
@@ -110,6 +111,14 @@ export function patchSprite(material: MeshLambertMaterial, u: SpriteUniforms, li
         px = clamp(seam + clamp((px - seam) / wide, -0.5, 0.5), vec2(0.5), uSheet.xy - 0.5);
         vec4 art = texture2D(uMap, vec2((px.x + uSheet.z * uSheet.x) / (uSheet.x * uSheet.w), px.y / uSheet.y));
         if (art.a < 0.02) discard;
+        // The outermost pixel of the picture: a pale edge keeps a shadow readable in dark water.
+        rim = 0.0;
+        for (int i = 0; i < 4; i++) {
+          vec2 q = px + (i == 0 ? vec2(1.0, 0.0) : i == 1 ? vec2(-1.0, 0.0) : i == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0));
+          bool out_ = q.x < 0.0 || q.y < 0.0 || q.x > uSheet.x || q.y > uSheet.y;
+          float a = out_ ? 0.0 : texture2D(uMap, vec2((q.x + uSheet.z * uSheet.x) / (uSheet.x * uSheet.w), q.y / uSheet.y)).a;
+          rim = max(rim, 1.0 - a);
+        }
         diffuseColor = sRGBTransferEOTF(vec4(art.rgb / art.a, art.a));`);
   };
   material.customProgramCacheKey = () => "sprite";

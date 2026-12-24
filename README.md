@@ -12,16 +12,18 @@ open index.html          # macOS — or just drag the file onto a browser window
 The whole game is one button. Space, a click, and a tap all do the same thing.
 
 **You cannot see what is in the water — only shadows.** Creatures move under the
-surface as dark silhouettes that fade with depth, so you can read roughly how big
-something is and how it moves, but never what it is. You find out what you hooked
+surface as dark silhouettes that fade with depth. You can read how big something is
+and, where several fish share a shape (sharks, eels, crabs), what kind of creature it
+is, but never which one. You find out what you hooked
 at the moment you start pulling it up.
 
 | Step | Control | What happens |
 |------|---------|--------------|
 | **1. Cast** | hold Space, then let go | A power bar sweeps left to right and a ring shows where the lure will land. Near the dock is small fry; far out is where the money swims. |
-| **2. Hunt** | ◀ ▶ ▲ ▼ (or the on-screen pad) | Steer the lure while it's down — ◀ ▶ reels it in and out, ▲ ▼ changes depth. Every creature lives at its own depth and distance, so fish where yours lives. |
+| **2. Hunt** | ◀ ▶ ▲ ▼ (or the on-screen pad) | Steer the lure while it's down — ◀ ▶ reels it in and out, ▲ ▼ changes depth. Every creature lives at its own depth and distance, so fish where yours lives. A lure left still goes dull and is hardly noticed, so keep it moving. |
 | **3. Jig** | tap Space | Twitches the lure. Nearby shadows turn and come — watch for the stirring ring and the `!`. Jig one that's *already* coming and you may spook it (`?`) and lose it. |
 | **4. Fight** | tap, then hold / release Space | You get about a second to set the hook. **Now you see what you caught.** Hold to pull the yellow marker up, release to let it fall, and keep it inside the moving green zone. **CATCH** fills while you're on it, **STRAIN** fills while you're off it, and a full STRAIN bar snaps the line. |
+| **When it runs** | swipe, or ◀ ▶ | Strong fish bolt across the lake. Swipe the other way, or press the other arrow, to turn them. Missing it only takes longer. |
 
 `Esc` or `P` pauses, `M` mutes, `H` opens the how-to-play and `L` your logbook,
 which both hold the round. In any menu the arrow keys move a ring from button to
@@ -79,9 +81,9 @@ heaviest individual, with **no** upgrades:
 | Hammerhead | 50% | 8% |
 | Great White | 16% | 1% |
 
-That last row is the point of the shop: a maxed-out rig takes the heaviest Great
-White from 1% to 89%, and the heaviest Hammerhead, Ray and Angler from under 15%
-to around 97%.
+That last row is the point of the shop. For an average player, full gear takes the
+Great White from about 3 wins in 10 to 7 in 10, and full skills on top make it
+nearly sure. Gear alone never wins a fight for you.
 
 ## Extra coins
 
@@ -109,32 +111,32 @@ different things.
 
 ### Gear — always on
 
-Permanent passive upgrades. Six of them, four levels each, at 120 / 260 / 540 / 1100.
+Permanent passive upgrades. Six of them, five levels each, at 500 / 1200 / 2800 / 6000 / 12000.
 
 | Upgrade | Effect per level |
 |---------|------------------|
-| Barbed Hook | +9% target-zone width |
-| Braided Line | −13% strain build (and strain recovers faster) |
-| Geared Reel | +13% catch fill rate |
-| Glow Lure | +16% attract range, noticed sooner |
-| Steady Hands | +0.18s to set the hook |
-| Live Bait | +7% chance a wary creature commits |
+| Barbed Hook | +3% target-zone width |
+| Braided Line | −4% strain build (and strain recovers faster) |
+| Geared Reel | +5% catch fill rate |
+| Glow Lure | +13% attract range, noticed sooner |
+| Steady Hands | +0.14s to set the hook |
+| Live Bait | +6% chance a wary creature commits |
 
 ### Skills — passive, they act on their own
 
 Also permanent, also nothing to press. The difference from gear is *when* they
 work: gear shifts a number all the time, while a skill watches for one moment and
-handles it by itself. Three levels each, at 300 / 700 / 1400.
+handles it by itself. Five levels each, at 300 / 600 / 1400 / 2800 / 5500.
 
-| Skill | What it watches for | At level 3 |
+| Skill | What it watches for | At level 5 |
 |-------|--------------------|-----------|
 | Chum Slick | your lure sitting in the water | chums itself every 6s — everything in a wide radius turns and comes, nothing is spooked |
 | Trophy Sense | whatever takes the lure | pulls it 36% of the way toward the top of its species weight — more points, harder fight |
-| Iron Grip | your line about to snap | catches it 3× a round; strain drops back to 55% and holds for 2s |
+| Iron Grip | your line about to snap | catches it 2× a round; strain drops back to 55% and holds for 2s |
 | Power Haul | an unbroken run inside the green zone | up to +45% reel speed, building over 2.5s and lost the moment you slip out |
 
 The shop has six pages: **Gear**, **Skills**, **Bait** (free, pick one per trip),
-**Places** (the Reef and the Deep Channel), **Clothes** (hats and coats for the
+**Places** (the Reef for 1200 coins, the Deep Channel for 5000), **Clothes** (hats and coats for the
 fisherman, only for looks) and **Pets** (an animal to keep on the dock). Tap a card to buy it; a gold edge
 marks the cheapest thing you can pay for now. **GO FISHING** starts a round.
 

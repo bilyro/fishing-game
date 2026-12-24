@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Float32BufferAttribute, LinearFilter, Mesh, MeshLambertMaterial, NoColorSpace, PlaneGeometry, Texture } from "three";
-import { BOSS_IDS } from "../config";
+import { BOSS_IDS, SPECIES } from "../config";
 import { clamp } from "../util";
 import type { AnySpecies } from "../types";
 import { ART } from "./art-data";
@@ -12,8 +12,8 @@ import type { SpriteUniforms } from "./materials";
    art-data.ts. In the lake each is a flat picture standing in the 3D world;
    menus draw the same pictures straight onto the 2D canvas.                */
 
-/** Hidden creatures all wear one shape; big ones get it with finer pixels. A giant is
-    no secret: it has a shape of its own. */
+/** A hidden creature shows its family at most; big plain ones get finer pixels. A giant
+    is no secret: it has a shape of its own. */
 const SHADOW = "shadow", SHADOW_BIG = "shadow_big", BIG = 100;
 const GIANTS: readonly string[] = BOSS_IDS;
 const PUFFED = 0.45;                 // past this a pufferfish is drawn blown up
@@ -21,8 +21,20 @@ const SHAPE = "rgba(2, 14, 26, 0.55)";
 
 export const hasArt = (id: string): boolean => id in ART;
 
-/** Which picture shows a creature: its own, or the shared shadow while hidden. */
+const LONG: readonly string[] = ["eel", "moray"], DEEP: readonly string[] = ["clown", "bluegill", "damsel", "puffer", "lionfish", "napoleon"];
+const FAMILY: Partial<Record<AnySpecies["shape"], string>> = { crab: "sh_crawler", ray: "sh_ray", squid: "sh_arms", shark: "sh_hunter", marlin: "sh_hunter" };
+const familyOf = (s: AnySpecies): string | undefined => LONG.includes(s.id) ? "sh_long" : DEEP.includes(s.id) ? "sh_deep" : FAMILY[s.shape];
+
+// A family shows only where two kinds or more share it: alone, it would name the fish.
+const shared = new Map<string, string>();
+for (const s of SPECIES) {
+  const f = familyOf(s);
+  if (f && !s.junk && SPECIES.some((o) => o !== s && o.location === s.location && familyOf(o) === f)) shared.set(s.id, f);
+}
+
+/** Which picture shows a creature: its own, or a shadow while hidden. */
 export function pictureFor(s: AnySpecies, shown: boolean, puff = 0): string {
+  if (!shown && shared.has(s.id)) return shared.get(s.id)!;
   if (!hasArt(s.id) || (!shown && !GIANTS.includes(s.id))) return s.length > BIG ? SHADOW_BIG : SHADOW;
   return puff > PUFFED && hasArt(s.id + "_big") ? s.id + "_big" : s.id;
 }

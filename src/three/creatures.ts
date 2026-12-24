@@ -2,6 +2,7 @@ import { Group } from "three";
 import { CONFIG, BITE_WRIGGLE_BODY_RATE, BITE_WRIGGLE_FIN_RATE, CRAB_DANCE_AMP, CRAB_DANCE_DURATION, CRAB_DANCE_FREQ,
          SPOOK_FLINCH_DURATION, SPOOK_FLINCH_SCALE } from "../config";
 import { state } from "../state";
+import { runPose } from "../runs";
 import { bossDepth, isBoss } from "../bosses";
 import { clamp, lerp } from "../util";
 import type { AnySpecies, CreatureDrawable } from "../types";
@@ -44,18 +45,18 @@ export class Creatures {
     if (h.fish && (reeling || state.phase === "biting")) {
       const f = h.fish, shown = reeling || !CONFIG.HIDE_FISH;
       const level = shown && LEVEL.has(f.species.shape);
-      const L = creatureLength(f.species, f.sizeT);
+      const pose = runPose(), grow = pose?.grow ?? 1, L = creatureLength(f.species, f.sizeT) * grow;
       // The lure is in its mouth, and the line pulls it up and toward the rod.
       // A giant hangs closer to level, or its tail would reach the bed.
       const boss = isBoss(f.species);
-      const heading = Math.PI + (level ? 0 : reeling ? (boss ? 0.22 : 0.55) + Math.sin(state.time * 5) * 0.10 : boss ? 0.1 : 0.3);
+      const heading = pose ? pose.angle : Math.PI + (level ? 0 : reeling ? (boss ? 0.22 : 0.55) + Math.sin(state.time * 5) * 0.10 : boss ? 0.1 : 0.3);
       const shape: CreatureDrawable = {
         x: 0, y: 0, dir: -1, angle: heading, species: f.species, sizeT: f.sizeT, golden: f.golden, puff: reeling ? 1 : f.puff, phantom: f.phantom,   // a pufferfish fights blown up
         bodyPhase: reeling ? f.bodyPhase : state.time * BITE_WRIGGLE_BODY_RATE,
         finPhase: reeling ? f.finPhase : state.time * BITE_WRIGGLE_FIN_RATE
       };
       const x = level ? h.x : h.x - Math.cos(heading) * L * 0.44, y = level ? h.y + 16 + L * 0.36 : h.y - Math.sin(heading) * L * 0.44 + 8;
-      this.place(f, shape, shown, false, x, boss ? bossDepth(f.species, y) : y, dt, eyeX, eyeY);
+      this.place(f, shape, shown, false, x, boss ? bossDepth(f.species, y) : y, dt, eyeX, eyeY, FRONT, grow);
     } else if (state.phase === "resolving" && state.banner?.landed && !state.banner.boss && state.banner.species && h.y < CONFIG.WATER_TOP + 200) {
       // The catch swings up out of the water on the line.
       const s = state.banner.species, L = creatureLength(s, 0.5);
@@ -81,10 +82,10 @@ export class Creatures {
     return b;
   }
 
-  private place(key: object, f: CreatureDrawable, shown: boolean, roams: boolean, vx: number, vy: number, dt: number, eyeX: number, eyeY: number, front = FRONT): void {
+  private place(key: object, f: CreatureDrawable, shown: boolean, roams: boolean, vx: number, vy: number, dt: number, eyeX: number, eyeY: number, front = FRONT, grow = 1): void {
     const b = this.take(key), s = f.species, u = b.art.u, t = state.time;
     b.seen = true;
-    const L = creatureLength(s, f.sizeT ?? 0.5), x = toWorldX(vx), y = toWorldY(vy);
+    const L = creatureLength(s, f.sizeT ?? 0.5) * grow, x = toWorldX(vx), y = toWorldY(vy);
 
     let z = 0;
     if (roams) {
@@ -95,7 +96,7 @@ export class Creatures {
     b.z = Math.min(b.z, front);        // never shows: a creature looks the same at any depth
 
     const ang = f.angle ?? (f.dir < 0 ? Math.PI : 0), left = Math.cos(ang) < 0;
-    const frontal = shown && FRONTAL.has(s.id), level = shown && LEVEL.has(s.shape);
+    const frontal = shown && FRONTAL.has(s.id), level = (shown || s.shape === "crab") && LEVEL.has(s.shape);
     const want = left && !frontal ? -1 : 1;
     b.face = b.fresh ? want : turnToward(b.face, want, 1 - Math.exp(-dt * 7));
     b.fresh = false;
@@ -118,7 +119,7 @@ export class Creatures {
     u.uGolden.value = f.golden ? 1 : 0;
     u.uDark.value = shown ? 0 : 1;
     const deep = clamp((vy - CONFIG.WATER_TOP) / (CONFIG.VH - CONFIG.WATER_TOP), 0, 1);
-    let fade = shown ? 1 : lerp(0.72, 0.48, deep);
+    let fade = shown ? 1 : lerp(0.82, 0.66, deep);
     if (f.phantom && !shown) fade = Math.min(0.92, fade * 1.6);
     // Creatures wander a little past the playable width; dissolve them there.
     // A giant is long: it is still half in the lake when its middle has left.

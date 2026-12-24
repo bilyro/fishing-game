@@ -1,5 +1,5 @@
 import {
-  BOSS_BANNER_SECONDS,
+  BOSS_BANNER_SECONDS, NEW_BANNER_SECONDS,
   CONFIG, CHUM_EVERY, CHUM_RADIUS, GRIP_SECONDS, GRIP_RESET, GRIP_SAVES, TROPHY_PCT_PER_LEVEL, JUNK_BITE_POWER, TROPHY_SIZE_THRESHOLD, pointsFor, sizeFactor,
   TURN_RATE_SPOOKED, TURN_RATE_INTERESTED, TURN_RATE_ROAM,
   PITCH_SPOOKED, PITCH_INTERESTED, PITCH_ROAM, PITCH_CRAB, PITCH_JELLY,
@@ -28,6 +28,7 @@ import {
   JUNK_SPLASH_COUNT, JUNK_SPLASH_POWER
 } from "./config";
 import { bossDepth, bossFightX, bossLeaving, bossOnLine, bossRoam, claimBoss, isBoss, rollBoss, tickBoss, tickBossFight } from "./bosses";
+import { planRuns, runBend, runPace, tickRun } from "./runs";
 import { claimWanted, missingWanted, pickWanted, rollChest, tickChest } from "./bonus";
 import { beginGuide, leaveGuide, tickGuide } from "./guide";
 import { dailyCatch, tickGoals } from "./daily";
@@ -42,7 +43,7 @@ import { checkAchievements, checkSessionChallenges, speciesStat } from "./achiev
 import { input, consumePress, consumeRelease, letGo } from "./input";
 import { spawnFish, spawnPhantom, stockLake, addSplash, addBubbles, addPopup, addRipple, addSparkle } from "./spawn";
 import { rand, clamp, lerp, rng } from "./util";
-import type { Fish, RoamingFish, Reel, Species, Mood } from "./types";
+import type { AnySpecies, Fish, RoamingFish, Reel, Species, Mood } from "./types";
 
 /* ------------------------------- UPDATE --------------------------------- */
 
@@ -58,6 +59,7 @@ function hangLure(dt: number): void {
 export function startRound(): void {
   const r = state.round;
   r.timeLeft = CONFIG.ROUND_SECONDS;
+  r.before = JSON.parse(JSON.stringify(state.stats.species));
   r.score = 0; r.catches = []; r.endPending = false; r.started = true; r.combo = 0;
   state.newRecord = false;
   state.hook.x = CONFIG.ROD_X; state.hook.y = LURE_HANG + LURE_RING;
@@ -229,7 +231,7 @@ function launchCast(): void {
   h.fromX = CONFIG.ROD_X;
   h.targetX = lerp(CONFIG.CAST_MIN_X, CONFIG.CAST_MAX_X, state.cast.power);
   h.targetY = CONFIG.DEFAULT_DEPTH;
-  h.castT = 0;
+  h.castT = 0; h.stillT = 0;
   h.y = CONFIG.ROD_Y;
   h.x = CONFIG.ROD_X;
   sfxCast();
@@ -239,7 +241,7 @@ function launchCast(): void {
 function jig(): void {
   const h = state.hook;
   if (h.cooldown > 0) return;
-  h.cooldown = CONFIG.JIG_COOLDOWN;
+  h.cooldown = CONFIG.JIG_COOLDOWN; h.stillT = 0;
   h.jigT = 0.32;
   sfxJig();
   state.pulses.push({ x: h.x, y: h.y, t: 0 });
@@ -308,6 +310,9 @@ export function resolveCatch(
     const st = state.stats;
     if (!boss) {                                 // a giant's record is its trophy
       const rec = speciesStat(species.id);
+      if (!species.junk && !rec.count) state.banner.news = "new";
+      else if (!species.junk && (kg || 0) > rec.heaviest) state.banner.news = "biggest";
+      if (state.banner.news === "new") state.banner.stay = NEW_BANNER_SECONDS;
       rec.count++;
       rec.kg += kg || 0;
       if ((kg || 0) > rec.heaviest) rec.heaviest = kg || 0;
@@ -404,6 +409,7 @@ function startReel(fish: RoamingFish): void {
     const r = state.reel;
     r.boss = { runs: 0, t: 0, speed: zs, width: zw, x: bossFightX(s, state.hook.x) };
   }
+  planRuns(state.reel, s);
   setPhase("reeling");
 }
 
@@ -468,6 +474,9 @@ function clampPitch(f: Fish, maxPitch: number): void {
   f.dir = Math.cos(f.angle) < 0 ? -1 : 1;
 }
 
+/** Crabs never leave the bed, so a lure high above one is out of its reach. */
+const canReach = (s: AnySpecies, y: number): boolean => s.shape !== "crab" || y > s.depth[0] - CONFIG.STRIKE_DISTANCE;
+
 function newWaypoint(f: Fish): void {
   const s = f.species;
   const xMin = s.range[0] * CONFIG.VW, xMax = s.range[1] * CONFIG.VW;
@@ -511,6 +520,7 @@ function updateFish(dt: number): void {
       : 0;
     f.puff = lerp(f.puff, (s.shape === "puffer" && (f.mood === "spooked" || f.interestT > 0.1)) ? 1 : pufferIdlePulse,
                   Math.min(1, dt * 5));
+    f.shyT = Math.max(0, f.shyT - dt);
     f.flinchT = Math.max(0, f.flinchT - dt);   // spook-transition startle, decays fast
     f.idleTicT = Math.max(0, f.idleTicT - dt); // species idle personality tic (e.g. a crab's dance step)
 
@@ -556,10 +566,10 @@ function updateFish(dt: number): void {
           setPhase("biting");
           continue;
         }
-        f.mood = "roam"; f.interestT = 0; f.burst = f.cruise * 0.9;  // shied off
+        f.mood = "roam"; f.interestT = 0; f.burst = f.cruise * 0.9; f.shyT = CONFIG.SHY_SECONDS;  // shied off
         newWaypoint(f);
       }
-      if (f.interestT > 6 && !boss) { f.mood = "roam"; newWaypoint(f); }      // lost interest
+      if (f.interestT > 6 && !boss) { f.mood = "roam"; f.shyT = CONFIG.SHY_SECONDS; newWaypoint(f); }      // lost interest
       if (boss) { clampPitch(f, PITCH_ROAM * 0.6); drive = 1.5; }
 
     } else {
@@ -591,7 +601,7 @@ function updateFish(dt: number): void {
       clampPitch(f, boss ? PITCH_ROAM * 0.35 : PITCH_ROAM);
       drive = 0.85;
 
-      if (!f.phantom && !state.guide && state.phase === "waiting" && !(boss && bossLeaving()) &&
+      if (!f.phantom && !state.guide && !f.shyT && canReach(s, h.y) && state.phase === "waiting" && !(boss && bossLeaving()) &&
           Math.hypot(h.x - f.x, h.y - f.y) < gear.biteRadius() + (boss ? s.length * 0.4 : 0)) {
         f.mood = "interested"; f.interestT = 0;
       }
@@ -687,7 +697,7 @@ function updateEffects(dt: number): void {
 function updateRig(dt: number): void {
   const r = state.reel;
   const target = (state.phase === "reeling" && r)
-    ? clamp(ROD_BEND_BASE + r.strain * (1 - ROD_BEND_BASE), 0, 1)
+    ? runBend(r) ?? clamp(ROD_BEND_BASE + r.strain * (1 - ROD_BEND_BASE), 0, 1)
     : 0;
   state.rodBend += (target - state.rodBend) * Math.min(1, dt * ROD_BEND_EASE);
 }
@@ -815,6 +825,7 @@ export function update(dt: number): void {
       h.x = lerp(h.x, h.targetX, Math.min(1, dt * 6));
       h.y = lerp(h.y, h.targetY - (h.jigT > 0 ? 26 * (h.jigT / 0.32) : 0), Math.min(1, dt * 8));
 
+      h.stillT = input.dx || input.dy ? 0 : h.stillT + dt;
       if (consumePress()) jig();
       consumeRelease();
 
@@ -868,6 +879,7 @@ export function update(dt: number): void {
       }
 
       if (r.boss) tickBossFight(r, dt);
+      tickRun(r, dt);
 
       // Zone: bounces, with a chance to reverse so it cannot be memorized.
       r.zone += r.zoneDir * r.zoneSpeed * dt;
@@ -882,10 +894,10 @@ export function update(dt: number): void {
       state.effects.grip = Math.max(0, state.effects.grip - dt);
       r.inZoneT = inZone ? r.inZoneT + dt : 0;       // Power Haul momentum, lost on a slip
       if (inZone) {
-        r.progress = Math.min(1, r.progress + CONFIG.PROGRESS_RATE * r.pull * haulBonus(r) * dt);
-        r.strain = Math.max(0, r.strain - (CONFIG.STRAIN_RECOVER / r.grip) * dt);
+        r.progress = Math.min(1, r.progress + CONFIG.PROGRESS_RATE * r.pull * haulBonus(r) * runPace(r) * dt);
+        r.strain = Math.max(0, r.strain - (CONFIG.STRAIN_RECOVER / r.grip) * runPace(r) * dt);
       } else if (state.effects.grip <= 0) {          // Iron Grip's grace period
-        r.strain = Math.min(1, r.strain + CONFIG.STRAIN_RATE * r.grip * dt);
+        r.strain = Math.min(1, r.strain + CONFIG.STRAIN_RATE * r.grip * runPace(r) * dt);
         if (r.strain > 0.01) r.neverStrained = false;
       }
       // A giant is held in mid water, so it clears both the bed and the surface.
@@ -907,7 +919,7 @@ export function update(dt: number): void {
           pts, fish.kg, clean, fish.golden, r.fightTime);
       } else if (r.strain >= 1 && !tryIronGrip()) {
         loseFish(s, r.boss ? "It got away" : "Line snapped!",
-                 r.boss ? "Nothing lost but the fight" : "Too much pull on the line", true);
+                 r.boss ? "Nothing lost but the fight" : "Keep the yellow mark on the fish", true);
       }
       consumePress(); consumeRelease();
       break;
@@ -916,8 +928,11 @@ export function update(dt: number): void {
     case "resolving": {
       state.banner!.t += dt;
       hangLure(dt);
-      consumePress(); consumeRelease();
-      if (state.banner!.t >= (state.banner!.boss ? BOSS_BANNER_SECONDS : CONFIG.BANNER_SECONDS)) {
+      const b = state.banner!, stay = b.boss ? BOSS_BANNER_SECONDS : b.stay ?? CONFIG.BANNER_SECONDS;
+      const skip = consumePress() && b.t >= CONFIG.BANNER_TAP * (stay > NEW_BANNER_SECONDS ? 3 : 1);   // the long ones hold on a little
+      consumeRelease();
+      if (skip) letGo();                                   // this tap is not the next cast
+      if (skip || b.t >= stay) {
         state.banner = null;
         if (state.round.endPending || state.round.timeLeft <= 0) endRound();
         else { state.cast.power = 0; state.cast.dir = 1; setPhase("aiming"); }
@@ -930,4 +945,5 @@ export function update(dt: number): void {
   tickGoals(dt);
   input.justPressed = false;    // never let a press survive into the next frame
   input.justReleased = false;
+  input.swipe = 0;
 }

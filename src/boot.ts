@@ -1,6 +1,6 @@
 import { canvas, view } from "./render-scene";
 import { resizeStage, stageLost, stageReady, startStage } from "./three/stage";
-import { CONFIG } from "./config";
+import { CONFIG, SWIPE_UNITS } from "./config";
 import { state, setPhase, menuOpen, inRound, openLog } from "./state";
 import { input, press, release, letGo, padHit, resizePad, steerAt } from "./input";
 import { pauseRound, resumeRound, update } from "./update";
@@ -168,7 +168,7 @@ window.addEventListener("keyup", (e) => {
 /* --------------------------- TOUCH AND MOUSE ------------------------------
    One finger can steer while another jigs, so each is followed on its own.  */
 
-let padFinger: number | null = null, pressFinger: number | null = null;
+let padFinger: number | null = null, pressFinger: number | null = null, swipeFrom = 0;
 
 canvas.addEventListener("pointerdown", (e) => {
   e.preventDefault();
@@ -178,13 +178,15 @@ canvas.addEventListener("pointerdown", (e) => {
   const p = toUi(e);
   if (tap(p.x, p.y) || menuOpen()) return;
   if (padHit(p.x, p.y)) { padFinger = e.pointerId; steerAt(p.x, p.y); return; }
-  pressFinger = e.pointerId;
+  pressFinger = e.pointerId; swipeFrom = p.x;
   press();
 });
 
 window.addEventListener("pointermove", (e) => {
-  if (e.pointerId !== padFinger || menuOpen()) return;
-  const p = toUi(e); steerAt(p.x, p.y);
+  if (menuOpen()) return;
+  const p = toUi(e), slid = p.x - swipeFrom;
+  if (e.pointerId === padFinger) steerAt(p.x, p.y);
+  else if (e.pointerId === pressFinger && Math.abs(slid) > SWIPE_UNITS) { input.swipe = Math.sign(slid); swipeFrom = p.x; }
 });
 
 function lift(e: PointerEvent): void {

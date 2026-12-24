@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { BOSSES, PHANTOM, SPECIES, ROD_COSMETICS, BAITS } from "../src/config";
-import { MAN_PICTURES, PET_PICTURES, PROP_PICTURES, RODS, TACKLE_PICTURES } from "../src/outfits";
+import { LAKE_PICTURES, MAN_PICTURES, PET_PICTURES, PROP_PICTURES, RODS, TACKLE_PICTURES } from "../src/outfits";
 import { ART } from "../src/three/art-data";
 import { frameAt, pictureFor, puffScale, turnToward } from "../src/three/sprites";
 
@@ -26,13 +26,19 @@ for (const s of [...SPECIES, ...BOSSES]) {
 }
 
 test("every picture in art/ belongs to something", () => {
-  const known = new Set([...[...SPECIES, ...BOSSES].map((s) => s.id), "trophy_board", ...BOSSES.map((b) => "trophy_" + b.id), "puffer_big", "shadow", "shadow_big", "chest", "chest_open", "seat", ...MAN_PICTURES, ...TACKLE_PICTURES, ...PET_PICTURES, ...PROP_PICTURES]);
+  const known = new Set([...[...SPECIES, ...BOSSES].map((s) => s.id), "trophy_board", ...BOSSES.map((b) => "trophy_" + b.id), "puffer_big", "shadow", "shadow_big", "chest", "chest_open", "seat", ...MAN_PICTURES, ...TACKLE_PICTURES, ...PET_PICTURES, ...PROP_PICTURES, ...LAKE_PICTURES]);
   assert.deepEqual(Object.keys(ART).filter((id) => !known.has(id)), []);
 });
 
 test("hidden creatures give nothing away", () => {
   for (const b of BOSSES) assert.equal(pictureFor(b, false), b.id);      // a giant has a shape of its own
-  for (const s of [...SPECIES, PHANTOM]) assert.match(pictureFor(s, false, 1), /^shadow(_big)?$/);
+  // Fish of one place with the same shadow: never a shape only one of them has.
+  for (const s of SPECIES) {
+    const shape = pictureFor(s, false, 1);
+    if (/^shadow(_big)?$/.test(shape)) continue;
+    assert.ok(!s.junk && SPECIES.filter((o) => o.location === s.location && pictureFor(o, false) === shape).length > 1, s.id);
+  }
+  for (const s of [...SPECIES.filter((x) => x.junk), PHANTOM]) assert.match(pictureFor(s, false), /^shadow(_big)?$/);
   const a = ART.shadow!, b = ART.shadow_big!;
   assert.ok(Math.abs(a.w / a.ppl / (b.w / b.ppl) - 1) < 0.05 && Math.abs(a.h / a.ppl / (b.h / b.ppl) - 1) < 0.08);
 });

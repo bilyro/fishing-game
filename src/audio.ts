@@ -1,5 +1,5 @@
 import type { AudioState, Species } from "./types";
-import { state, isNight } from "./state";
+import { state, isNight, toastFits } from "./state";
 import { input } from "./input";
 import { createMixer, creakLoop, rainLoop } from "./voices";
 import type { Loop, Mixer } from "./voices";
@@ -99,7 +99,7 @@ export function updateAudio(): void {
     clickAt = t + clickGap(Math.abs(r.marker - r.zone) <= r.zoneWidth / 2, r.progress);
   }
 
-  const toast = state.unlockQueue[0] ?? null;
+  const toast = toastFits() ? state.unlockQueue[0] ?? null : null;
   if (toast !== lastToast) { lastToast = toast; if (toast) play("toast", 0.9); }
 }
 

@@ -38,6 +38,9 @@ export interface Config {
   JIG_RADIUS: number;
   JIG_COOLDOWN: number;
   JIG_SPOOK_CHANCE: number;
+  SHY_SECONDS: number;
+  STILL_SECONDS: number;
+  STILL_NOTICE: number;
   SPOOK_SECONDS: number;
 
   PHANTOM_MIN_GAP: number;
@@ -64,6 +67,7 @@ export interface Config {
   COMBO_MAX: number;
   CLEAN_CATCH_MULT: number;
   BANNER_SECONDS: number;
+  BANNER_TAP: number;
   MIN_TOUCH_PX: number;
 
   CHALLENGE_REWARD: number;
@@ -208,6 +212,8 @@ interface FishBase extends CreatureDrawable {
   mood: Mood;
   interestT: number;
   spookT: number;
+  /** Seconds it goes on ignoring the lure, after looking and leaving. */
+  shyT: number;
   puff: number;
   flinchT: number;
   idleTicT: number;
@@ -260,6 +266,8 @@ export interface InputState {
   justReleased: boolean;
   dx: number;
   dy: number;
+  /** A sideways swipe of the pressing finger this frame, -1 or 1. */
+  swipe: number;
 }
 
 export interface Pad {
@@ -424,6 +432,8 @@ export interface Hook {
   castT: number;
   jigT: number;
   cooldown: number;
+  /** Seconds since the lure last moved. */
+  stillT: number;
 }
 
 export interface CastState {
@@ -453,6 +463,9 @@ export interface Reel {
   flash: number;
   neverStrained: boolean;
   fightTime: number;
+  /** How far reeled in it will next run across the lake, and the run under way (runs.ts). */
+  runsAt?: number[];
+  run?: { t: number; dir: number; fromX: number; toX: number; turned: boolean } | null;
   /** Set for a giant: runs made, seconds left of the run and rest, and its
       own zone speed, width and place on the lake. See bosses.ts. */
   boss?: { runs: number; t: number; speed: number; width: number; x: number };
@@ -468,6 +481,8 @@ export interface Banner {
   species: AnySpecies | null;
   landed: boolean;
   t: number;
+  /** Seconds it stays up, when not the usual time. */
+  stay?: number;
   kg?: number;
   golden?: boolean;
   points?: number;
@@ -476,6 +491,8 @@ export interface Banner {
   clean?: boolean;
   /** Extra coins paid because this was the wanted fish. */
   wanted?: number;
+  /** The first of its kind, or the heaviest yet. */
+  news?: "new" | "biggest";
   /** A giant: the coins it paid, and whether it is a new trophy. */
   boss?: { prize: number; record: boolean };
 }
@@ -513,6 +530,8 @@ export interface RoundState {
   endPending: boolean;
   started: boolean;
   combo: number;
+  /** The logbook as the round began, to tell what is new. */
+  before: Partial<Record<string, SpeciesRecord>>;
   /** Coins from chests and the wanted fish, on top of the score. */
   bonus: number;
   wanted: Wanted | null;
@@ -558,6 +577,7 @@ export interface Particle {
 }
 
 export interface Popup {
+  size?: number;
   x: number;
   y: number;
   text: string;

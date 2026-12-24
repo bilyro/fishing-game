@@ -14,7 +14,8 @@ export const gear = {
   zoneWidth:  (w: number): number => Math.min(0.62, w * (1 + HOOK_PCT_PER_LEVEL * lvl("hook"))),
   grip:       (g: number): number => g * Math.pow(LINE_GRIP_DECAY_PER_LEVEL, lvl("line")),
   pull:       (p: number): number => p * (1 + REEL_PCT_PER_LEVEL * lvl("reel")),
-  biteRadius: (): number => CONFIG.BITE_RADIUS * (1 + LURE_RADIUS_PCT_PER_LEVEL * lvl("lure")),
+  biteRadius: (): number => CONFIG.BITE_RADIUS * (1 + LURE_RADIUS_PCT_PER_LEVEL * lvl("lure"))
+                * (state.hook.stillT > CONFIG.STILL_SECONDS ? CONFIG.STILL_NOTICE : 1),
   interestDelay: (): number => CONFIG.INTEREST_DELAY * Math.pow(LURE_DELAY_DECAY_PER_LEVEL, lvl("lure")),
   reactWindow:   (): number => CONFIG.REACT_WINDOW + NERVE_SEC_PER_LEVEL * lvl("nerve"),
   bitePower:  (b: number): number => Math.min(0.98, b + BAIT_PCT_PER_LEVEL * lvl("bait")

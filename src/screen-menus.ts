@@ -2,7 +2,7 @@ import { ctx } from "./render-scene";
 import { C, ui, at, cover, box, panel, card, icon, label, lakeLabel, row, pill, word, sign, button, goButton, tappable, creature, picture } from "./ui";
 import type { Bit } from "./ui";
 import type { IconName } from "./ui-icons";
-import { speciesById, DAILY_REWARD, TITLE_ENTER_DURATION, COIN_FLY_DURATION, fmtKg } from "./config";
+import { speciesById, DAILY_REWARD, TITLE_ENTER_DURATION, fmtKg } from "./config";
 import { state, setPhase, openLog, nextLocation, HUD_SCALE_STEPS } from "./state";
 import { startRound, resumeRound, quitRound } from "./update";
 import { dailyNow } from "./daily";
@@ -12,7 +12,7 @@ import { persist, storageOK } from "./storage";
 import { audio } from "./audio";
 import { clamp, lerp } from "./util";
 import type { Rect } from "./ui-layout";
-import type { CatchRecord, HudScale, Location } from "./types";
+import type { HudScale, Location } from "./types";
 
 /* ------------------------ TITLE, ROUND OVER, PAUSE, OPTIONS ---------------
    Menus are laid out on a 932 x 430 sheet, the size they were designed at,
@@ -93,47 +93,6 @@ function drawDaily(x: number, y: number): void {
   if (d.done) return;
   row([sign("coin", 18), word("+" + DAILY_REWARD, 15, C.coin)], x + 286, d.goal.target > 1 ? y + 17 : y + 26, "right", 5);
   if (d.goal.target > 1) label(d.got + " / " + d.goal.target, x + 286, y + 37, 12, C.soft, "right");
-}
-
-/* ------------------------------- ROUND OVER ------------------------------ */
-
-export function bestLandedCatch(): CatchRecord | null {
-  let best: CatchRecord | null = null;
-  for (const c of state.round.catches) if (c.landed && (!best || c.points > best.points)) best = c;
-  return best;
-}
-
-/** Ignores the taps of a fight that ran into the end of the round. */
-const settled = (act: () => void) => (): void => { if (state.coinFlyT > 0.6) act(); };
-
-export function drawRoundOver(): void {
-  if (state.phase !== "over") return;
-  cover();
-  const best = bestLandedCatch(), e = clamp(state.coinFlyT / COIN_FLY_DURATION, 0, 1), paid = Math.round(lerp(0, state.earned, e * e * (3 - 2 * e)));
-  coinPill(state.coins - state.earned + paid);
-  onSheet(() => {
-    panel(186, 30, 560, 370);
-    label("TIME'S UP", 466, 60, 24, C.white, "center");
-    label(String(state.round.score), 466, state.newRecord ? 106 : 118, 62, C.gold, "center");
-    if (state.newRecord) pill([word("NEW RECORD", 13, C.ink)], 466, 142, 26, "center", 14, C.gold);
-    const cell = (i: number, name: string, bits: Bit[]): void => {
-      const x = 210 + i * 174;
-      card(x, 178, 164, 58); label(name, x + 82, 195, 11.5, C.dim, "center"); row(bits, x + 82, 217, "center", 5);
-    };
-    cell(0, "CAUGHT", [word(String(state.round.catches.filter((c) => c.landed).length), 20)]);
-    cell(1, state.round.bonus ? "COINS, WITH " + state.round.bonus + " BONUS" : "COINS", [sign("coin", 20), word("+" + paid, 20, C.coin)]);
-    cell(2, "ALL-TIME BEST", [word(String(state.best), 20)]);
-    card(210, 246, 512, 68);
-    const sp = best && speciesById(best.speciesId);
-    if (best && sp) {
-      creature(sp, 292, 280, 120, 54, { phase: state.time * 4 });
-      label("BEST CATCH", 372, 268, 11.5, C.dim); label(sp.name, 372, 289, 18, C.white, "left", 210);
-      label(fmtKg(best.kg ?? 0), 702, 280, 18, C.gold, "right");
-    } else label("Nothing landed this time", 466, 280, 17, C.dim, "center");
-    button("home", 210, 330, 160, 54, [sign("home", 22), word("HOME", 16)], settled(() => setPhase("ready")));
-    button("shop", 380, 330, 130, 54, [sign("bag", 22), word("SHOP", 16)], settled(() => setPhase("shop")));
-    goButton("again", 520, 330, 202, 54, [sign("play", 24, C.ink), word("AGAIN", 22, C.ink)], settled(startRound));
-  });
 }
 
 /* -------------------------------- TREASURE ------------------------------- */
