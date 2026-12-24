@@ -5,8 +5,8 @@ import { state, setPhase, menuOpen, inRound, openLog } from "./state";
 import { input, press, release, letGo, padHit, resizePad, steerAt } from "./input";
 import { pauseRound, resumeRound, update } from "./update";
 import { moveFocus, pressFocus, resizeUi, tap, ui } from "./ui";
-import { LOG_TABS } from "./screen-logbook";
-import { SHOP_TABS } from "./screen-shop";
+import { closeFish, LOG_TABS } from "./screen-logbook";
+import { closeAsk, SHOP_TABS } from "./screen-shop";
 import { ensureAudio, updateAudio, audio } from "./audio";
 import { loadSave, persist } from "./storage";
 import { pickSessionChallenges } from "./achievements";
@@ -107,6 +107,7 @@ const ARROWS: Record<string, [number, number]> = {
 /** Closes the topmost thing. False when there is nothing to go back from. */
 function goBack(): boolean {
   if (state.settingsOpen) state.settingsOpen = false;
+  else if (closeFish() || closeAsk()) return true;
   else if (state.logOpen) state.logOpen = false;
   else if (state.phase === "shop" || state.phase === "over") setPhase("ready");
   else if (state.phase === "treasure") leaveTreasure();
@@ -128,7 +129,7 @@ function stepTab(d: number): void {
     list[(list.findIndex((t) => t[0] === on) + d + list.length) % list.length]![0];
   if (state.settingsOpen) return;
   if (state.logOpen) openLog(step(LOG_TABS, state.logTab));
-  else if (state.phase === "shop") state.shopTab = step(SHOP_TABS, state.shopTab);
+  else if (state.phase === "shop" && !closeAsk()) state.shopTab = step(SHOP_TABS, state.shopTab);
 }
 
 window.addEventListener("keydown", (e) => {

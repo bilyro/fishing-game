@@ -2,9 +2,10 @@ import { ctx } from "./render-scene";
 import { C, ui, at, cover, box, panel, card, icon, label, lakeLabel, row, pill, word, sign, button, goButton, tappable, creature, picture } from "./ui";
 import type { Bit } from "./ui";
 import type { IconName } from "./ui-icons";
-import { speciesById, DAILY_REWARD, TITLE_ENTER_DURATION, fmtKg } from "./config";
+import { BAITS, speciesById, DAILY_REWARD, TITLE_ENTER_DURATION, fmtKg } from "./config";
 import { state, setPhase, openLog, nextLocation, HUD_SCALE_STEPS } from "./state";
 import { startRound, resumeRound, quitRound } from "./update";
+import { canUpgrade, currentBait } from "./gear";
 import { dailyNow } from "./daily";
 import { goalList } from "./render-hud";
 import { leaveTreasure, openChest } from "./bonus";
@@ -45,15 +46,17 @@ export function tabs<T extends string>(list: readonly [T, string][], on: T, pick
 /* --------------------------------- TITLE --------------------------------- */
 
 export const PLACE_NAMES: Record<Location, string> = { dock: "The Dock", reef: "The Reef", channel: "Deep Channel" };
+/** The title's buttons have less room. */
+const SHORT: Record<Location, string> = { dock: "The Dock", reef: "The Reef", channel: "Channel" };
 const TIMES = { auto: ["clock", "Changing"], day: ["sun", "Day"], night: ["moon", "Night"] } as const;
 const NEXT_TIME = { auto: "day", day: "night", night: "auto" } as const;
 
-/** A button with a small caption over its value. */
-function choice(id: string, x: number, y: number, i: IconName, c: string, caption: string, value: string, act: () => void): void {
-  button(id, x, y, 146, 56, [], act);
-  icon(i, x + 28, y + 28, 25, c);
-  label(caption, x + 50, y + 18, 11, C.dim);
-  label(value, x + 50, y + 36, 16, C.white, "left", 88);
+/** A button with a small caption over its value. Without an icon it shows the bait. */
+function choice(id: string, x: number, y: number, i: IconName | null, c: string, caption: string, value: string, act: () => void): void {
+  button(id, x, y, 120, 56, [], act);
+  if (i) icon(i, x + 23, y + 28, 24, c); else picture(currentBait().picture, x + 23, y + 28, 30, 42);
+  label(caption, x + 43, y + 17, 13, C.dim);
+  label(value, x + 43, y + 37, 16, C.white, "left", 72);
 }
 
 export function drawTitle(): void {
@@ -61,20 +64,22 @@ export function drawTitle(): void {
   const e = clamp(state.titleEnterT / TITLE_ENTER_DURATION, 0, 1), enter = e * e * (3 - 2 * e);
   ctx.save(); ctx.globalAlpha = enter;
   at((ui.W - 932) / 2, (ui.H - 430) / 2 - (1 - enter) * 16, () => {
-    const x = 521;
+    const x = 485;
     ctx.save(); ctx.shadowColor = "rgba(4, 16, 30, 0.85)"; ctx.shadowBlur = 20 * ui.scale; ctx.shadowOffsetY = 4 * ui.scale;
-    label("Dockside", x + 150, 84, 72, C.white, "center");
+    label("Dockside", x + 186, 84, 72, C.white, "center");
     ctx.restore();
-    goButton("play", x, 136, 300, 70, [sign("play", 32, C.ink), word("PLAY", 32, C.ink)], startRound);
-    choice("place", x, 222, "pin", C.white, "PLACE", PLACE_NAMES[state.location], () => { state.location = nextLocation(); });
+    goButton("play", x, 136, 372, 70, [sign("play", 32, C.ink), word("PLAY", 32, C.ink)], startRound);
+    choice("place", x, 222, "pin", C.white, "PLACE", SHORT[state.location], () => { state.location = nextLocation(); });
     const [i, name] = TIMES[state.fishingMode];
-    choice("time", x + 154, 222, i, C.gold, "TIME", name, () => { state.fishingMode = NEXT_TIME[state.fishingMode]; });
+    choice("bait", x + 252, 222, null, C.white, "BAIT", currentBait().name.split(" ").pop()!, () => { const i = BAITS.findIndex((b) => b.id === state.baitId); state.baitId = BAITS[(i + 1) % BAITS.length]!.id; });
+    choice("time", x + 126, 222, i, C.gold, "TIME", name, () => { state.fishingMode = NEXT_TIME[state.fishingMode]; });
     ([["shop", "bag", "SHOP", () => setPhase("shop")],
       ["logbook", "book", "LOGBOOK", () => openLog("creatures")],
       ["options", "cog", "OPTIONS", () => { state.settingsOpen = true; }]] as const).forEach(([id, ic, name, act], q) => {
-      const bx = x + q * 102;
-      button(id, bx, 294, 96, 62, [], act);
-      icon(ic, bx + 48, 316, 25); label(name, bx + 48, 341, 12.5, C.white, "center");
+      const bx = x + q * 126;
+      button(id, bx, 294, 120, 62, [], act);
+      icon(ic, bx + 60, 315, 25); label(name, bx + 60, 341, 13, C.white, "center");
+      if (id === "shop" && canUpgrade()) { box(bx + 101, 288, 26, 26, C.gold, 13, "#10293d", 3); label("!", bx + 114, 301, 17, C.ink, "center"); }
     });
     drawDaily(x, 364);
   });
@@ -86,13 +91,13 @@ export function drawTitle(): void {
 /** The goal of the day: what, how far, and what it pays. */
 function drawDaily(x: number, y: number): void {
   const d = dailyNow();
-  if (d.done) box(x, y, 300, 52, C.panel, 16, C.green, 1.5); else box(x, y, 300, 52, C.panel, 16, "rgba(255,255,255,0.2)");
+  if (d.done) box(x, y, 372, 52, C.panel, 16, C.green, 1.5); else box(x, y, 372, 52, C.panel, 16, "rgba(255,255,255,0.2)");
   icon(d.done ? "check" : "ring", x + 28, y + 26, 25, d.done ? C.green : C.gold);
   label(d.done ? "DAILY GOAL DONE" : "DAILY GOAL", x + 50, y + 16, 11, d.done ? C.green : C.dim);
-  label(d.done ? "New goal tomorrow" : d.goal.text, x + 50, y + 35, 15, C.white, "left", 184);
+  label(d.done ? "New goal tomorrow" : d.goal.text, x + 50, y + 35, 15, C.white, "left", 256);
   if (d.done) return;
-  row([sign("coin", 18), word("+" + DAILY_REWARD, 15, C.coin)], x + 286, d.goal.target > 1 ? y + 17 : y + 26, "right", 5);
-  if (d.goal.target > 1) label(d.got + " / " + d.goal.target, x + 286, y + 37, 12, C.soft, "right");
+  row([sign("coin", 18), word("+" + DAILY_REWARD, 15, C.coin)], x + 358, d.goal.target > 1 ? y + 17 : y + 26, "right", 5);
+  if (d.goal.target > 1) label(d.got + " / " + d.goal.target, x + 358, y + 37, 12, C.soft, "right");
 }
 
 /* -------------------------------- TREASURE ------------------------------- */
@@ -180,6 +185,6 @@ export function drawOptions(): void {
       tappable("size-" + i, x, y, 112, 44, () => { s.hudScale = k; persist(); });
     });
     toggle(1, 1, "camera", "Calmer camera", "Less shaking when a fish pulls", s.reduceShake, () => { s.reduceShake = !s.reduceShake; });
-    toggle(1, 2, "colours", "Colour-blind colours", "Easier to tell apart", s.colorblind, () => { s.colorblind = !s.colorblind; });
+    toggle(1, 2, "colours", "Color-blind colors", "Easier to tell apart", s.colorblind, () => { s.colorblind = !s.colorblind; });
   });
 }

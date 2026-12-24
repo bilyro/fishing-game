@@ -1,6 +1,6 @@
 import { ctx } from "./render-scene";
 import { C, box, lakeToUi } from "./ui";
-import { callX, fightCall } from "./render-calls";
+import { fightCall } from "./render-calls";
 import { CONFIG, MOVE_CALM, MOVE_HOLD, MOVE_SECONDS, MOVE_TAPS, SQUID_HIDE } from "./config";
 import { state } from "./state";
 import { isCoarsePointer } from "./input";
@@ -51,7 +51,7 @@ export function drawMoveScene(): void {
 export function drawMoveCall(): void {
   const m = state.reel?.move, sp = state.hook.fish?.species;
   if (!m || !sp) return;
-  const fish = lakeToUi(state.hook.x, state.hook.y), x = callX(fish.x), touch = isCoarsePointer;
+  const fish = lakeToUi(state.hook.x, state.hook.y), x = fish.x, touch = isCoarsePointer;
   if (m.kind === "puffer") {
     const y = fish.y + 110;
     if (m.ok) fightCall(x, y, "PHEW!", "", true);
@@ -59,16 +59,16 @@ export function drawMoveCall(): void {
   } else if (m.kind === "crab") {
     const y = lakeToUi(0, CONFIG.VH - 86).y - 112;
     if (m.ok) { fightCall(x, y, "SHAKEN LOOSE!", "", true); return; }
-    fightCall(x, y, "IT'S GRIPPING A ROCK!", touch ? "TAP TAP TAP" : "PRESS SPACE " + MOVE_TAPS + " TIMES");
-    for (let i = 0; i < MOVE_TAPS; i++) box(x - 40 + i * 30, y + 60, 20, 20, i < m.count ? C.green : C.panel, 10, C.white, 2);
+    const cx = fightCall(x, y, "IT'S GRIPPING A ROCK!", touch ? "TAP TAP TAP" : "PRESS SPACE " + MOVE_TAPS + " TIMES", false, 32);
+    for (let i = 0; i < MOVE_TAPS; i++) box(cx - 40 + i * 30, y + 60, 20, 20, i < m.count ? C.green : C.panel, 10, C.white, 2);
   } else if (m.kind === "ray") {
     const y = lakeToUi(0, CONFIG.VH - 78).y - 112;
     if (m.ok) { fightCall(x, y, "PEELED UP!", "", true); return; }
-    fightCall(x, y, "IT'S STUCK TO THE SAND!", "HOLD STEADY");
-    box(x - 80, y + 62, 160, 16, C.panel, 8, C.white, 2);
-    if (m.count > 0) box(x - 78, y + 64, 156 * clamp(m.count / MOVE_HOLD, 0, 1), 12, C.green, 6);
+    const cx = fightCall(x, y, "IT'S STUCK TO THE SAND!", "HOLD STEADY", false, 30);
+    box(cx - 80, y + 62, 160, 16, C.panel, 8, C.white, 2);
+    if (m.count > 0) box(cx - 78, y + 64, 156 * clamp(m.count / MOVE_HOLD, 0, 1), 12, C.green, 6);
   } else {
-    const mid = callX(lakeToUi((m.fromX + m.toX) / 2, 0).x), y = Math.max(108, lakeToUi(0, m.toY - 100).y - 62);
+    const mid = lakeToUi((m.fromX + m.toX) / 2, 0).x, y = Math.max(108, lakeToUi(0, m.toY - 100).y - 62);
     if (m.ok) fightCall(mid, y, "GOT IT!", "", true);
     else if (m.t < SQUID_HIDE) fightCall(mid, y, "INK!", "WAIT FOR IT");
     else fightCall(mid, y, "THERE IT IS!", touch ? "TAP IT" : "PRESS SPACE");

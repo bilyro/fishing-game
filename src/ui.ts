@@ -124,7 +124,7 @@ export function icon(name: IconName, cx: number, cy: number, size: number, color
 
 /** Text centred on `y`. With `maxW` it shrinks to fit. */
 export function label(str: string, x: number, y: number, size: number, color: string = C.white, align: CanvasTextAlign = "left", maxW = 0, weight = 800): void {
-  font(size, weight);
+  size = Math.max(size, 13); font(size, weight);
   if (maxW) { const w = ctx.measureText(str).width; if (w > maxW) { size *= maxW / w; font(size, weight); } }
   ctx.textAlign = align; ctx.textBaseline = "alphabetic"; ctx.fillStyle = color;
   ctx.fillText(str, x, y + size * 0.355);
@@ -153,7 +153,7 @@ export type Bit = { s: string; size: number; c?: string } | { i: IconName; size:
 export const word = (s: string, size: number, c?: string): Bit => ({ s, size, c });
 export const sign = (i: IconName, size: number, c?: string): Bit => ({ i, size, c });
 
-const bitWidth = (b: Bit): number => { if ("i" in b) return b.size; font(b.size, 800); return ctx.measureText(b.s).width; };
+const bitWidth = (b: Bit): number => { if ("i" in b) return b.size; font(Math.max(b.size, 13), 800); return ctx.measureText(b.s).width; };
 export const rowWidth = (bits: Bit[], gap = 8): number => bits.reduce((w, b) => w + bitWidth(b), gap * (bits.length - 1));
 
 /** `x` is the row's left edge, middle or right edge, by `align`. */

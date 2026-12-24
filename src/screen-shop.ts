@@ -1,11 +1,11 @@
 import { ART } from "./three/art-data";
 import { frameAt } from "./three/sprites";
 import { ctx, roundRect } from "./render-scene";
-import { C, box, card, icon, label, row, pill, word, sign, goButton, tappable, creature, picture, angler } from "./ui";
+import { C, cover, button, box, card, icon, label, row, pill, word, sign, goButton, tappable, creature, picture, angler } from "./ui";
 import { sheetFrame, onSheet, tabs, PLACE_NAMES } from "./screen-menus";
 import { CONFIG, UPGRADES, SKILLS, BAITS, SPECIES, MAX_LEVEL } from "./config";
 import { state, setPhase, isLocationUnlocked } from "./state";
-import { lvl, upgradeCost, skillLevel, skillCost } from "./gear";
+import { ASK_FROM, lvl, upgradeCost, skillLevel, skillCost } from "./gear";
 import { startRound, buyUpgrade, buySkill, buyReef, buyChannel, wear } from "./update";
 import { HATS, COATS, PETS, manPicture } from "./outfits";
 import { buyPet, callPet, petFrame } from "./pets";
@@ -25,8 +25,33 @@ const NOTES: Record<ShopTab, string> = {
   pets: "Just for company. Tap to buy, tap again to call or send home."
 };
 
+/* A purchase waiting for a yes. Only dear things ask first. */
+interface Ask { name: string; cost: number; buy: () => void; draw: () => void; since: number; }
+let ask: Ask | null = null;
+/** Forgets the question. False when none was open. */
+export function closeAsk(): boolean { const was = ask !== null; ask = null; return was; }
+function spend(name: string, cost: number, buy: () => void, draw: () => void): void {
+  if (cost >= ASK_FROM && state.coins >= cost) ask = { name, cost, buy, draw, since: state.time }; else buy();
+}
+function drawAsk(): void {
+  const a = ask;
+  if (!a) return;
+  cover();
+  onSheet(() => {
+    box(286, 70, 360, 300, "#12304a", 22, "rgba(255,255,255,0.25)", 1.5);
+    a.draw();
+    label("Buy " + a.name + "?", 466, 234, 24, C.white, "center", 320);
+    row([sign("coin", 20), word(String(a.cost), 17, C.coin), word("You keep " + (state.coins - a.cost), 14, C.dim)], 466, 266, "center", 8);
+    button("no", 306, 296, 154, 56, [word("NOT NOW", 17)], () => { ask = null; });
+    goButton("yes", 472, 296, 154, 56, [word("BUY", 21, C.ink)], () => {
+      if (state.time - a.since < 0.35) return;      // the second half of a double tap
+      ask = null; a.buy();
+    }, false);
+  });
+}
+
 export function drawShop(): void {
-  if (state.phase !== "shop") return;
+  if (state.phase !== "shop") { ask = null; return; }
   sheetFrame("TACKLE SHOP", () => setPhase("ready"), [sign("coin", 23), word(String(state.coins), 18)]);
   onSheet(() => {
     tabs(SHOP_TABS, state.shopTab, (t) => { state.shopTab = t; });
@@ -34,6 +59,7 @@ export function drawShop(): void {
     label(NOTES[state.shopTab], 82, 375, 14, C.soft, "left", 0, 600);
     goButton("fish", 622, 348, 230, 54, [word("GO FISHING", 22, C.ink)], startRound);
   });
+  drawAsk();
 }
 
 function pips(x: number, y: number, n: number): void {
@@ -57,10 +83,10 @@ function drawGear(): void {
     const x = 80 + (q % 3) * 260, y = 130 + Math.floor(q / 3) * 104, n = lvl(u.id);
     card(x, y, 250, 94, q === pick);
     icon(u.icon, x + 34, y + 46, 38, C.sky);
-    label(u.name, x + 68, y + 20, 17); label(u.blurb, x + 68, y + 39, 12.5, C.dim, "left", 174, 600);
+    label(u.name, x + 68, y + 18, 17); label(u.blurb, x + 68, y + 37, 13, C.dim, "left", 174, 600);
     if (n) label(u.detail(n), x + 68, y + 55, 11.5, C.green, "left", 174, 600);
     pips(x + 68, y + 75, n); price(x + 238, y + 75, costs[q]!);
-    tappable("gear-" + u.id, x, y, 250, 94, () => { buyUpgrade(u.id); });
+    tappable("gear-" + u.id, x, y, 250, 94, () => spend(u.name, costs[q] ?? 0, () => { buyUpgrade(u.id); }, () => icon(u.icon, 466, 150, 90, C.sky)));
   });
 }
 
@@ -73,7 +99,7 @@ function drawSkills(): void {
     label(k.name, x + 86, y + 21, 18); label(k.blurb, x + 86, y + 41, 13, C.dim, "left", 280, 600);
     if (n) label(k.detail(n), x + 86, y + 57, 12, C.green, "left", 280, 600);
     pips(x + 86, y + 76, n); price(x + 368, y + 75, costs[q]!);
-    tappable("skill-" + k.id, x, y, 382, 94, () => { buySkill(k.id); });
+    tappable("skill-" + k.id, x, y, 382, 94, () => spend(k.name, costs[q] ?? 0, () => { buySkill(k.id); }, () => icon(k.icon, 466, 150, 90, C.violet)));
   });
 }
 
@@ -120,7 +146,7 @@ function drawPlaces(): void {
       if (short > 0) pill([word(short + " MORE", 13.5, C.dim)], x + 238, 290, 34, "right", 18, C.button);
       else pill([word("BUY", 13.5, C.ink)], x + 238, 290, 34, "right", 18, C.gold);
     }
-    tappable("place-" + p.id, x, 130, 252, 206, () => { if (open) state.location = p.id; else p.buy(); });
+    tappable("place-" + p.id, x, 130, 252, 206, () => { if (open) state.location = p.id; else spend(PLACE_NAMES[p.id], p.cost, p.buy, () => p.fish.forEach((id, i) => creature(species(id), 376 + i * 90, 150, 82, 66))); });
   });
 }
 
@@ -137,7 +163,7 @@ function drawClothes(): void {
     if (on) row([sign("check", 15, C.green), word("ON", 12.5, C.green)], x + 60, y + 86, "center", 4);
     else if (own) label("WEAR", x + 60, y + 86, 12.5, C.soft, "center");
     else row([sign("coin", 16), word(String(o.cost), 13.5, state.coins >= o.cost ? C.coin : "#e59a9a")], x + 60, y + 86, "center", 4);
-    tappable(kind + "-" + o.id, x, y, 120, 98, () => { wear(kind, o); });
+    tappable(kind + "-" + o.id, x, y, 120, 98, () => { if (own) wear(kind, o); else spend(o.name, o.cost, () => { wear(kind, o); }, () => angler(kind === "hat" ? o.id : w.hat, kind === "coat" ? o.id : w.coat, 466, 148, 130, 0)); });
   }));
 }
 
@@ -153,6 +179,6 @@ function drawPets(): void {
     if (out) pill([sign("check", 15, C.ink), word("ON THE DOCK", 13, C.ink)], x + 93, 299, 30, "center", 14, C.gold, 5);
     else if (own) pill([word("CALL", 13)], x + 93, 299, 30, "center", 22, C.button);
     else row([sign("coin", 20), word(String(o.cost), 16, state.coins >= o.cost ? C.coin : "#e59a9a")], x + 93, 314, "center", 4);
-    tappable("pet-" + o.id, x, 130, 187, 206, () => { if (own) callPet(o.id); else buyPet(o); });
+    tappable("pet-" + o.id, x, 130, 187, 206, () => { if (own) callPet(o.id); else spend(o.name, o.cost, () => { buyPet(o); }, () => picture(id, 466, 148, 130, 120)); });
   });
 }

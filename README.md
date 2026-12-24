@@ -140,7 +140,8 @@ handles it by itself. Five levels each, at 300 / 600 / 1400 / 2800 / 5500.
 The shop has six pages: **Gear**, **Skills**, **Bait** (free, pick one per trip),
 **Places** (the Reef for 1200 coins, the Deep Channel for 5000), **Clothes** (hats and coats for the
 fisherman, only for looks) and **Pets** (an animal to keep on the dock). Tap a card to buy it; a gold edge
-marks the cheapest thing you can pay for now. **GO FISHING** starts a round.
+marks the cheapest thing you can pay for now. Anything from 1000 coins asks first. A gold mark on the title's
+SHOP button means you can pay for gear, a skill or a place, and its BAIT button changes bait without a visit. **GO FISHING** starts a round.
 
 Open it from the title screen (or press `S`), or from the end of a round, where
 **AGAIN** skips it. You do not
@@ -162,7 +163,8 @@ Press `L` any time. It keeps a lifetime record across every session:
 - **Every creature** — how many you have landed and your personal-best weight for
   each. Anything you have never caught stays a nameless dark shape with
   `? ? ?`, so the list is itself something to fill in. The first of a kind gets a
-  full-screen reveal, with the clock stopped, before it goes in the book.
+  full-screen reveal, with the clock stopped, before it goes in the book. Tap a card for
+  that creature's own page: where it lives, its trick, your best and its medal weights.
 - **Size medals** — bronze for landing a fish, silver from 40% and gold from 75% of the
   way up its weight range. Each card shows the weight that wins the next one. They are
   read from your best weights, so an old save already has the ones it earned.

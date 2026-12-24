@@ -221,14 +221,16 @@ function drawDepth(right: number, lure: { x: number; y: number }): void {
 }
 
 function drawStrike(): void {
-  const x = ui.W / 2, y = 150, k = 1 + Math.sin(state.time * 12) * 0.04;
+  // Under the float, and beside the bait when that is close to the surface.
+  const bait = lakeToUi(state.hook.x, state.hook.y), mid = ui.W / 2, y = 196;
+  const x = bait.y > 280 || Math.abs(bait.x - mid) > 190 ? mid : bait.x + (bait.x < mid ? 190 : -190), k = 1 + Math.sin(state.time * 12) * 0.04;
   ctx.save(); ctx.translate(x, y); ctx.scale(k, k); lakeLabel("STRIKE!", 0, 0, 68, C.gold); ctx.restore();
   meter(x - 110, y + 46, 220, 12, clamp(state.bite.timer / gear.reactWindow(), 0, 1), "#ffd34d");
 }
 
 /* -------------------------------- FIGHT ---------------------------------- */
 
-const FIGHT_W = 132, FIGHT_H = 276;
+const FIGHT_W = 166, FIGHT_H = 276;
 /** Past the end of the dock and the rod tip, so neither is ever covered. */
 const fightX = (): number => lakeToUi(362, 0).x;
 export const fightRect = (): { x: number; y: number; w: number; h: number } => ({ x: fightX(), y: 92, w: FIGHT_W, h: FIGHT_H });
@@ -239,6 +241,12 @@ const fightColors = (): { zone: string; edge: string; off: string; line: string;
   state.settings.colorblind
     ? { zone: "#3f9fe0", edge: "#b8e2ff", off: "rgba(230,170,60,0.35)", line: "#e8b13a", danger: "#e64ac9" }
     : { zone: "#5fd36a", edge: "#c4ffb4", off: "rgba(120,190,230,0.35)", line: "#ff8a3c", danger: "#ff5454" };
+
+function snapCall(x: number, y: number): void {
+  box(x - 142, y - 26, 284, 78, "rgba(70, 10, 18, 0.9)", 18, "#ff5454", 2);
+  label("LINE IS ABOUT TO SNAP!", x, y - 2, 20, "#ffb3b3", "center", 260);
+  label("Keep the yellow mark on the fish", x, y + 28, 15, C.white, "center", 260);
+}
 
 function drawFight(): void {
   const r = state.reel, fish = state.hook.fish;
@@ -269,15 +277,20 @@ function drawFight(): void {
 
   // How much is reeled in, and how close the line is to snapping
   const bh = gh - 24, danger = r.strain > 0.7;
-  meter(x + 74, gy, 18, bh, r.progress, c.zone, true);
-  meter(x + 102, gy, 18, bh, r.strain, danger ? c.danger : c.line, true);
-  creature(sp, x + 83, gy + bh + 15, 26, 16);
-  icon("line", x + 111, gy + bh + 15, danger ? 19 + Math.sin(state.time * 18) * 2 : 18, danger ? c.danger : c.line);
+  meter(x + 80, gy, 22, bh, r.progress, c.zone, true);
+  meter(x + 128, gy, 22, bh, r.strain, danger ? c.danger : c.line, true);
+  label("CATCH", x + 90, gy + bh + 16, 13, c.edge, "center");
+  label("LINE", x + 139, gy + bh + 16, 13, danger ? "#ff9d9d" : "#ffc08f", "center");
+  if (danger && !r.jump && !r.move) {
+    const beat = 0.55 + 0.45 * Math.sin(state.time * 14);
+    ctx.save(); ctx.globalAlpha = beat; box(x - 3, y - 3, FIGHT_W + 6, FIGHT_H + 6, "rgba(255,84,84,0.10)", 24, c.danger, 5); ctx.restore();
+    if (!r.run && !r.boss) snapCall(Math.max(cx, x + FIGHT_W + 160), 118);
+  }
 
   if (r.jump || r.move) { box(x, y, FIGHT_W, FIGHT_H, "rgba(4, 16, 30, 0.55)", 22); drawJumpCall(); drawMoveCall(); }   // held still
   else if (r.run) drawRunCall();
   else if (r.boss) drawBossCall(r, Math.max(cx, x + FIGHT_W + 130));
-  else if (r.flash > 0) {
+  else if (r.flash > 0 && !danger) {
     ctx.save(); ctx.globalAlpha = Math.min(1, r.flash * 1.4);
     lakeLabel("IT FIGHTS BACK!", Math.max(cx, x + FIGHT_W + 130), 100, 26, "#ffb27a");
     ctx.restore();

@@ -1,6 +1,6 @@
 import { ctx } from "./render-scene";
 import { C, ui, lakeToUi } from "./ui";
-import { callX, fightCall } from "./render-calls";
+import { fightCall } from "./render-calls";
 import { CONFIG } from "./config";
 import { state } from "./state";
 import { isCoarsePointer } from "./input";
@@ -39,12 +39,12 @@ export function drawRunCall(): void {
   const m = state.reel?.run;
   if (!m) return;
   const fish = lakeToUi(state.hook.x, state.hook.y);
-  const x = callX(fish.x), y = Math.min(fish.y + 104, ui.H - 74);
-  if (m.turned) { fightCall(x, y, "TURNED IT!", "", true); return; }
-  fightCall(x, y, "IT'S RUNNING!", isCoarsePointer ? "SWIPE THE OTHER WAY" : "PRESS THE OTHER ARROW");
+  const y = Math.min(fish.y + 104, ui.H - 74);
+  if (m.turned) { fightCall(fish.x, y, "TURNED IT!", "", true); return; }
+  const x = fightCall(fish.x, y, "IT'S RUNNING!", isCoarsePointer ? "SWIPE THE OTHER WAY" : "PRESS THE OTHER ARROW");
   for (let i = 0; i < 3; i++) {
     ctx.globalAlpha = ((state.time * 3 - i / 3) % 1 + 1) % 1 > 0.5 ? 1 : 0.7;
-    chevron(x - m.dir * (i - 1) * 30, y - 44, -m.dir);
+    chevron(x - m.dir * (i - 1) * 30, y - 52, -m.dir);
   }
   ctx.globalAlpha = 1;
 }

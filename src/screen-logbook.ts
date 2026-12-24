@@ -5,11 +5,12 @@ import type { IconName } from "./ui-icons";
 import { sheetFrame, onSheet, tabs } from "./screen-menus";
 import { replayGuide } from "./update";
 import { pageCount, pageOf, swimmer } from "./ui-layout";
-import { BOSSES, SPECIES, ACHIEVEMENTS, ROD_COSMETICS, fmtKg } from "./config";
+import { BOSSES, SPECIES, ACHIEVEMENTS, ROD_COSMETICS, CONFIG, fmtKg } from "./config";
 import { state, openLog, roundOn } from "./state";
+import { trickOf, TRICK_CARDS } from "./tricks";
 import { achievedCount } from "./achievements";
 import { persist, storageOK } from "./storage";
-import { medal, medalKg, MEDAL_COLORS } from "./medals";
+import { medal, medalKg, MEDAL_COLORS, MEDAL_NAMES } from "./medals";
 import type { LogTab, Species, Tier } from "./types";
 
 /* ------------------------------- LOGBOOK ---------------------------------
@@ -23,6 +24,7 @@ const caught = (sp: Species): number => state.stats.species[sp.id]?.count ?? 0;
 const BY_VALUE = SPECIES.slice().sort((a, b) => a.junk !== b.junk ? (a.junk ? 1 : -1) : a.points - b.points);
 
 export function drawLogbook(): void {
+  if (!state.logOpen || state.logTab !== "creatures") open = null;
   if (!state.logOpen) return;
   const awards = state.logTab === "achievements";
   const badge: Bit[] = !storageOK ? [word("Can't save here", 15, C.red)]
@@ -30,7 +32,7 @@ export function drawLogbook(): void {
     : [sign("star", 20, C.gold), word(SPECIES.filter(caught).length + " / " + SPECIES.length + " found", 16)];
   sheetFrame("LOGBOOK", () => { state.logOpen = false; }, badge);
   onSheet(() => {
-    tabs(LOG_TABS, state.logTab, openLog);
+    tabs(LOG_TABS, state.logTab, (t) => { closeFish(); openLog(t); });
     if (state.logTab === "creatures") drawFish();
     else if (state.logTab === "tank") drawTank();
     else if (awards) drawAwards();
@@ -47,7 +49,36 @@ function pager(pages: number): number {
   return page;
 }
 
+let open: Species | null = null;           // the fish whose own page is showing
+/** Back to all the fish. False when none was open. */
+export function closeFish(): boolean { const was = open !== null; open = null; return was; }
+
+const LIVES = { dock: "The Dock", reef: "The Reef", channel: "Deep Channel" } as const;
+
+/** One fish, large: where it lives, what it does and which sizes you have. */
+function drawOne(sp: Species): void {
+  const n = caught(sp), rec = state.stats.species[sp.id], won = medal(sp, rec), trick = trickOf(sp);
+  button("all", 700, 78, 152, 38, [sign("left", 18), word("ALL FISH", 14)], () => { open = null; });
+  ctx.save(); roundRect(80, 128, 350, 272, 16); ctx.clip();
+  const g = ctx.createLinearGradient(0, 128, 0, 400); g.addColorStop(0, "#4fb4d8"); g.addColorStop(1, "#134f78");
+  ctx.fillStyle = g; ctx.fillRect(80, 128, 350, 272);
+  creature(sp, 255, 250, 290, 190, { shape: !n, phase: state.time * 4 }); ctx.restore();
+  label(n ? sp.name : "? ? ?", 452, 148, 27, C.white, "left", 290); label(sp.tier, 852, 149, 16, tierColor(sp.tier), "right");
+  const line = (y: number, i: IconName, head: string, body: string): void => { card(446, y, 406, 50); icon(i, 470, y + 25, 24, C.sky); label(head, 496, y + 16, 13, C.dim, "left", 340); label(body, 496, y + 35, 16, C.white, "left", 344); };
+  const m = sp.depth.map((d) => Math.max(0, Math.round((d - CONFIG.WATER_TOP) / 10)));
+  line(174, "pin", "LIVES IN", LIVES[sp.location] + ", " + m[0] + " to " + m[1] + " m deep");
+  line(230, "haul", n && trick ? "TRICK: " + trick.does.toUpperCase() : "TRICK", !n ? "Catch one to find out" : trick ? trick.answer : "None. Just keep the mark on it.");
+  line(286, "star", n ? "YOUR BEST" : "NOT CAUGHT YET", n ? fmtKg(rec!.heaviest) + ", caught " + rec!.count + (rec!.count === 1 ? " time" : " times") : "Look for this shape");
+  for (let k = 1; k <= 3; k++) {
+    const x = 446 + (k - 1) * 137, got = won >= k;
+    card(x, 344, 132, 56);
+    ctx.beginPath(); ctx.arc(x + 25, 372, 13, 0, Math.PI * 2); ctx.fillStyle = got ? MEDAL_COLORS[k]! : C.well; ctx.fill(); ctx.strokeStyle = got ? "rgba(0,0,0,0.35)" : "rgba(255,255,255,0.3)"; ctx.lineWidth = 2; ctx.stroke();
+    label(MEDAL_NAMES[k]!, x + 47, 362, 14, got ? C.white : C.dim); label(k === 1 ? "any size" : fmtKg(medalKg(sp, k)), x + 47, 382, 13, got ? C.soft : C.dim, "left", 80);
+  }
+}
+
 function drawFish(): void {
+  if (open) { drawOne(open); return; }
   const page = pager(pageCount(BY_VALUE.length, 12));
   pageOf(BY_VALUE, page, 12).forEach((sp, q) => {
     const x = 80 + (q % 6) * 130, y = 128 + Math.floor(q / 6) * 140, n = caught(sp);
@@ -56,7 +87,7 @@ function drawFish(): void {
     const low = sp.junk ? 94 : 80;
     label(n ? sp.name : "? ? ?", x + 61, y + low, 12.5, n ? C.white : C.dim, "center", 112);
     if (n) row([word("x" + n, 12.5, C.gold), word(fmtKg(state.stats.species[sp.id]!.heaviest), 12.5, C.dim)], x + 61, y + low + 18, "center");
-    if (!sp.junk) drawMedals(sp, x, y + 117);
+    if (!sp.junk) { drawMedals(sp, x, y + 117); tappable("fish-" + sp.id, x, y, 122, 132, () => { open = sp; }); }
   });
 }
 
@@ -161,7 +192,7 @@ function drawRecords(): void {
 
 function drawRodColours(): void {
   card(80, 356, 772, 48);
-  label("ROD COLOUR", 94, 380, 13, C.dim);
+  label("ROD COLOR", 94, 380, 13, C.dim);
   ROD_COSMETICS.forEach((c, i) => {
     const x = 226 + i * 50, open = !c.achievementId || !!state.achieved[c.achievementId];
     ctx.save(); if (!open) ctx.globalAlpha = 0.5;
@@ -186,7 +217,8 @@ const STEPS: readonly [string, string, IconName | null][] = [
 const TIERS: readonly Tier[] = ["Easy", "Fair", "Tricky", "Tough", "Brutal", "Monstrous", "Abyssal"];
 
 function drawHelp(): void {
-  if (!roundOn()) button("guide", 630, 74, 222, 44, [sign("play", 18, C.gold), word("Play the guide again", 14)], replayGuide);
+  if (pager(2) === 1) { drawTricks(); return; }
+  if (!roundOn()) button("guide", 355, 372, 222, 36, [sign("play", 18, C.gold), word("Play the guide again", 14)], replayGuide);
   STEPS.forEach(([name, body, i], q) => {
     const x = 80 + q * 195;
     card(x, 132, 187, 206);
@@ -196,6 +228,15 @@ function drawHelp(): void {
     label(name, x + 46, 236, 18);
     paragraph(body, x + 14, 266, 13.5, C.soft, 163);
   });
-  row([word("Easy to hard:", 14, C.dim), ...TIERS.map((t) => word(t, 15, tierColor(t)))], 466, 361, "center", 18);
-  row([word("Extra coins:", 14, C.dim), word("sunken chests, the wanted fish, the daily goal and the giants", 14, C.coin)], 466, 390, "center", 10);
+  row([word("Easy to hard:", 14, C.dim), ...TIERS.map((t) => word(t, 15, tierColor(t)))], 466, 356, "center", 18);
+}
+
+function drawTricks(): void {
+  TRICK_CARDS.forEach(({ id, title, answer, who }, q) => {
+    const x = 80 + (q % 3) * 260, y = 130 + Math.floor(q / 3) * 116;
+    card(x, y, 252, 108);
+    creature(SPECIES.find((s) => s.id === id)!, x + 50, y + 54, 78, 66, { phase: state.time * 4 + q, puff: 1 });
+    label(title, x + 98, y + 25, 16, C.gold, "left", 146); label(answer, x + 98, y + 54, 15, C.white, "left", 146); label(who, x + 98, y + 82, 13, C.dim, "left", 146, 600);
+  });
+  row([word("Extra coins:", 14, C.dim), word("sunken chests, the wanted fish, the daily goal and the giants", 14, C.coin)], 466, 384, "center", 10);
 }

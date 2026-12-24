@@ -19,7 +19,7 @@ export function drawBossHeader(r: Reel, fish: RoamingFish): void {
   const s = fish.species, x = ui.W / 2 - 165, y = 10, at = bossRound(r);
   panel(x, y, 330, 76); gold(x, y, 330, 76);
   creature(s, x + 58, y + 38, 94, 54, { phase: state.time * 6 });
-  box(x + 114, y + 10, 46, 17, C.gold, 8.5); label("BOSS", x + 137, y + 19, 11, C.ink, "center");
+  box(x + 114, y + 9, 58, 19, C.gold, 9.5); label("GIANT", x + 143, y + 18.5, 13, C.ink, "center");
   label(s.name, x + 114, y + 40, 17, C.white, "left", 200);
   row([word(fmtKg(fish.kg), 13, C.dim), word("+" + pointsFor(fish), 13, C.green)], x + 114, y + 61);
   // One mark for each round: full once it is behind you, half lit while fighting.

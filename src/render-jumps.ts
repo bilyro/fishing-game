@@ -1,6 +1,6 @@
 import { ctx } from "./render-scene";
 import { lakeToUi } from "./ui";
-import { callX, fightCall } from "./render-calls";
+import { fightCall } from "./render-calls";
 import { CONFIG, JUMP_AIR, JUMP_CALM } from "./config";
 import { state } from "./state";
 
@@ -40,7 +40,7 @@ export function drawJumpSplash(): void {
 export function drawJumpCall(): void {
   const m = state.reel?.jump;
   if (!m) return;
-  const p = lakeToUi(state.hook.x, CONFIG.WATER_TOP + 130), call = (title: string, sub = ""): void => fightCall(callX(p.x), p.y, title, sub, m.calm);
+  const p = lakeToUi(state.hook.x, CONFIG.WATER_TOP + 130), call = (title: string, sub = ""): number => fightCall(p.x, p.y, title, sub, m.calm);
   if (m.calm) call("NICE JUMP!");
   else if (m.held) call("SPLASH!");
   else if (m.t < JUMP_AIR[0]) call("IT'S GOING TO JUMP!", "LET GO");
