@@ -23,7 +23,8 @@ clearing the app's storage, deletes it permanently.
 - No network requests of any kind — Dockside works fully offline and never
   contacts a server.
 - No access to your contacts, location, camera, microphone, photos, or any
-  other device permission beyond standard app storage.
+  other personal information on your device. The only device features it uses
+  are its own app storage and, if you leave it on, vibration.
 - No data is shared with, or sold to, any third party — because none is
   collected in the first place.
 
