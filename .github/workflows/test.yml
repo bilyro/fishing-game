@@ -1,0 +1,33 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch replaces the run before it.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check types and build
+        run: npm run build
+      - name: Run the tests
+        run: npm test
+      # The built game is committed, and the web page and the phone apps use it.
+      - name: Built game matches the source
+        run: git diff --exit-code --stat -- js/game.js index.html || { echo "::error::js/game.js is out of date. Run 'npm run build' and commit it."; exit 1; }
