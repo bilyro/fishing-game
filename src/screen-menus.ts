@@ -78,7 +78,7 @@ export function drawTitle(): void {
       ["options", "cog", "OPTIONS", () => { state.settingsOpen = true; }]] as const).forEach(([id, ic, name, act], q) => {
       const bx = x + q * 126;
       button(id, bx, 294, 120, 62, [], act);
-      icon(ic, bx + 60, 315, 25); label(name, bx + 60, 341, 13, C.white, "center");
+      icon(ic, bx + 60, 313, 25); label(name, bx + 60, 341, 13, C.white, "center");
       if (id === "shop" && canUpgrade()) { box(bx + 101, 288, 26, 26, C.gold, 13, "#10293d", 3); label("!", bx + 114, 301, 17, C.ink, "center"); }
     });
     drawDaily(x, 364);

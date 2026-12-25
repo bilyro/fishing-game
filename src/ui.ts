@@ -2,6 +2,7 @@ import { sfxTap } from "./audio";
 import { canvas, ctx, font, roundRect, view } from "./render-scene";
 import { fitUi, inRect, nextInDirection } from "./ui-layout";
 import type { Rect } from "./ui-layout";
+import { cartoon, isCartoon } from "./ui-cartoons";
 import { iconPath, SOLID } from "./ui-icons";
 import type { IconName } from "./ui-icons";
 import { ART } from "./three/art-data";
@@ -113,7 +114,14 @@ export function meter(x: number, y: number, w: number, h: number, v: number, fil
   ctx.restore();
 }
 
+const CARTOON_SCALE = 1.3;             // cartoons need a little more room than lines
+/** `color` is for the line icons: a cartoon has its own. */
 export function icon(name: IconName, cx: number, cy: number, size: number, color: string = C.white): void {
+  if (isCartoon(name)) {
+    const w = size * CARTOON_SCALE;
+    ctx.drawImage(cartoon(name, Math.ceil(w * ui.scale)), cx - w / 2, cy - w / 2, w, w);
+    return;
+  }
   ctx.save(); ctx.translate(cx - size / 2, cy - size / 2); ctx.scale(size / 24, size / 24);
   if (name === "coin") {
     ctx.fillStyle = "#ffce45"; ctx.fill(iconPath("coin")); ctx.fillStyle = "#c98a12"; ctx.fill(iconPath("coinStar"));
@@ -153,7 +161,7 @@ export type Bit = { s: string; size: number; c?: string } | { i: IconName; size:
 export const word = (s: string, size: number, c?: string): Bit => ({ s, size, c });
 export const sign = (i: IconName, size: number, c?: string): Bit => ({ i, size, c });
 
-const bitWidth = (b: Bit): number => { if ("i" in b) return b.size; font(Math.max(b.size, 13), 800); return ctx.measureText(b.s).width; };
+const bitWidth = (b: Bit): number => { if ("i" in b) return isCartoon(b.i) ? b.size * CARTOON_SCALE : b.size; font(Math.max(b.size, 13), 800); return ctx.measureText(b.s).width; };
 export const rowWidth = (bits: Bit[], gap = 8): number => bits.reduce((w, b) => w + bitWidth(b), gap * (bits.length - 1));
 
 /** `x` is the row's left edge, middle or right edge, by `align`. */

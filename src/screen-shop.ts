@@ -82,11 +82,11 @@ function drawGear(): void {
   UPGRADES.forEach((u, q) => {
     const x = 80 + (q % 3) * 260, y = 130 + Math.floor(q / 3) * 104, n = lvl(u.id);
     card(x, y, 250, 94, q === pick);
-    icon(u.icon, x + 34, y + 46, 38, C.sky);
+    icon(u.icon, x + 34, y + 46, 38);
     label(u.name, x + 68, y + 18, 17); label(u.blurb, x + 68, y + 37, 13, C.dim, "left", 174, 600);
     if (n) label(u.detail(n), x + 68, y + 55, 11.5, C.green, "left", 174, 600);
     pips(x + 68, y + 75, n); price(x + 238, y + 75, costs[q]!);
-    tappable("gear-" + u.id, x, y, 250, 94, () => spend(u.name, costs[q] ?? 0, () => { buyUpgrade(u.id); }, () => icon(u.icon, 466, 150, 90, C.sky)));
+    tappable("gear-" + u.id, x, y, 250, 94, () => spend(u.name, costs[q] ?? 0, () => { buyUpgrade(u.id); }, () => icon(u.icon, 466, 150, 90)));
   });
 }
 
@@ -95,11 +95,11 @@ function drawSkills(): void {
   SKILLS.forEach((k, q) => {
     const x = 80 + (q % 2) * 390, y = 130 + Math.floor(q / 2) * 104, n = skillLevel(k.id);
     card(x, y, 382, 94, q === pick);
-    icon(k.icon, x + 41, y + 47, 42, C.violet);
+    icon(k.icon, x + 41, y + 47, 42);
     label(k.name, x + 86, y + 21, 18); label(k.blurb, x + 86, y + 41, 13, C.dim, "left", 280, 600);
     if (n) label(k.detail(n), x + 86, y + 57, 12, C.green, "left", 280, 600);
     pips(x + 86, y + 76, n); price(x + 368, y + 75, costs[q]!);
-    tappable("skill-" + k.id, x, y, 382, 94, () => spend(k.name, costs[q] ?? 0, () => { buySkill(k.id); }, () => icon(k.icon, 466, 150, 90, C.violet)));
+    tappable("skill-" + k.id, x, y, 382, 94, () => spend(k.name, costs[q] ?? 0, () => { buySkill(k.id); }, () => icon(k.icon, 466, 150, 90)));
   });
 }
 

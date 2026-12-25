@@ -233,7 +233,7 @@ A browser without WebGL 2 gets a message instead of the game.
 `src/`, written as real ES modules (`import`/`export`, one file per concern —
 `config · util · audio · storage · state · gear · spawn · input ·
 bonus · outfits · update · achievements · palette · rod · render-scene · render-creatures ·
-ui-layout · ui-icons · ui · render-hud · screen-menus · screen-logbook ·
+ui-layout · ui-icons · ui-cartoons · ui · render-hud · screen-menus · screen-logbook ·
 screen-shop · render · boot`, and the 3D side
 under `three/`, plus `types.ts` for the shared
 type definitions everything else imports). `js/game.js` is *generated* from
