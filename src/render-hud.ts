@@ -61,7 +61,7 @@ export function drawEffects(): void {
   if (state.ink > 0) {                       // squid ink cloud
     ctx.save(); ctx.globalAlpha = state.ink * 0.8; fillScreen("#150a22"); ctx.restore();
   }
-  if (state.phase === "reeling" && state.reel && state.reel.strain > 0.75) {
+  if (state.phase === "reeling" && state.reel && state.reel.strain > 0.75 && !state.reel.feat && !state.reel.move && !state.reel.jump) {   // not over a move that has to be seen
     ctx.save();
     ctx.globalAlpha = 0.3 + Math.sin(state.time * 18) * 0.2;
     fillScreen(state.settings.colorblind ? "#e64ac9" : "#ff3b3b");

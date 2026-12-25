@@ -22,6 +22,8 @@ export const LOG_TABS: readonly [LogTab, string][] =
   [["creatures", "FISH"], ["tank", "TANK"], ["achievements", "AWARDS"], ["howto", "HELP"]];
 
 const caught = (sp: Species): number => state.stats.species[sp.id]?.count ?? 0;
+/** The sneaker and the can have a page each, but they are not fish to find. */
+const FISH = SPECIES.filter((s) => !s.junk);
 const BY_VALUE = SPECIES.slice().sort((a, b) => a.junk !== b.junk ? (a.junk ? 1 : -1) : a.points - b.points);
 
 export function drawLogbook(): void {
@@ -30,7 +32,7 @@ export function drawLogbook(): void {
   const awards = state.logTab === "achievements";
   const badge: Bit[] = !storageOK ? [word("Can't save here", 15, C.red)]
     : awards ? [sign("trophy", 20, C.gold), word(achievedCount() + " / " + ACHIEVEMENTS.length + " won", 16)]
-    : [sign("star", 20, C.gold), word(SPECIES.filter(caught).length + " / " + SPECIES.length + " found", 16)];
+    : [sign("star", 20, C.gold), word(FISH.filter(caught).length + " / " + FISH.length + " found", 16)];
   sheetFrame("LOGBOOK", () => { state.logOpen = false; }, badge);
   onSheet(() => {
     tabs(LOG_TABS, state.logTab, (t) => { closeFish(); openLog(t); });

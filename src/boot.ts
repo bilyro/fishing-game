@@ -63,6 +63,7 @@ function resize(): void {
   // Portrait leaves the letterboxed game about a quarter of the screen, which is
   // unplayable — ask for a turn rather than pretend it fits.
   state.needsRotate = window.innerHeight > window.innerWidth * 1.05;
+  if (state.needsRotate) letGo();
 }
 
 // TypeScript's DOM lib doesn't model ScreenOrientation.lock() — it's still an

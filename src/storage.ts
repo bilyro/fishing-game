@@ -13,6 +13,7 @@ import { Preferences } from "@capacitor/preferences";
 export const SAVE_KEY = "fishing.save";
 export const SAVE_VERSION = 2;        // bumped when the shape of the save changes
 export let storageOK = true;
+let loading = false;                 // while the old save is being fetched, a blank one must not be written over it
 
 export function blankSave(): SaveData {
   const up: Record<string, number> = {};
@@ -29,6 +30,11 @@ export function blankSave(): SaveData {
 }
 
 export async function loadSave(): Promise<SaveData> {
+  loading = true;
+  try { return await readSave(); } finally { loading = false; }
+}
+
+async function readSave(): Promise<SaveData> {
   const save = blankSave();
   let raw: string | null = null;
   try {
@@ -185,7 +191,7 @@ function isPositiveFiniteNumber(v: unknown): v is number {
    earned in it. Each call is one small synchronous write on a discrete event, so
    it never lands in a per-frame path.                                          */
 export function persist(): void {
-  if (!storageOK) return;
+  if (!storageOK || loading) return;
   try {
     const json = JSON.stringify({
       version: SAVE_VERSION,

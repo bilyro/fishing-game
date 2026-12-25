@@ -48,7 +48,7 @@ import { checkAchievements, checkSessionChallenges, speciesStat } from "./achiev
 import { input, consumePress, consumeRelease, letGo } from "./input";
 import { spawnFish, spawnPhantom, stockLake, addSplash, addBubbles, addPopup, addRipple, addSparkle } from "./spawn";
 import { rand, clamp, lerp, rng } from "./util";
-import type { Unlocks, AnySpecies, Fish, RoamingFish, Reel, Species, Mood } from "./types";
+import type { Location, Unlocks, AnySpecies, Fish, RoamingFish, Reel, Species, Mood } from "./types";
 
 /* ------------------------------- UPDATE --------------------------------- */
 
@@ -111,7 +111,7 @@ function endRound(): void {
   sfxRoundOver();
   state.hook.fish = null;
   state.reel = null;
-  state.round.bossLeft = 0;
+  state.round.bossLeft = 0; state.popups.length = 0; state.ink = 0;
   leaveGuide();                            // quit part way: it is offered again
   setPhase("over");
 }
@@ -211,6 +211,12 @@ export function wear(kind: "hat" | "coat", o: Outfit): boolean {
   w[kind] = o.id;
   persist();
   return true;
+}
+
+/** Moves to another place, with its own fish already in the water. */
+export function goTo(place: Location): void {
+  if (place === state.location) return;
+  state.location = place; stockLake();
 }
 
 /** Opens a place for good. */
@@ -659,6 +665,7 @@ function updateFish(dt: number): void {
     const xMin = s.range[0] * CONFIG.VW - margin, xMax = s.range[1] * CONFIG.VW + margin;
     if (f.x < xMin || f.x > xMax) {
       if (f.phantom) { state.fish.splice(i, 1); continue; }   // drifted through — gone
+      if (state.fish.length > CONFIG.FISH_COUNT) { state.fish.splice(i, 1); continue; }   // the wanted fish made one too many
       if (f.mood === "spooked" || rng() < 0.5) {
         state.fish[i] = spawnFish(true);
       } else {
@@ -743,7 +750,7 @@ function tickWeather(dt: number): void {
     if (state.weather === "clear") {
       state.weather = "storm";
       state.weatherT = rand(CONFIG.STORM_MIN_DURATION, CONFIG.STORM_MAX_DURATION);
-      if (state.round.started) addPopup(CONFIG.VW / 2, 250, "A storm is rolling in...", "#bcd6ff");
+      if (inRound()) addPopup(CONFIG.VW / 2, 250, "A storm is rolling in...", "#bcd6ff");
     } else {
       state.weather = "clear";
       state.weatherT = rand(CONFIG.STORM_MIN_GAP, CONFIG.STORM_MAX_GAP);
@@ -764,6 +771,9 @@ function tickTimer(dt: number): void {
   else endRound();
 }
 
+/** Never lets a press or a swipe survive into the next frame. */
+function dropEdges(): void { input.justPressed = input.justReleased = false; input.swipe = input.swipeY = 0; }
+
 export function update(dt: number): void {
   state.time += dt;
   state.titleEnterT += dt;      // elapsed-time counters for one-shot entrance animations —
@@ -773,7 +783,7 @@ export function update(dt: number): void {
   // The logbook, the options, the pause menu and a phone held upright all stop
   // the round where it is.
   if (state.phase === "paused" || state.logOpen || state.settingsOpen || state.needsRotate) {
-    input.justPressed = false; input.justReleased = false;
+    dropEdges();
     return;
   }
 
@@ -781,7 +791,7 @@ export function update(dt: number): void {
   updateEffects(dt);
 
   if (state.treasure) state.treasure.t += dt;
-  if (!inRound()) { input.justPressed = false; input.justReleased = false; return; }   // menus: see ui.ts
+  if (!inRound()) { dropEdges(); return; }   // menus: see ui.ts
 
   if (!state.guide && !revealing()) {      // the clock and the extras wait for the guide, and for a new fish
     tickTimer(dt);
@@ -970,7 +980,5 @@ export function update(dt: number): void {
 
   tickGuide(dt);
   tickGoals(dt);
-  input.justPressed = false;    // never let a press survive into the next frame
-  input.justReleased = false;
-  input.swipe = input.swipeY = 0;
+  dropEdges();
 }

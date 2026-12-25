@@ -120,10 +120,10 @@ export function tickFeat(r: Reel, dt: number): boolean {
       if (open && side && (m.step === 0 || side === m.dir)) { m.dir = side; stepOn(r, m); }
       else if (late) finish(r, m, false);
       break;
-    case "ghost": {                                        // the lit one is it; the wrong one is a miss
+    case "ghost": {                                        // the lit one is it; the wrong one is a miss, but not the end of the last swipe
       const at = input.at, near = input.justPressed && !!at && Math.hypot(at.x - m.x - m.dir * FEAT_GHOST, at.y - m.y) < FEAT_GHOST * 0.8;
       if (open && since > 0.3 && (side === m.dir || near)) stepOn(r, m);
-      else if ((open && since > 0.3 && input.swipe === -m.dir) || since > FEAT_SECONDS.ghost) finish(r, m, false);
+      else if ((open && since > (m.step ? 0.7 : 0.3) && input.swipe === -m.dir) || since > FEAT_SECONDS.ghost) finish(r, m, false);
       break;
     }
     case "sleep":

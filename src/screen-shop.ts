@@ -6,7 +6,7 @@ import { sheetFrame, onSheet, tabs, PLACE_NAMES } from "./screen-menus";
 import { PLACE_COSTS, UPGRADES, SKILLS, BAITS, SPECIES, MAX_LEVEL } from "./config";
 import { state, setPhase, isLocationUnlocked } from "./state";
 import { ASK_FROM, lvl, upgradeCost, skillLevel, skillCost } from "./gear";
-import { startRound, buyUpgrade, buySkill, buyPlace, wear } from "./update";
+import { goTo, startRound, buyUpgrade, buySkill, buyPlace, wear } from "./update";
 import { HATS, COATS, PETS, manPicture } from "./outfits";
 import { buyPet, callPet, petFrame } from "./pets";
 import type { Location, ShopTab } from "./types";
@@ -146,7 +146,7 @@ function drawPlaces(): void {
       row([sign("coin", 20), word(String(cost), 16, C.coin)], x + 93, 283, "center", 4);
       pill([word(can ? "BUY" : cost - state.coins + " MORE", 13.5, can ? C.ink : C.dim)], x + 93, 298, 32, "center", 20, can ? C.gold : C.button);
     }
-    tappable("place-" + p.id, x, 130, 187, 206, () => { if (open) state.location = p.id; else if (p.id !== "dock") { const id = p.id; spend("the " + PLACE_NAMES[id].replace("The ", ""), cost, () => { buyPlace(id); }, () => p.fish.forEach((f, i) => creature(species(f), 376 + i * 90, 150, 82, 66))); } });
+    tappable("place-" + p.id, x, 130, 187, 206, () => { if (open) goTo(p.id); else if (p.id !== "dock") { const id = p.id; spend("the " + PLACE_NAMES[id].replace("The ", ""), cost, () => { buyPlace(id); }, () => p.fish.forEach((f, i) => creature(species(f), 376 + i * 90, 150, 82, 66))); } });
   });
 }
 

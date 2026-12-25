@@ -4,7 +4,7 @@ import type { Bit } from "./ui";
 import type { IconName } from "./ui-icons";
 import { BAITS, speciesById, DAILY_REWARD, TITLE_ENTER_DURATION, fmtKg } from "./config";
 import { state, setPhase, openLog, nextLocation, HUD_SCALE_STEPS } from "./state";
-import { startRound, resumeRound, quitRound } from "./update";
+import { goTo, startRound, resumeRound, quitRound } from "./update";
 import { canUpgrade, currentBait } from "./gear";
 import { dailyNow } from "./daily";
 import { goalList } from "./render-hud";
@@ -69,7 +69,7 @@ export function drawTitle(): void {
     label("Dockside", x + 186, 84, 72, C.white, "center");
     ctx.restore();
     goButton("play", x, 136, 372, 70, [sign("play", 32, C.ink), word("PLAY", 32, C.ink)], startRound);
-    choice("place", x, 222, "pin", C.white, "PLACE", SHORT[state.location], () => { state.location = nextLocation(); });
+    choice("place", x, 222, "pin", C.white, "PLACE", SHORT[state.location], () => goTo(nextLocation()));
     const [i, name] = TIMES[state.fishingMode];
     choice("bait", x + 252, 222, null, C.white, "BAIT", currentBait().name.split(" ").pop()!, () => { const i = BAITS.findIndex((b) => b.id === state.baitId); state.baitId = BAITS[(i + 1) % BAITS.length]!.id; });
     choice("time", x + 126, 222, i, C.gold, "TIME", name, () => { state.fishingMode = NEXT_TIME[state.fishingMode]; });

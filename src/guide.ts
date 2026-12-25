@@ -58,7 +58,7 @@ export function beginGuide(): void {
 /** The round is over: back to where the player was before the guide. */
 export function leaveGuide(): void {
   state.guide = null;
-  if (home !== "dock") { state.location = home; home = "dock"; }
+  if (home !== "dock") { state.location = home; home = "dock"; stockLake(); }
 }
 
 /** Finished or skipped: it is not offered again, and the round becomes an ordinary one. */
