@@ -29,6 +29,7 @@ import {
   PLACE_COSTS
 } from "./config";
 import { bossDepth, bossFightX, bossLeaving, bossOnLine, bossRoam, claimBoss, isBoss, rollBoss, tickBoss, tickBossFight } from "./bosses";
+import { planFeat, featPace, featStill, tickFeat } from "./feats";
 import { planRuns, runBend, runPace, tickRun } from "./runs";
 import { planJump, tickJump } from "./jumps";
 import { planMove, tickMove } from "./moves";
@@ -410,7 +411,7 @@ function startReel(fish: RoamingFish): void {
     const r = state.reel;
     r.boss = { runs: 0, t: 0, speed: zs, width: zw, x: bossFightX(s, state.hook.x) };
   }
-  planRuns(state.reel, s); planJump(state.reel, s); planMove(state.reel, s);
+  planRuns(state.reel, s); planJump(state.reel, s); planMove(state.reel, s); planFeat(state.reel, s);
   setPhase("reeling");
 }
 
@@ -863,7 +864,7 @@ export function update(dt: number): void {
       fish.finPhase  += dt * (REEL_WRIGGLE_FIN_BASE  + r.strain * REEL_WRIGGLE_FIN_STRAIN_MULT);
 
       r.grace = Math.max(0, (r.grace ?? 0) - dt);
-      if (tickJump(r, dt) || tickMove(r, dt)) { consumePress(); consumeRelease(); break; }   // the bars hold still for these
+      if (tickJump(r, dt) || tickMove(r, dt) || tickFeat(r, dt)) { consumePress(); consumeRelease(); break; }   // the bars hold still for these
 
       // Marker: held pulls up, released drops.
       r.vel += (input.pressed ? CONFIG.REEL_LIFT : -CONFIG.REEL_GRAVITY) * dt;
@@ -886,7 +887,7 @@ export function update(dt: number): void {
       tickRun(r, dt);
 
       // Zone: bounces, with a chance to reverse so it cannot be memorized.
-      r.zone += r.zoneDir * r.zoneSpeed * dt;
+      if (!featStill(r)) r.zone += r.zoneDir * r.zoneSpeed * dt;
       const half = r.zoneWidth / 2;
       if (r.zone < half) { r.zone = half; r.zoneDir = 1; }
       if (r.zone > 1 - half) { r.zone = 1 - half; r.zoneDir = -1; }
@@ -894,14 +895,15 @@ export function update(dt: number): void {
 
       // Fill speed, snap speed and recovery are all species-scaled: a sardine
       // fills fast and barely strains, an angler crawls and punishes instantly.
+      const pace = runPace(r) * featPace(r);
       const inZone = Math.abs(r.marker - r.zone) <= half;
       state.effects.grip = Math.max(0, state.effects.grip - dt);
       r.inZoneT = inZone ? r.inZoneT + dt : 0;       // Power Haul momentum, lost on a slip
       if (inZone) {
-        r.progress = Math.min(1, r.progress + CONFIG.PROGRESS_RATE * r.pull * haulBonus(r) * runPace(r) * dt);
-        r.strain = Math.max(0, r.strain - (CONFIG.STRAIN_RECOVER / r.grip) * runPace(r) * dt);
+        r.progress = Math.min(1, r.progress + CONFIG.PROGRESS_RATE * r.pull * haulBonus(r) * pace * dt);
+        r.strain = Math.max(0, r.strain - (CONFIG.STRAIN_RECOVER / r.grip) * pace * dt);
       } else if (state.effects.grip <= 0 && !r.grace) {          // Iron Grip's grace period
-        r.strain = Math.min(1, r.strain + CONFIG.STRAIN_RATE * r.grip * runPace(r) * dt);
+        r.strain = Math.min(1, r.strain + CONFIG.STRAIN_RATE * r.grip * pace * dt);
         if (r.strain > 0.01) r.neverStrained = false;
       }
       // A giant is held in mid water, so it clears both the bed and the surface.
@@ -955,5 +957,5 @@ export function update(dt: number): void {
   tickGoals(dt);
   input.justPressed = false;    // never let a press survive into the next frame
   input.justReleased = false;
-  input.swipe = 0;
+  input.swipe = input.swipeY = 0;
 }

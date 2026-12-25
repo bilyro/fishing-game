@@ -5,9 +5,10 @@ import type { IconName } from "./ui-icons";
 import { sheetFrame, onSheet, tabs } from "./screen-menus";
 import { replayGuide } from "./update";
 import { pageCount, pageOf, swimmer } from "./ui-layout";
-import { BOSSES, SPECIES, ACHIEVEMENTS, ROD_COSMETICS, CONFIG, fmtKg } from "./config";
+import { BOSSES, SPECIES, speciesById, ACHIEVEMENTS, ROD_COSMETICS, CONFIG, fmtKg } from "./config";
 import { state, openLog, roundOn } from "./state";
-import { trickOf, TRICK_CARDS } from "./tricks";
+import { FEAT_CARDS, trickOf, TRICK_CARDS } from "./tricks";
+import { isBoss } from "./bosses";
 import { achievedCount } from "./achievements";
 import { persist, storageOK } from "./storage";
 import { medal, medalKg, MEDAL_COLORS, MEDAL_NAMES } from "./medals";
@@ -217,7 +218,8 @@ const STEPS: readonly [string, string, IconName | null][] = [
 const TIERS: readonly Tier[] = ["Easy", "Fair", "Tricky", "Tough", "Brutal", "Monstrous", "Abyssal"];
 
 function drawHelp(): void {
-  if (pager(2) === 1) { drawTricks(); return; }
+  const page = pager(3);
+  if (page) { if (page === 1) drawTricks(); else drawFeats(); return; }
   if (!roundOn()) button("guide", 355, 372, 222, 36, [sign("play", 18, C.gold), word("Play the guide again", 14)], replayGuide);
   STEPS.forEach(([name, body, i], q) => {
     const x = 80 + q * 195;
@@ -229,6 +231,15 @@ function drawHelp(): void {
     paragraph(body, x + 14, 266, 13.5, C.soft, 163);
   });
   row([word("Easy to hard:", 14, C.dim), ...TIERS.map((t) => word(t, 15, tierColor(t)))], 466, 356, "center", 18);
+}
+
+function drawFeats(): void {
+  FEAT_CARDS.forEach((id, q) => {
+    const s = speciesById(id)! as Species, t = trickOf(s)!, giant = isBoss(s), x = 80 + (q % 3) * 260, y = 126 + Math.floor(q / 3) * 88;
+    card(x, y, 252, 81);
+    creature(s, x + 48, y + 41, 82, 54, { phase: state.time * 4 + q });
+    label(s.name, x + 96, y + 18, 13, giant ? C.gold : C.dim, "left", 148); label(t.does, x + 96, y + 40, 15, C.white, "left", 148); label(t.answer, x + 96, y + 62, 14, C.green, "left", 148);
+  });
 }
 
 function drawTricks(): void {

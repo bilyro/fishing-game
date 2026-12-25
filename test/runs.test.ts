@@ -18,8 +18,8 @@ const land = (kg: number): void => resolveCatch(speciesById("trout")!, true, "La
 
 test("only strong fish run, and never in the guided round", () => {
   state.guide = null;
-  assert.equal(planned("sardine"), 0); assert.equal(planned("trout"), 1); assert.equal(planned("white"), 2);
-  state.guide = { step: "reel", t: 0 }; assert.equal(planned("white"), 0);
+  assert.equal(planned("sardine"), 0); assert.equal(planned("trout"), 1); assert.equal(planned("northern_pike"), 2);
+  state.guide = { step: "reel", t: 0 }; assert.equal(planned("northern_pike"), 0);
   state.guide = null;
 });
 

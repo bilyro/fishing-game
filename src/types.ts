@@ -271,6 +271,8 @@ export interface InputState {
   dy: number;
   /** A sideways swipe of the pressing finger this frame, -1 or 1. */
   swipe: number;
+  /** The same, upwards (-1) or down (1). */
+  swipeY: number;
   /** Where the last press landed, in lake units; null for a key. */
   at: { x: number; y: number } | null;
 }
@@ -477,6 +479,9 @@ export interface Reel {
   /** Its one move (moves.ts), the same way. */
   moveAt?: number;
   move?: Move | null;
+  /** Its own feat (feats.ts), the same way. */
+  featAt?: number;
+  feat?: Feat | null;
   /** After either: the lure eases back to its depth, with no strain for a moment. */
   settle?: boolean;
   grace?: number;
@@ -494,6 +499,11 @@ export interface Jump { t: number; dir: number; fromX: number; fromY: number; up
 
 /** A crab, ray, squid or puffer doing its own thing: where it goes, the taps or seconds held, and whether it was answered. */
 export interface Move { kind: "crab" | "ray" | "squid" | "puffer"; t: number; fromX: number; fromY: number; toX: number; toY: number; count: number; ok: boolean; }
+
+export type FeatKind = "spark" | "dark" | "shake" | "dive" | "fade" | "mud" | "gulp" | "wave" | "freeze";
+/** A feat under way: when the last swipe or tap counted and how many have, the way it pulls,
+    seconds held or on the mark, how and when it ended, and where the lure was and how tight the line. */
+export interface Feat { kind: FeatKind; t: number; stepT: number; step: number; dir: number; count: number; ok: boolean; doneT: number | null; x: number; y: number; fromX: number; strain: number; }
 
 export interface Banner {
   title: string;

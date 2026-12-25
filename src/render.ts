@@ -6,6 +6,7 @@ import { drawRoundOver } from "./screen-over";
 import { drawRunWake } from "./render-runs";
 import { drawJumpSplash } from "./render-jumps";
 import { drawMoveScene } from "./render-moves";
+import { drawFeatFront, drawFeatScene } from "./render-feats";
 import { drawAim, drawEffects, drawFightShade, drawHud, drawToast } from "./render-hud";
 import { drawTitle, drawPause, drawTreasure, drawOptions } from "./screen-menus";
 import { drawShop } from "./screen-shop";
@@ -131,7 +132,8 @@ export function render(): void {
   // Marks on the lake stay inside the 1280x720 play area; the shades do not.
   withEntityClip(drawFishMarkers);
   drawFightShade();
-  withEntityClip(() => { drawLineAndHook(); drawRunWake(); drawJumpSplash(); drawMoveScene(); drawAim(); });
+  withEntityClip(() => { drawLineAndHook(); drawRunWake(); drawJumpSplash(); drawMoveScene(); drawFeatScene(false); drawAim(); });
+  drawFeatScene(true); drawFeatFront();
   drawEffects();
 
   startUi(cam.offX - view.offX, cam.offY - view.offY);

@@ -10,6 +10,8 @@ import { input, PAD, PAD_BUTTONS, padRect, steering, isCoarsePointer } from "./i
 import { audio } from "./audio";
 import { pauseRound } from "./update";
 import { dailyNow } from "./daily";
+import { drawFeatCall, drawFeatGauge } from "./render-feats";
+import { featSeen } from "./feats";
 import { drawBites, bangSpot } from "./render-creatures";
 import { drawGuide } from "./render-guide";
 import {
@@ -167,7 +169,7 @@ function drawHint(hs: number): void {
       else if (!touch) s = "ARROWS MOVE THE BAIT  ·  SPACE TO JIG";
       break;
     case "biting": s = touch ? "TAP NOW" : "PRESS SPACE NOW"; break;
-    case "reeling": if (state.reel?.run || state.reel?.jump || state.reel?.move) break;
+    case "reeling": if (state.reel?.run || state.reel?.jump || state.reel?.move || state.reel?.feat) break;
       s = touch ? "HOLD TO PULL UP" : "HOLD SPACE TO PULL UP"; x = Math.max(x, fightX() + FIGHT_W + 150); break;
   }
   if (s) pill([word(s, 16 * hs)], x, y, 40, "center", 18);
@@ -282,9 +284,12 @@ function drawFight(): void {
   const gx = x + 14, gy = y + 14, gw = 46, gh = FIGHT_H - 28;
   well(gx, gy, gw, gh, 9);
   const zoneH = r.zoneWidth * gh, zoneY = gy + gh * (1 - r.zone) - zoneH / 2, on = Math.abs(r.marker - r.zone) <= r.zoneWidth / 2;
+  ctx.save(); ctx.globalAlpha = featSeen();
   box(gx + 3, zoneY, gw - 6, zoneH, on ? c.zone : c.off, 8, on ? c.edge : "rgba(200,225,245,0.6)", 2);
   if (r.boss) drawZoneFish(sp, gx + gw / 2, zoneY + zoneH / 2, zoneH - 6);
   else creature(sp, gx + gw / 2, zoneY + zoneH / 2, 34, Math.min(28, zoneH - 6), { phase: state.time * 12, puff: 1 });
+  ctx.restore();
+  drawFeatGauge(gx, gy, gw, gh, zoneY + zoneH / 2);
   box(gx - 6, gy + gh * (1 - r.marker) - 5, gw + 12, 10, "#ffd34d", 5, "#4a2c14", 1.5);
 
   // How much is reeled in, and how close the line is to snapping
@@ -293,13 +298,17 @@ function drawFight(): void {
   meter(x + 128, gy, 22, bh, r.strain, danger ? c.danger : c.line, true);
   label("CATCH", x + 90, gy + bh + 16, 13, c.edge, "center");
   label("LINE", x + 139, gy + bh + 16, 13, danger ? "#ff9d9d" : "#ffc08f", "center");
-  if (danger && !r.jump && !r.move) {
+  if (danger && !r.jump && !r.move && !r.feat) {
     const beat = 0.55 + 0.45 * Math.sin(state.time * 14);
     ctx.save(); ctx.globalAlpha = beat; box(x - 3, y - 3, FIGHT_W + 6, FIGHT_H + 6, "rgba(255,84,84,0.10)", 24, c.danger, 5); ctx.restore();
     if (!r.run && !r.boss) snapCall(Math.max(cx, x + FIGHT_W + 160), 118);
   }
 
   if (r.jump || r.move) { box(x, y, FIGHT_W, FIGHT_H, "rgba(4, 16, 30, 0.55)", 22); drawJumpCall(); drawMoveCall(); }   // held still
+  else if (r.feat) {
+    if (r.feat.kind !== "dark" && r.feat.kind !== "fade") box(x, y, FIGHT_W, FIGHT_H, "rgba(4, 16, 30, 0.35)", 22);
+    drawFeatCall();
+  }
   else if (r.run) drawRunCall();
   else if (r.boss) drawBossCall(r, Math.max(cx, x + FIGHT_W + 130));
   else if (r.flash > 0 && !danger) {

@@ -1,7 +1,7 @@
 import { rng } from "./util";
 import type {
   Config, Species, PhantomSpecies, Weighed, Upgrade, Skill, Bait, Achievement, Challenge, Stats,
-  Tier, SeasonName, RodCosmetic, Location,
+  Tier, SeasonName, RodCosmetic, Location, FeatKind,
 } from "./types";
 
 /* =========================================================================
@@ -435,7 +435,7 @@ export const BOSSES: Species[] = [
   { id:"old_frostback", name:"Old Frostback", shape:"fish", rarity:0,
     weight:[160, 380], ptsPerKg:3, length:255, color:"#4a6f9c", accent:"#bff2ff", speed:32,
     depth:[480, 610], range:[0, 1], bitePower:1,
-    zoneWidth:0.204, zoneSpeed:0.189, pull:0.2, grip:1.18, lungeEvery:2.2,
+    zoneWidth:0.208, zoneSpeed:0.189, pull:0.2, grip:1.18, lungeEvery:2.2,
     trait:"lunge", tier:"Abyssal", junk:false, location:"ice", points:0 }
 ];
 
@@ -1084,7 +1084,7 @@ export const ANGLER_IDLE_SWAY_RATE = 0.35; // rad/s phase advance for the weight
 export const ANGLER_IDLE_SWAY_AMP = 0.025; // radians of lean at the peak of that sway
 
 /* ---------------------------------- RUNS --------------------------------- */
-export const RUNNERS: readonly string[] = ["trout", "eel", "moray", "reefshark", "tigershark", "hammer", "white", "abyssal_leviathan", "marlin", "napoleon", "northern_pike", "greenland_shark"];
+export const RUNNERS: readonly string[] = ["trout", "moray", "reefshark", "tigershark", "abyssal_leviathan", "marlin", "napoleon", "northern_pike", "greenland_shark"];
 export const RUN_SECONDS = 2.2;
 export const RUN_ANSWER = 0.2;                  // too soon to be an answer before this
 export const RUN_BONUS = 0.04;                  // catch bar for turning it...
@@ -1113,6 +1113,24 @@ export const MOVE_HOLD = 0.9;                   // seconds of steady hold to pee
 export const MOVE_CALM = JUMP_CALM;             // a puffer's line must be let go all through this
 export const SQUID_HIDE = 0.8;                  // seconds a squid is gone in its ink
 export const MOVE_REACH = 170;                  // how near a squid a tap must land
+
+/** Something only this creature does, once in a fight (feats.ts). These fish do not run as well. */
+export const FEATS: Partial<Record<string, FeatKind>> = {
+  eel: "spark", angler: "dark", hammer: "shake", white: "dive", crystal_icefish: "fade",
+  old_whiskers: "mud", big_bruno: "gulp", sea_serpent: "wave", old_frostback: "freeze"
+};
+export const FEAT_AT = 0.32, FEAT_AT_GIANT = 0.5;   // how far reeled in it is by then; a giant's comes between its two runs
+/** Seconds to answer in; for "shake", for each swipe. */
+export const FEAT_SECONDS: Record<FeatKind, number> = { spark: 1.4, dark: 2.6, shake: 1.4, dive: 1.6, fade: 1.9, mud: 2.6, gulp: 2.4, wave: 2, freeze: 2.4 };
+export const FEAT_REST = 0.9;                  // then this long to see how it went
+export const FEAT_STEPS: Partial<Record<FeatKind, number>> = { shake: 2, mud: 2, freeze: 3 };   // swipes or taps
+export const FEAT_CALM = { spark: [0.75, 1.4], wave: [0.9, 2] } as const;      // the line must be let go all through this
+export const FEAT_HIDE = { dark: [0.8, 2.6], fade: [0.7, 1.9] } as const;      // the mark is watched between these...
+export const FEAT_ONTO = 0.5;                  // ...and must be on the fish for this share of it
+export const FEAT_HOLD = 1.1;                  // seconds of steady hold through the gulp
+export const FEAT_COST = 0.14;                 // strain for missing it...
+export const FEAT_COST_MAX = 0.6;               // ...but never past this
+export const FEAT_UNSEEN_MAX = 0.8;             // the ordinary strain of losing a fish in the dark stops here
 
 /* ------------------------------- A NEW FISH ------------------------------ */
 export const REVEAL_TURN = 0.9;                 // when the shadow turns into the fish

@@ -34,7 +34,7 @@ test("jumpers leap once, after at most one run, and never in the guide", () => {
   const plan = (id: string): [number, boolean] => { const r = {} as Reel; planRuns(r, sp(id)); planJump(r, sp(id)); return [r.runsAt?.length ?? 0, r.jumpAt !== undefined]; };
   state.guide = null;
   assert.deepEqual(plan("sardine"), [0, false]); assert.deepEqual(plan("bluegill"), [0, true]);
-  assert.deepEqual(plan("marlin"), [1, true]); assert.deepEqual(plan("white"), [2, false]);
+  assert.deepEqual(plan("marlin"), [1, true]); assert.deepEqual(plan("northern_pike"), [2, false]);
   state.guide = { step: "reel", t: 0 }; assert.deepEqual(plan("marlin"), [0, false]); state.guide = null;
 });
 

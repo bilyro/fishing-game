@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CONFIG, JUMPERS, MOVERS, RUNNERS, SPECIES } from "../src/config";
+import { CONFIG, FEATS, JUMPERS, MOVERS, RUNNERS, SPECIES } from "../src/config";
 import { TRICK_CARDS, trickOf } from "../src/tricks";
 import { canUpgrade, skillCost, upgradeCost } from "../src/gear";
 import { state } from "../src/state";
 
 test("a creature has a trick in the logbook exactly when it has one in a fight", () => {
   for (const s of SPECIES) {
-    const real = !!MOVERS[s.id] || JUMPERS.includes(s.id) || RUNNERS.includes(s.id);
+    const real = !!FEATS[s.id] || !!MOVERS[s.id] || JUMPERS.includes(s.id) || RUNNERS.includes(s.id);
     assert.equal(trickOf(s) !== null, real, s.id);
   }
 });

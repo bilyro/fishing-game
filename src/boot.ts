@@ -169,7 +169,7 @@ window.addEventListener("keyup", (e) => {
 /* --------------------------- TOUCH AND MOUSE ------------------------------
    One finger can steer while another jigs, so each is followed on its own.  */
 
-let padFinger: number | null = null, pressFinger: number | null = null, swipeFrom = 0;
+let padFinger: number | null = null, pressFinger: number | null = null, swipeFrom = 0, swipeFromY = 0;
 
 canvas.addEventListener("pointerdown", (e) => {
   e.preventDefault();
@@ -179,15 +179,18 @@ canvas.addEventListener("pointerdown", (e) => {
   const p = toUi(e);
   if (tap(p.x, p.y) || menuOpen()) return;
   if (padHit(p.x, p.y)) { padFinger = e.pointerId; steerAt(p.x, p.y); return; }
-  pressFinger = e.pointerId; swipeFrom = p.x;
+  pressFinger = e.pointerId; swipeFrom = p.x; swipeFromY = p.y;
   press({ x: (p.x * ui.scale + ui.offX - view.offX) / view.scale, y: (p.y * ui.scale + ui.offY - view.offY) / view.scale });
 });
 
 window.addEventListener("pointermove", (e) => {
   if (menuOpen()) return;
-  const p = toUi(e), slid = p.x - swipeFrom;
+  const p = toUi(e), slid = p.x - swipeFrom, rose = p.y - swipeFromY;
   if (e.pointerId === padFinger) steerAt(p.x, p.y);
-  else if (e.pointerId === pressFinger && Math.abs(slid) > SWIPE_UNITS) { input.swipe = Math.sign(slid); swipeFrom = p.x; }
+  else if (e.pointerId === pressFinger && Math.max(Math.abs(slid), Math.abs(rose)) > SWIPE_UNITS) {
+    if (Math.abs(slid) >= Math.abs(rose)) input.swipe = Math.sign(slid); else input.swipeY = Math.sign(rose);
+    swipeFrom = p.x; swipeFromY = p.y;
+  }
 });
 
 function lift(e: PointerEvent): void {

@@ -7,7 +7,7 @@ import { spawnFish } from "../src/spawn";
 import { speciesById, sizeFactor } from "../src/config";
 import { initSeed, rng } from "../src/util";
 
-/** `answers`: does it answer runs, leaps and moves? */
+/** `answers`: does it answer runs, leaps, moves and feats? */
 export function fight(id: string, seed: number, gearLevel = 0, delayMs = 200, answers = true): { won: boolean; seconds: number } {
   initSeed(seed + 1);
   for (const g of ["hook", "line", "reel"]) state.upgrades[g] = gearLevel;
@@ -31,6 +31,11 @@ export function fight(id: string, seed: number, gearLevel = 0, delayMs = 200, an
     let thumb = hold && !(answers && r.jump && r.jump.t > 0.35);
     const m = answers ? r.move : null;
     if (m && m.t > 0.35) thumb = m.kind === "ray" || (m.kind === "crab" ? frames % 16 < 5 : m.kind === "squid" && m.t > 1.2 && m.t < 1.3);
+    const f = answers && r.feat?.doneT === null ? r.feat : null, slow = f ? f.t - f.stepT > 0.45 : false;
+    if (f && f.kind !== "dark" && f.kind !== "fade") thumb = f.kind === "gulp" ? f.t > 0.35 : f.kind === "freeze" && slow;
+    if (f && slow && f.kind === "shake") input.swipe = -f.dir;
+    if (f && slow && f.kind === "mud") input.swipe = f.step ? f.dir : 1;
+    if (f && slow && f.kind === "dive") input.swipeY = -1;
     if (thumb && !input.pressed) { input.justPressed = true; input.at = null; }
     input.pressed = thumb;
     if (answers && r.run && !r.run.turned && r.run.t > 0.45) input.swipe = -r.run.dir;

@@ -27,7 +27,7 @@ export function drawRunWake(): void {
 }
 
 /** A chunky arrow pointing left (-1) or right (1). */
-function chevron(x: number, y: number, dir: number): void {
+export function chevron(x: number, y: number, dir: number): void {
   ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1);
   ctx.fillStyle = C.gold; ctx.strokeStyle = "rgba(4,16,30,0.55)"; ctx.lineWidth = 4; ctx.lineJoin = "round";
   ctx.beginPath(); ctx.moveTo(-14, -20); ctx.lineTo(14, 0); ctx.lineTo(-14, 20); ctx.lineTo(-7, 0); ctx.closePath(); ctx.stroke(); ctx.fill();

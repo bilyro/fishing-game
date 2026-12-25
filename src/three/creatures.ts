@@ -5,6 +5,7 @@ import { state } from "../state";
 import { runPose } from "../runs";
 import { jumpPose } from "../jumps";
 import { movePose } from "../moves";
+import { featPose, featSeen } from "../feats";
 import { bossDepth, isBoss } from "../bosses";
 import { clamp, lerp } from "../util";
 import type { AnySpecies, CreatureDrawable } from "../types";
@@ -47,7 +48,7 @@ export class Creatures {
     if (h.fish && (reeling || state.phase === "biting")) {
       const f = h.fish, shown = reeling || !CONFIG.HIDE_FISH;
       const level = shown && LEVEL.has(f.species.shape);
-      const pose = runPose() ?? jumpPose() ?? movePose(), grow = pose?.grow ?? 1, L = creatureLength(f.species, f.sizeT) * grow;
+      const pose = runPose() ?? jumpPose() ?? movePose() ?? featPose(), grow = pose?.grow ?? 1, L = creatureLength(f.species, f.sizeT) * grow;
       // The lure is in its mouth, and the line pulls it up and toward the rod.
       // A giant hangs closer to level, or its tail would reach the bed.
       const boss = isBoss(f.species);
@@ -127,6 +128,7 @@ export class Creatures {
     // A giant is long: it is still half in the lake when its middle has left.
     const over = Math.max(-vx, vx - CONFIG.VW, 0), slack = isBoss(s) ? L * 0.4 : 0;
     fade *= clamp(1 - (over - slack) / 60, 0, 1);
+    if (key === state.hook.fish) fade *= featSeen();
     u.uFade.value = fade;
     if (fade <= 0.02) b.art.mesh.visible = false;
   }
