@@ -60,12 +60,12 @@ export function drawMoveCall(): void {
     const y = lakeToUi(0, CONFIG.VH - 86).y - 112;
     if (m.ok) { fightCall(x, y, "SHAKEN LOOSE!", "", true); return; }
     const cx = fightCall(x, y, "IT'S GRIPPING A ROCK!", touch ? "TAP TAP TAP" : "PRESS SPACE " + MOVE_TAPS + " TIMES", false, 32);
-    for (let i = 0; i < MOVE_TAPS; i++) box(cx - 40 + i * 30, y + 60, 20, 20, i < m.count ? C.green : C.panel, 10, C.white, 2);
+    for (let i = 0; i < MOVE_TAPS; i++) box(cx - 40 + i * 30, y + 60, 20, 20, i < m.count ? C.green : C.well, 10, C.white, 2);
   } else if (m.kind === "ray") {
     const y = lakeToUi(0, CONFIG.VH - 78).y - 112;
     if (m.ok) { fightCall(x, y, "PEELED UP!", "", true); return; }
     const cx = fightCall(x, y, "IT'S STUCK TO THE SAND!", "HOLD STEADY", false, 30);
-    box(cx - 80, y + 62, 160, 16, C.panel, 8, C.white, 2);
+    box(cx - 80, y + 62, 160, 16, C.well, 8, C.white, 2);
     if (m.count > 0) box(cx - 78, y + 64, 156 * clamp(m.count / MOVE_HOLD, 0, 1), 12, C.green, 6);
   } else {
     const mid = lakeToUi((m.fromX + m.toX) / 2, 0).x, y = Math.max(108, lakeToUi(0, m.toY - 100).y - 62);

@@ -22,6 +22,23 @@ export const C = {
   faint: "rgba(255, 255, 255, 0.18)", well: "rgba(0, 0, 0, 0.35)", veil: "rgba(4, 16, 26, 0.55)"
 };
 
+/* The fishing screen wears sea glass instead of the menus' dark blue, so the lake
+   shows through. Words on it get a dark edge, as there is no dark box to read them on. */
+const GLASS = { top: "rgba(190, 255, 246, 0.42)", foot: "rgba(70, 200, 200, 0.34)", rim: "rgba(235, 255, 252, 0.75)", edge: "rgba(6, 26, 44, 0.88)", dim: "#e4f1fb" };
+let onGlass = false;
+/** Everything drawn inside is sea glass: panels, pills, buttons and the words on them. */
+export function glass(draw: () => void): void {
+  const was = onGlass; onGlass = true;
+  try { draw(); } finally { onGlass = was; }
+}
+/** A dark pane, or a sea glass one inside `glass`. */
+function pane(x: number, y: number, w: number, h: number, r: number, fill: string, line: string): void {
+  if (!onGlass) { box(x, y, w, h, fill, r, line); return; }
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, GLASS.top); g.addColorStop(1, GLASS.foot);
+  box(x, y, w, h, g, r, GLASS.rim, 1.5);
+}
+
 /** The UI's own units on the canvas: see ui-layout.ts. */
 export const ui = { scale: 1, offX: 0, offY: 0, W: 832, H: 430 };
 
@@ -99,14 +116,20 @@ export function box(x: number, y: number, w: number, h: number, fill: string | C
     roundRect(x + i, y + i, w - lineW, h - lineW, Math.max(1, Math.min(r, w / 2, h / 2) - i)); ctx.stroke();
   }
 }
-export const panel = (x: number, y: number, w: number, h: number, r = 22): void => box(x, y, w, h, C.panel, r, "rgba(255,255,255,0.15)");
+export const panel = (x: number, y: number, w: number, h: number, r = 22): void => pane(x, y, w, h, r, C.panel, "rgba(255,255,255,0.15)");
 export const card = (x: number, y: number, w: number, h: number, on = false): void =>
   on ? box(x, y, w, h, "rgba(255,215,94,0.15)", 16, C.gold, 2) : box(x, y, w, h, C.card, 16, "rgba(255,255,255,0.12)");
+
+/** The empty part of a bar or a gauge. */
+export function well(x: number, y: number, w: number, h: number, r: number): void {
+  if (!onGlass) { box(x, y, w, h, C.well, r); return; }
+  box(x - 2, y - 2, w + 4, h + 4, "rgba(6, 40, 56, 0.42)", r + 2, GLASS.rim, 2);
+}
 
 /** Part of a bar, 0..1 full, with round ends that stay inside it. */
 export function meter(x: number, y: number, w: number, h: number, v: number, fill: string | CanvasGradient, upright = false): void {
   const r = Math.min(w, h) / 2;
-  box(x, y, w, h, C.well, r);
+  well(x, y, w, h, r);
   if (v <= 0) return;
   ctx.save(); roundRect(x, y, w, h, r); ctx.clip();
   ctx.fillStyle = fill;
@@ -125,8 +148,14 @@ export function icon(name: IconName, cx: number, cy: number, size: number, color
   ctx.save(); ctx.translate(cx - size / 2, cy - size / 2); ctx.scale(size / 24, size / 24);
   if (name === "coin") {
     ctx.fillStyle = "#ffce45"; ctx.fill(iconPath("coin")); ctx.fillStyle = "#c98a12"; ctx.fill(iconPath("coinStar"));
-  } else if (SOLID.has(name)) { ctx.fillStyle = color; ctx.fill(iconPath(name)); }
-  else { ctx.strokeStyle = color; ctx.lineWidth = 2.2; ctx.lineCap = ctx.lineJoin = "round"; ctx.stroke(iconPath(name)); }
+  } else if (SOLID.has(name)) {
+    if (onGlass) { ctx.strokeStyle = GLASS.edge; ctx.lineWidth = 3; ctx.lineJoin = "round"; ctx.stroke(iconPath(name)); }
+    ctx.fillStyle = color; ctx.fill(iconPath(name)); }
+  else {
+    ctx.lineCap = ctx.lineJoin = "round";
+    if (onGlass) { ctx.strokeStyle = GLASS.edge; ctx.lineWidth = 4.6; ctx.stroke(iconPath(name)); }
+    ctx.strokeStyle = color; ctx.lineWidth = 2.2; ctx.stroke(iconPath(name));
+  }
   ctx.restore();
 }
 
@@ -134,7 +163,13 @@ export function icon(name: IconName, cx: number, cy: number, size: number, color
 export function label(str: string, x: number, y: number, size: number, color: string = C.white, align: CanvasTextAlign = "left", maxW = 0, weight = 800): void {
   size = Math.max(size, 13); font(size, weight);
   if (maxW) { const w = ctx.measureText(str).width; if (w > maxW) { size *= maxW / w; font(size, weight); } }
-  ctx.textAlign = align; ctx.textBaseline = "alphabetic"; ctx.fillStyle = color;
+  ctx.textAlign = align; ctx.textBaseline = "alphabetic";
+  if (onGlass && color !== C.ink) {
+    if (color === C.dim) color = GLASS.dim;
+    ctx.lineJoin = "round"; ctx.lineWidth = Math.max(3.4, size * 0.22); ctx.strokeStyle = GLASS.edge;
+    ctx.strokeText(str, x, y + size * 0.355);
+  }
+  ctx.fillStyle = color;
   ctx.fillText(str, x, y + size * 0.355);
 }
 /** Text straight on the lake, with a soft dark edge. */
@@ -177,14 +212,19 @@ export function row(bits: Bit[], x: number, y: number, align: "left" | "center" 
 /** A rounded label that hugs its row. Returns its rect. */
 export function pill(bits: Bit[], x: number, y: number, h: number, align: "left" | "center" | "right" = "left", pad = 14, fill = C.panel, gap = 8): Rect {
   const w = rowWidth(bits, gap) + pad * 2, left = align === "left" ? x : align === "center" ? x - w / 2 : x - w;
-  box(left, y, w, h, fill, 22, fill === C.panel ? "rgba(255,255,255,0.15)" : undefined);
+  if (fill === C.panel) panel(left, y, w, h); else box(left, y, w, h, fill, 22);
   row(bits, left + pad, y + h / 2, "left", gap);
   return { x: left, y, w, h };
 }
 
+/** The face of a dark button; `on` is held down. */
+export function buttonFace(x: number, y: number, w: number, h: number, on = false, r = 16): void {
+  if (on) box(x, y, w, h, "rgba(255,215,94,0.4)", r, C.gold, 2);
+  else pane(x, y, w, h, r, C.button, "rgba(255,255,255,0.2)");
+}
 /** A dark button with an icon, words, or both. */
 export function button(id: string, x: number, y: number, w: number, h: number, bits: Bit[], act: () => void, r = 16): void {
-  box(x, y, w, h, C.button, r, "rgba(255,255,255,0.2)");
+  buttonFace(x, y, w, h, false, r);
   row(bits, x + w / 2, y + h / 2, "center");
   tappable(id, x, y, w, h, act, false, r);
 }
