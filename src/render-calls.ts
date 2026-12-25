@@ -1,5 +1,5 @@
 import { ctx } from "./render-scene";
-import { C, ui, lakeToUi, box, label, rowWidth, word } from "./ui";
+import { C, ui, lakeToUi, box, panel, label, rowWidth, word } from "./ui";
 import { state } from "./state";
 import { clamp } from "./util";
 
@@ -15,7 +15,9 @@ export function fightCall(x: number, y: number, title: string, sub = "", good = 
   x = clamp(x, lakeToUi(362, 0).x + PANEL_RIGHT + w / 2 + 14, ui.W - w / 2 - 12);
   const k = good ? 1 : 1 + Math.sin(state.time * 12) * 0.03;
   ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
-  box(-w / 2, -26, w, (sub ? 82 : 52) + extra, "rgba(6, 24, 40, 0.86)", 18, good ? C.green : "rgba(255,215,94,0.55)", 1.5);
+  const h = (sub ? 82 : 52) + extra;
+  panel(-w / 2, -26, w, h, 18);
+  box(-w / 2, -26, w, h, "transparent", 18, good ? C.green : C.gold, 2);
   label(title, 0, 0, 27, good ? C.green : C.gold, "center");
   if (sub) label(sub, 0, 34, 17, C.white, "center");
   ctx.restore();
