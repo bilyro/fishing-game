@@ -353,7 +353,7 @@ export function resolveCatch(
     // sizeFactor() is 0 at that species' lightest and 1 at its heaviest.
     const splashMult = lerp(CATCH_SPLASH_MIN_MULT, CATCH_SPLASH_MAX_MULT, sizeFactor({ kg, species }));
     if (species.junk) {
-      // Unglamorous: a boot or a can just plops, well below even the lightest real fish.
+      // Unglamorous: a sneaker or a can just plops, well below even the lightest real fish.
       addSplash(state.hook.x, CONFIG.WATER_TOP, JUNK_SPLASH_COUNT, JUNK_SPLASH_POWER);
       addRipple(state.hook.x, CONFIG.WATER_TOP, 0.6);
     } else {

@@ -1,4 +1,5 @@
 import { PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
+import type { Texture } from "three";
 import { CONFIG, LOCATIONS } from "../config";
 import { state } from "../state";
 import { clamp } from "../util";
@@ -95,11 +96,16 @@ class Stage {
     this.trophies.update();
     this.renderer.render(this.scene, this.camera);
     if (title) this.prepare();
+    else if (state.phase !== "reeling" && ++this.frames % 12 === 0) this.creatures.prepare(this.upload);
   }
+
+  private frames = 0;
+  private upload = (t: Texture): void => { this.renderer.initTexture(t); };
 
   /** Spends a little of each menu frame building the other places, so the first trip there does not stutter. */
   private prepare(): void {
     const until = performance.now() + PREPARE_MS;
+    if (this.creatures.prepare(this.upload)) return;      // one a frame: each takes a while
     while (this.ahead.length && performance.now() < until) {
       const loc = this.ahead[0]!;
       if (!this.world.prepare(loc) && !this.dock.prepare(loc) && !this.decor.prepare(loc)) this.ahead.shift();

@@ -1,6 +1,7 @@
 // Dev-only: draws art/ in a headless Chrome and packs the pictures into
-// src/three/art-data.ts. Run it after changing anything in art/. Names redraw
-// only those pictures: npm run art -- clown trout
+// src/three/art-data.ts, and photographs the creatures' models into
+// src/three/photo-data.ts. Run it after changing anything in art/ or
+// src/three/designs.ts. Names redraw only those: npm run art -- clown trout
 const esbuild = require("esbuild");
 const fs = require("fs");
 const os = require("os");
@@ -65,29 +66,25 @@ function pack(s) {
            png: encodePng(out, w * n, h).toString("base64") };
 }
 
-const creatures = fs.readdirSync(path.join(root, "art/creatures")).filter((f) => f.endsWith(".ts")).map((f) => f.slice(0, -3)).sort();
 const mod = { exports: {} };
 new Function("module", esbuild.transformSync(fs.readFileSync(path.join(root, "src/outfits.ts"), "utf8"), { loader: "ts", format: "cjs" }).code)(mod);
 const men = mod.exports.MAN_PICTURES;
 const tackle = mod.exports.TACKLE_PICTURES;
 // Bigger families: art/<file>.ts exports draw(name) for each of these names.
 const families = { pets: mod.exports.PET_PICTURES, props: mod.exports.PROP_PICTURES,
-  lake: mod.exports.LAKE_PICTURES,
-  trophy: ["trophy_board", "trophy_old_whiskers", "trophy_big_bruno", "trophy_sea_serpent", "trophy_old_frostback"] };
-const everything = [...creatures, "shadow", "shadow_big", "chest", "chest_open", "seat", ...men, ...tackle, ...Object.values(families).flat()];
+  trophy: ["trophy_board"] };
+const everything = ["chest", "chest_open", "seat", ...men, ...tackle, ...Object.values(families).flat()];
 
 function draw(tmp, names) {
   fs.mkdirSync(tmp);
-  const ids = names.filter((n) => creatures.includes(n)), has = (n) => names.includes(n);
-  const entry = `import {sheet} from "./kit"; import {fisherman, seat} from "./fisherman"; import {rod, reel, worm, fly, shrimp, spinner} from "./tackle"; import {chest} from "./chest"; import {shadow, shadowBig} from "./shadow";
+  const has = (n) => names.includes(n);
+  const entry = `import {fisherman, seat} from "./fisherman"; import {rod, reel, worm, fly, shrimp, spinner} from "./tackle"; import {chest} from "./chest";
     ${Object.entries(families).filter(([, l]) => l.some(has)).map(([f]) => `import * as ${f} from "./${f}";`).join("\n")}
-    ${ids.map((id, i) => `import c${i} from "./creatures/${id}";`).join("\n")}
     const b64 = (d) => { let s = ""; for (let i = 0; i < d.length; i += 8192) s += String.fromCharCode(...d.subarray(i, i + 8192)); return btoa(s); };
     const out = [];
     const add = (id, s) => out.push({ id, ppl: s.ppl, cx: s.cx, cy: s.cy, w: s.frames[0].width, h: s.frames[0].height, frames: s.frames.map((f) => b64(f.data)) });
     let text;
     try {
-      for (const c of [${[...ids.map((_, i) => "c" + i), ...(has("shadow") ? ["shadow"] : []), ...(has("shadow_big") ? ["shadowBig"] : [])]}]) add(c.id, sheet(c));
       ${["chest", "chest_open"].filter(has).map((n) => `add("${n}", chest(${n === "chest_open"}));`).join(" ")}
       ${has("seat") ? `add("seat", seat());` : ""}
       ${Object.entries(families).flatMap(([f, l]) => l.filter(has).map((n) => `add("${n}", ${f}.draw("${n}"));`)).join(" ")}
@@ -96,6 +93,11 @@ function draw(tmp, names) {
       text = JSON.stringify(out);
     } catch (e) { text = "ERROR " + e.stack; }
     document.body.textContent = "[[" + text + "]]";`;
+  return run(tmp, entry);
+}
+
+/** Runs `entry` in Chrome and reads what it leaves on the page. */
+function run(tmp, entry) {
   esbuild.buildSync({ stdin: { contents: entry, resolveDir: path.join(root, "art"), loader: "ts" }, bundle: true, format: "iife", outfile: path.join(tmp, "art.js"), logLevel: "warning" });
   fs.writeFileSync(path.join(tmp, "art.html"), "<!DOCTYPE html><body><script src=\"art.js\"></script></body>");
   return new Promise((resolve, reject) => {
@@ -113,26 +115,44 @@ function draw(tmp, names) {
   });
 }
 
+/** Photographs the creatures: every design but the shapes hidden ones wear, and the framed giants. */
+function shoot(tmp, names) {
+  fs.mkdirSync(tmp);
+  return run(tmp, `import { photo } from "./photos"; import { DESIGNS } from "../src/three/designs";
+    const all = Object.keys(DESIGNS).filter((id) => !/^(shadow|sh_)/.test(id)).sort(), giants = ["old_whiskers", "big_bruno", "sea_serpent", "old_frostback"].map((id) => "trophy_" + id);
+    const wanted = ${JSON.stringify(names)}, ids = [...all, ...giants];
+    let text;
+    try { text = JSON.stringify({ ids, photos: ids.filter((id) => !wanted.length || wanted.includes(id)).map(photo) }); } catch (e) { text = "ERROR " + e.stack; }
+    document.body.textContent = "[[" + text + "]]";`);
+}
+
+/** Entries of a data file already made. */
+const read = (file, use) => use && fs.existsSync(file) ? Object.fromEntries([...fs.readFileSync(file, "utf8").matchAll(/^  (\w+): (\{"w".*\}),?$/gm)].map((m) => [m[1], JSON.parse(m[2])])) : {};
+const save = (file, head, items) => {
+  fs.writeFileSync(file, `${head}\n${Object.entries(items).map(([id, a]) => `  ${id}: ${JSON.stringify(a)}`).join(",\n")}\n};\n`);
+  console.log(path.basename(file) + ": " + Object.keys(items).length + " pictures, " + Math.round(fs.statSync(file).size / 1024) + " KB");
+};
+
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dockside-art-"));
   try {
-    const wanted = process.argv.slice(2), bad = wanted.filter((n) => !everything.includes(n));
-    if (bad.length) throw new Error("No such picture: " + bad.join(", "));
-    const names = wanted.length ? wanted : everything, file = path.join(root, "src/three/art-data.ts");
+    const wanted = process.argv.slice(2), art = path.join(root, "src/three/art-data.ts"), photos = path.join(root, "src/three/photo-data.ts"), some = wanted.length > 0;
+    const names = some ? wanted.filter((n) => everything.includes(n)) : everything;
     // Two browsers share the work.
-    const halves = [names.filter((_, i) => i % 2 === 0), names.filter((_, i) => i % 2)].filter((h) => h.length);
-    const drawn = Object.fromEntries((await Promise.all(halves.map((h, i) => draw(path.join(tmp, "" + i), h)))).flat().map((s) => [s.id, pack(s)]));
-    const old = wanted.length ? Object.fromEntries([...fs.readFileSync(file, "utf8").matchAll(/^  (\w+): (\{"w".*\}),?$/gm)].map((m) => [m[1], JSON.parse(m[2])])) : {};
-    const art = Object.fromEntries(everything.filter((n) => drawn[n] || old[n]).map((n) => [n, drawn[n] || old[n]]));
-    fs.writeFileSync(file, `// Generated by scripts/build-art.js from art/. Do not edit.
+    const [drawn, shot] = await Promise.all([names.length ? draw(path.join(tmp, "0"), names) : [], shoot(path.join(tmp, "1"), wanted)]);
+    const bad = wanted.filter((n) => !everything.includes(n) && !shot.ids.includes(n));
+    if (bad.length) throw new Error("No such picture: " + bad.join(", "));
+    const made = { ...read(art, some), ...Object.fromEntries(drawn.map((s) => [s.id, pack(s)])) };
+    if (names.length) save(art, `// Generated by scripts/build-art.js from art/. Do not edit.
 /** Frames side by side in one PNG: frame size and count, pixels per unit, and
     where the frame's middle sits from the figure's origin (y up). */
 export interface Art { w: number; h: number; n: number; ppl: number; x: number; y: number; png: string; }
-export const ART: Record<string, Art> = {
-${Object.entries(art).map(([id, a]) => `  ${id}: ${JSON.stringify(a)}`).join(",\n")}
-};
-`);
-    console.log(Object.keys(art).length + " pictures, " + Math.round(fs.statSync(file).size / 1024) + " KB");
+export const ART: Record<string, Art> = {`, Object.fromEntries(everything.filter((n) => made[n]).map((n) => [n, made[n]])));
+    const kept = { ...read(photos, some), ...Object.fromEntries(shot.photos.map(({ id, ...p }) => [id, p])) };
+    if (shot.photos.length) save(photos, `// Generated by scripts/build-art.js from src/three/designs.ts. Do not edit.
+/** A creature's model photographed from the side, for the menus. Sizes as in art-data.ts. */
+export interface Photo { w: number; h: number; n: number; ppl: number; x: number; y: number; webp: string; }
+export const PHOTOS: Record<string, Photo> = {`, Object.fromEntries(shot.ids.filter((n) => kept[n]).map((n) => [n, kept[n]])));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
   }

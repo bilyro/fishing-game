@@ -74,7 +74,7 @@ a **trophy catch**.
 | Crystal Icefish | 1.5–7 kg | ~298 | mid-deep, Frozen Lake | Tricky | — |
 | Spotted Wolffish | 6–26 kg | ~448 | deep, Frozen Lake | Tough | thrashes |
 | Greenland Shark | 300–1000 kg | ~747 | deepest, Frozen Lake | Brutal | runs |
-| Old Boot / Rusty Can | — | 0 | deep, near the dock | trivial | none — the cost is the wasted cast |
+| Old Sneaker / Rusty Can | — | 0 | deep, near the dock | trivial | none — the cost is the wasted cast |
 
 Measured land rates for a simulated player at ~110ms reaction lag, lightest vs
 heaviest individual, with **no** upgrades:
@@ -197,7 +197,8 @@ Everything worth changing lives near the top of `src/config.ts`:
 - **`TREASURE_*` / `WANTED_*`** — how often chests come and what they and the wanted fish pay.
 - **`BOSS_*`** — the giants: how often they come, how they fight and what they pay.
 - **`src/outfits.ts`** — pets, hats, coats and their prices, and the list of rods.
-- **`art/`** — the drawing of every creature, the fisherman and the chest (see `art/README.md`).
+- **`src/three/designs.ts`** — the 3D shape and paint of every creature.
+- **`art/`** — the drawing of the fisherman, pets, tackle and chest (see `art/README.md`).
 - **`src/palette.ts`** — sky and water colours by time of day, season, weather and spot.
 - **`UPGRADES` / `UPGRADE_COSTS`** — passive gear.
 - **`SKILLS` / `SKILL_COSTS`**, plus `CHUM_RADIUS`, `GRIP_SECONDS`, `HAUL_PROGRESS` — active skills.
@@ -212,15 +213,16 @@ Set `CONFIG.SEED` to any non-zero number to replay an identical lake.
 
 `index.html` and one committed file, `js/game.js`. **Playing** needs nothing
 installed, nothing is downloaded while you play, and there are no image or
-audio files: the lake is built in code, the creatures and the fisherman are
-pixel art packed inside the script, and every sound is synthesized with Web Audio.
+audio files: the lake and its creatures are built in code, the fisherman and his
+things are pixel art packed inside the script, and every sound is synthesized with Web Audio.
 
 The page has two canvases, one on top of the other:
 
 - **The lake** (`#world`) is real 3D, drawn with [three.js](https://threejs.org)
   (MIT licence), which is bundled into `js/game.js`. `src/three/` builds the sky,
-  water, lakebed, dock and tackle as low-poly meshes, and stands the pixel-art
-  creatures and fisherman in it (`src/three/sprites.ts`).
+  water, lakebed, dock and tackle as low-poly meshes and the creatures as painted
+  models that bend as they swim (`designs.ts`, `model.ts`, `swim.ts`), and stands
+  the pixel-art fisherman in it (`sprites.ts`). Menus show photos of the models.
 - **The overlay** (`#game`) is Canvas 2D: HUD, menus, markers, the fishing line
   and all input.
 
@@ -251,7 +253,7 @@ a single, plain, bundled script. To change the game:
 ```bash
 npm install      # once
 npm test         # camera maths, quality control, pictures, scenery, menus, bonuses, saves
-npm run art      # only after changing art/: redraws the creatures (needs Chrome)
+npm run art      # only after changing art/ or designs.ts: redraws the pictures (needs Chrome)
 npm run build    # tsc --noEmit, then bundles src/ into js/game.js
 ```
 

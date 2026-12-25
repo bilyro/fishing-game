@@ -13,6 +13,7 @@ import { ART } from "./art-data";
 const BOARD_X = 47.5;                    // it spans virtual x 10 to 85
 const Z = 2;
 const MIDDLE = 56, STEP = 28;            // the pictures' height above the deck, and their spacing
+const PER_UNIT = 56;                      // a mounted picture is 56 lake units to its own unit
 const ROOM = 3;                          // more than this many hang a little smaller
 
 export class Trophies {
@@ -30,7 +31,7 @@ export class Trophies {
     const k = Math.min(1, (ROOM + 0.1) / got.length);
     got.forEach((id, i) => {
       const picture = "trophy_" + id;
-      this.pictures[i]!.place(picture, 0, x, DECK_Y + MIDDLE + ((got.length - 1) / 2 - i) * STEP * k, Z + 1, ART[picture]!.ppl * k, 1, 0);
+      this.pictures[i]!.place(picture, 0, x, DECK_Y + MIDDLE + ((got.length - 1) / 2 - i) * STEP * k, Z + 1, PER_UNIT * k, 1, 0);
     });
   }
 }

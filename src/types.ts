@@ -178,6 +178,9 @@ export interface CreatureDrawable {
   species: AnySpecies;
   angle?: number;
   sizeT?: number;
+  /** How fast it goes now and usually; missing for one on the line. */
+  speed?: number;
+  cruise?: number;
   bodyPhase?: number;
   /** Legacy fallback drawCreature() still checks for; nothing in the current
       codebase ever sets it, kept only because the read is still there. */

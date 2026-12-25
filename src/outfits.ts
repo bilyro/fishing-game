@@ -39,6 +39,3 @@ export const PET_PICTURES: readonly string[] = PETS.map((p) => "pet_" + p.id);
 
 /** Things standing on the dock and in the places: art/props.ts. */
 export const PROP_PICTURES: readonly string[] = ["prop_tacklebox", "prop_bucket", "prop_lamp", "prop_lantern", "prop_lifering"];
-
-/** What a hidden creature may look like: art/lake.ts. */
-export const LAKE_PICTURES: readonly string[] = ["sh_crawler", "sh_ray", "sh_long", "sh_arms", "sh_deep", "sh_hunter"];

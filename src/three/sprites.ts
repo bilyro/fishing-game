@@ -1,54 +1,27 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Float32BufferAttribute, LinearFilter, Mesh, MeshLambertMaterial, NoColorSpace, PlaneGeometry, Texture } from "three";
-import { BOSS_IDS, SPECIES } from "../config";
-import { clamp } from "../util";
 import type { AnySpecies } from "../types";
 import { ART } from "./art-data";
-import type { Art } from "./art-data";
+import { PHOTOS } from "./photo-data";
+import { pictureFor } from "./looks";
+import { styleOf } from "./swim";
 import { patchSprite, spriteUniforms } from "./materials";
 import type { SpriteUniforms } from "./materials";
 
 /* ------------------------------- SPRITES ---------------------------------
-   The creatures and the fisherman are pixel art, made by art/ and packed into
-   art-data.ts. In the lake each is a flat picture standing in the 3D world;
-   menus draw the same pictures straight onto the 2D canvas.                */
+   The fisherman, his pets and his things are pixel art, made by art/ and packed
+   into art-data.ts: flat pictures standing in the 3D world. The creatures are
+   models there (creatures.ts); menus show photos of them, from photo-data.ts. */
 
-/** A hidden creature shows its family at most; big plain ones get finer pixels. A giant
-    is no secret: it has a shape of its own. */
-const SHADOW = "shadow", SHADOW_BIG = "shadow_big", BIG = 100;
-const GIANTS: readonly string[] = BOSS_IDS;
-const PUFFED = 0.45;                 // past this a pufferfish is drawn blown up
 const SHAPE = "rgba(2, 14, 26, 0.55)";
-
-export const hasArt = (id: string): boolean => id in ART;
-
-const LONG: readonly string[] = ["eel", "moray"], DEEP: readonly string[] = ["clown", "bluegill", "damsel", "puffer", "lionfish", "napoleon"];
-const FAMILY: Partial<Record<AnySpecies["shape"], string>> = { crab: "sh_crawler", ray: "sh_ray", squid: "sh_arms", shark: "sh_hunter", marlin: "sh_hunter" };
-const familyOf = (s: AnySpecies): string | undefined => LONG.includes(s.id) ? "sh_long" : DEEP.includes(s.id) ? "sh_deep" : FAMILY[s.shape];
-
-// A family shows only where two kinds or more share it: alone, it would name the fish.
-const shared = new Map<string, string>();
-for (const s of SPECIES) {
-  const f = familyOf(s);
-  if (f && !s.junk && SPECIES.some((o) => o !== s && o.location === s.location && familyOf(o) === f)) shared.set(s.id, f);
-}
-
-/** Which picture shows a creature: its own, or a shadow while hidden. */
-export function pictureFor(s: AnySpecies, shown: boolean, puff = 0): string {
-  if (!shown && shared.has(s.id)) return shared.get(s.id)!;
-  if (!hasArt(s.id) || (!shown && !GIANTS.includes(s.id))) return s.length > BIG ? SHADOW_BIG : SHADOW;
-  return puff > PUFFED && hasArt(s.id + "_big") ? s.id + "_big" : s.id;
-}
-
-/** How much a frightened creature swells, on top of switching pictures. */
-export function puffScale(s: AnySpecies, puff: number): number {
-  if (s.shape !== "puffer") return 1;
-  return hasArt(s.id + "_big") ? (puff > PUFFED ? 0.82 + 0.18 * puff : 1 + 0.2 * puff) : 1 + 0.14 * puff;
-}
 
 export function frameAt(phase: number, frames: number): number {
   const turn = phase / (Math.PI * 2);
   return Math.floor((turn - Math.floor(turn)) * frames) % frames;
 }
+
+/** Frame size and count, pixels per unit, and where the middle sits from the origin (y up). */
+export interface Picture { w: number; h: number; n: number; ppl: number; x: number; y: number; png?: string; webp?: string; }
+export const pictureOf = (id: string): Picture => ART[id] ?? PHOTOS[id]!;
 
 interface Sheet { image: HTMLImageElement; texture: Texture; ready: boolean; }
 const sheets = new Map<string, Sheet>();
@@ -62,14 +35,15 @@ function sheet(id: string): Sheet {
     texture.generateMipmaps = false; texture.minFilter = texture.magFilter = LinearFilter;
     const made: Sheet = s = { image, texture, ready: false };
     image.onload = () => { made.ready = true; texture.needsUpdate = true; };
-    image.src = "data:image/png;base64," + ART[id]!.png;
+    const p = pictureOf(id);
+    image.src = p.webp ? "data:image/webp;base64," + p.webp : "data:image/png;base64," + p.png;
     sheets.set(id, s);
   }
   return s;
 }
 
 /** Unpacks every picture up front, so none pops in late. */
-export function loadSprites(): void { for (const id of Object.keys(ART)) sheet(id); }
+export function loadSprites(): void { for (const id of [...Object.keys(ART), ...Object.keys(PHOTOS)]) sheet(id); }
 
 const quad = new PlaneGeometry(1, 1);
 
@@ -93,7 +67,7 @@ export class Sprite {
       unit, `face` runs from 1 (right) through 0 (edge-on) to -1 (left) and
       `tilt` raises its nose. */
   place(id: string, frame: number, x: number, y: number, z: number, size: number, face: number, tilt: number, stretch = 1): void {
-    const a = ART[id]!, s = sheet(id), m = this.mesh;
+    const a = pictureOf(id), s = sheet(id), m = this.mesh;
     this.u.uMap.value = s.texture;
     this.u.uSheet.value.set(a.w, a.h, frame, a.n);
     const turn = face < 0 ? -tilt : tilt, sx = size * stretch * face, sy = size / Math.sqrt(stretch);
@@ -127,7 +101,7 @@ export class Ribbon {
 
   /** `curve` gives the point and unit direction at a distance, in the picture's units, along the curve. */
   place(id: string, z: number, curve: (d: number) => { x: number; y: number; dx: number; dy: number }): void {
-    const a = ART[id]!, s = sheet(id), w = a.w / a.ppl, top = a.y + a.h / a.ppl / 2, low = a.y - a.h / a.ppl / 2;
+    const a = pictureOf(id), s = sheet(id), w = a.w / a.ppl, top = a.y + a.h / a.ppl / 2, low = a.y - a.h / a.ppl / 2;
     this.u.uMap.value = s.texture; this.u.uSheet.value.set(a.w, a.h, 0, 1);
     for (let i = 0; i <= this.segments; i++) {
       const p = curve(a.x + (i / this.segments - 0.5) * w);
@@ -147,7 +121,7 @@ const shapes = new Map<string, HTMLCanvasElement>();
 function darkShape(id: string): HTMLCanvasElement {
   let c = shapes.get(id);
   if (!c) {
-    const { image } = sheet(id), a = ART[id]!;
+    const { image } = sheet(id), a = pictureOf(id);
     c = document.createElement("canvas");
     c.width = a.w; c.height = a.h;
     const x = c.getContext("2d")!;
@@ -161,23 +135,36 @@ function darkShape(id: string): HTMLCanvasElement {
 /** Draws a frame of any picture centred on (0, 0), as large as fits in maxW x maxH.
     `top` keeps only that share of its height, from the top down. */
 export function drawPicture(ctx: CanvasRenderingContext2D, id: string, frame: number, maxW: number, maxH: number, pixelScale: number, dark = false, top = 1): void {
-  const a: Art = ART[id]!, s = sheet(id), h = Math.round(a.h * top);
+  const a = pictureOf(id), s = sheet(id), h = Math.round(a.h * top);
   if (!s.ready) return;
   const k = Math.min(maxW / a.w, maxH / h);
-  ctx.imageSmoothingEnabled = k * pixelScale < 2;      // big pixels stay sharp, small pictures stay clean
+  ctx.imageSmoothingEnabled = !!a.webp || k * pixelScale < 2;      // big pixels stay sharp, small pictures stay clean
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(dark ? darkShape(id) : s.image, frame * a.w, 0, a.w, h, -a.w * k / 2, -h * k / 2, a.w * k, h * k);
   ctx.imageSmoothingEnabled = true;
 }
 
-/** The same for a creature, at `phase` of its swim. */
+/** A creature, at `phase` of its swim. A fish swings its tail toward you and away, so in a
+    photo from the side its back half draws together and spreads again, a slice at a time. */
 export function drawSprite(ctx: CanvasRenderingContext2D, species: AnySpecies, phase: number, maxW: number, maxH: number, puff: number, pixelScale: number, dark: boolean): void {
-  const id = pictureFor(species, true, puff);
-  drawPicture(ctx, id, dark ? 0 : frameAt(phase, ART[id]!.n), maxW, maxH, pixelScale, dark);
-}
-
-/** Eases a turn from one facing to the other without ever going invisible. */
-export function turnToward(face: number, want: number, k: number): number {
-  const f = face + (want - face) * clamp(k, 0, 1);
-  return Math.abs(f) < 0.12 ? (want < 0 ? -0.12 : 0.12) : f;
+  const id = pictureFor(species, true, puff), style = styleOf(species, id), a = pictureOf(id), s = sheet(id);
+  if (dark || !(style === "fish" || style === "shark" || style === "long")) {
+    ctx.save();
+    if (!dark && style !== "still") { const q = Math.sin(phase) * (style === "jelly" || style === "squid" ? 0.05 : 0.025); ctx.scale(1 - q, 1 + q); }
+    drawPicture(ctx, id, 0, maxW, maxH, pixelScale, dark);
+    ctx.restore();
+    return;
+  }
+  if (!s.ready) return;
+  const k = Math.min(maxW / a.w, maxH / a.h), W = a.w * k, H = a.h * k, n = maxW > 120 ? 28 : 14, still = 0.45;      // the front stays as it is
+  ctx.imageSmoothingQuality = "high";
+  let x = W / 2 - W * still;
+  ctx.drawImage(s.image, a.w * (1 - still), 0, a.w * still, a.h, x, -H / 2, W * still, H);
+  const step = (1 - still) / n;
+  for (let i = 0; i < n; i++) {
+    const d = (i + 0.5) / n, swing = Math.cos(phase - d * 2.6) * d * 0.75, w = W * step * Math.cos(swing), sx = a.w * (1 - still - step * (i + 1));
+    x -= w;
+    // Each slice reaches a little under the last one, so no seam shows.
+    ctx.drawImage(s.image, sx, 0, a.w * step + 1, a.h, x, -H / 2 + Math.sin(phase - d * 2.6) * d * d * H * 0.03, w * (1 + 1 / (a.w * step)), H);
+  }
 }

@@ -401,8 +401,8 @@ export const SPECIES: Species[] = [
   // junk species instead. This field is kept only because Species requires one; it
   // reads as "what it'd be at the Dock" (JUNK_BITE_POWER.dock computes to the same
   // 0.98), but editing it does not change junk's real-world bite odds anywhere.
-  { id:"boot", name:"Old Boot", shape:"boot", rarity:8,
-    weight:[0.6, 1.8], ptsPerKg:0, length:58, color:"#6b5a4a", accent:"#3b2f24", speed:12,
+  { id:"boot", name:"Old Sneaker", shape:"boot", rarity:8,
+    weight:[0.6, 1.8], ptsPerKg:0, length:58, color:"#c8322e", accent:"#f4ead6", speed:12,
     depth:[520, 690], range:[0.20, 0.85], bitePower:0.98,
     zoneWidth:0.48, zoneSpeed:0.050, pull:2.20, grip:0.30, lungeEvery:999,
     trait:"none", tier:"Easy", junk:true, location:"dock", points:0 },
@@ -514,7 +514,7 @@ for (const sp of [...SPECIES, ...BOSSES]) {
 
 // Junk's effective bite chance (fix-junk-bite-rate) — computed once per
 // location, right after SPECIES, same "derive once at module load" pattern
-// as the points loop above. A flat bitePower on boot/can (see their own
+// as the points loop above. A flat bitePower on boot (the sneaker)/can (see their own
 // bitePower:0.98 field below) reads as "barely easier than the easiest
 // real fish" at the Dock, where it was implicitly tuned, but as an
 // overwhelming structural advantage at Reef/Channel, whose real rosters
@@ -583,7 +583,7 @@ export const JUNK_BITE_POWER: Record<Location, number> = (() => {
 // the same "derive once from the roster" pattern; see pickSpecies()
 // (spawn.ts) for the one read site.
 export const JUNK_SPAWN_CHANCE: Record<Location, number> = (() => {
-  const junkPull = SPECIES.find(s => s.junk)!.pull; // boot and can share the same pull
+  const junkPull = SPECIES.find(s => s.junk)!.pull; // sneaker and can share the same pull
   const ratio = (loc: Location) => locationRarityWeightedAvg(loc, "pull") / junkPull;
   const dockRatio = ratio("dock");
   const out = {} as Record<Location, number>;
@@ -1073,7 +1073,7 @@ export const SPARKLE_RISE_MIN = 20;       // px/sec upward drift, slow end
 export const SPARKLE_RISE_MAX = 55;       // px/sec upward drift, fast end
 export const SPARKLE_DRIFT = 30;          // px/sec sideways wander
 
-export const JUNK_SPLASH_COUNT = 5;       // a boot or a can barely disturbs the water...
+export const JUNK_SPLASH_COUNT = 5;       // a sneaker or a can barely disturbs the water...
 export const JUNK_SPLASH_POWER = 55;      // ...compared to CONFIG's real-catch numbers above
 
 /* ------------------------- ANGLER IDLE ANIMATION -------------------------- */

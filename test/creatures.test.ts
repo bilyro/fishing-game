@@ -2,32 +2,45 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { BOSSES, PHANTOM, SPECIES, ROD_COSMETICS, BAITS } from "../src/config";
-import { LAKE_PICTURES, MAN_PICTURES, PET_PICTURES, PROP_PICTURES, RODS, TACKLE_PICTURES } from "../src/outfits";
+import { MAN_PICTURES, PET_PICTURES, PROP_PICTURES, RODS, TACKLE_PICTURES } from "../src/outfits";
 import { ART } from "../src/three/art-data";
-import { frameAt, pictureFor, puffScale, turnToward } from "../src/three/sprites";
-
-const sizes = (id: string) => {
-  const b = Buffer.from(ART[id]!.png, "base64");
-  assert.equal(b.toString("latin1", 1, 4), "PNG");
-  return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
-};
+import { PHOTOS } from "../src/three/photo-data";
+import { DESIGNS } from "../src/three/designs";
+import { Parts } from "../src/three/fishkit";
+import { SHADOWS, pictureFor, puffScale } from "../src/three/looks";
+import { frameAt } from "../src/three/sprites";
 
 for (const s of [...SPECIES, ...BOSSES]) {
-  test(`${s.id} has its own picture`, () => {
+  test(`${s.id} has its own model and photo`, () => {
     assert.equal(pictureFor(s, true), s.id);
-    const a = ART[s.id]!, png = sizes(s.id);
-    assert.equal(a.n, 8);
-    assert.deepEqual(png, { w: a.w * a.n, h: a.h });
+    assert.ok(DESIGNS[s.id]);
+    const p = PHOTOS[s.id]!, b = Buffer.from(p.webp, "base64");
+    assert.equal(b.toString("latin1", 0, 4) + b.toString("latin1", 8, 12), "RIFFWEBP");
+    assert.equal(p.n, 1);
     // About one unit long, so `length` in SPECIES still sets its size in the lake.
-    const longest = Math.max(a.w, a.h) / a.ppl;
-    assert.ok(longest > 0.8 && longest < 1.6, "size " + longest);
-    assert.ok(Math.hypot(a.x, a.y) < 0.35, "off centre");
+    const longest = Math.max(p.w, p.h) / p.ppl;
+    assert.ok(longest > 0.7 && longest < 1.6, "size " + longest);
+    assert.ok(Math.hypot(p.x, p.y) < 0.35, "off centre");
   });
 }
 
-test("every picture in art/ belongs to something", () => {
-  const known = new Set([...[...SPECIES, ...BOSSES].map((s) => s.id), "trophy_board", ...BOSSES.map((b) => "trophy_" + b.id), "puffer_big", "shadow", "shadow_big", "chest", "chest_open", "seat", ...MAN_PICTURES, ...TACKLE_PICTURES, ...PET_PICTURES, ...PROP_PICTURES, ...LAKE_PICTURES]);
-  assert.deepEqual(Object.keys(ART).filter((id) => !known.has(id)), []);
+test("every picture and design belongs to something", () => {
+  const things = new Set(["trophy_board", "chest", "chest_open", "seat", ...MAN_PICTURES, ...TACKLE_PICTURES, ...PET_PICTURES, ...PROP_PICTURES]);
+  assert.deepEqual(Object.keys(ART).filter((id) => !things.has(id)), []);
+  const animals = new Set([...[...SPECIES, ...BOSSES].map((s) => s.id), "puffer_big"]);
+  assert.deepEqual(Object.keys(PHOTOS).filter((id) => !animals.has(id) && !BOSSES.some((b) => id === "trophy_" + b.id)), []);
+  assert.deepEqual(Object.keys(DESIGNS).filter((id) => !animals.has(id) && !SHADOWS.includes(id)), []);
+  for (const id of [...SHADOWS, "puffer_big"]) assert.ok(DESIGNS[id], id);
+  for (const b of BOSSES) assert.ok(PHOTOS["trophy_" + b.id], b.id);
+});
+
+test("every design can be built", () => {
+  for (const [id, d] of Object.entries(DESIGNS)) {
+    const p = new Parts(); d.parts?.(p);
+    assert.ok(d.body.length || p.idx.length, id + " is empty");
+    for (const v of [...p.pos, ...p.nor, ...p.sway, ...d.body.flat()]) if (!Number.isFinite(v)) assert.fail(id + " has a broken number");
+    assert.ok(p.pos.length / 3 < 40000, id + " is too heavy: " + p.pos.length / 3);
+  }
 });
 
 test("hidden creatures give nothing away", () => {
@@ -35,12 +48,11 @@ test("hidden creatures give nothing away", () => {
   // Fish of one place with the same shadow: never a shape only one of them has.
   for (const s of SPECIES) {
     const shape = pictureFor(s, false, 1);
-    if (/^shadow(_big)?$/.test(shape)) continue;
+    assert.ok(SHADOWS.includes(shape), s.id);
+    if (shape === "shadow") continue;
     assert.ok(!s.junk && SPECIES.filter((o) => o.location === s.location && pictureFor(o, false) === shape).length > 1, s.id);
   }
-  for (const s of [...SPECIES.filter((x) => x.junk), PHANTOM]) assert.match(pictureFor(s, false), /^shadow(_big)?$/);
-  const a = ART.shadow!, b = ART.shadow_big!;
-  assert.ok(Math.abs(a.w / a.ppl / (b.w / b.ppl) - 1) < 0.05 && Math.abs(a.h / a.ppl / (b.h / b.ppl) - 1) < 0.08);
+  for (const s of [...SPECIES.filter((x) => x.junk), PHANTOM]) assert.equal(pictureFor(s, false), "shadow");
 });
 
 test("only a pufferfish switches picture when it swells", () => {
@@ -55,11 +67,6 @@ test("frames loop for any phase", () => {
   }
 });
 
-test("turning round finishes and never goes invisible", () => {
-  let f = 1;
-  for (let i = 0; i < 120; i++) { f = turnToward(f, -1, 0.11); assert.ok(Math.abs(f) >= 0.12); }
-  assert.ok(f < -0.98);
-});
 
 test("3D code never draws from the seeded game RNG", () => {
   for (const f of fs.readdirSync("src/three")) {
