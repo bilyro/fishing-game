@@ -29,5 +29,6 @@ jobs:
       - name: Run the tests
         run: npm test
       # The built game is committed, and the web page and the phone apps use it.
+      # index.html is left out: every build gives it a new version number.
       - name: Built game matches the source
-        run: git diff --exit-code --stat -- js/game.js index.html || { echo "::error::js/game.js is out of date. Run 'npm run build' and commit it."; exit 1; }
+        run: git diff --exit-code --stat -- js/game.js || { echo "::error::js/game.js is out of date. Run 'npm run build' and commit it."; exit 1; }
