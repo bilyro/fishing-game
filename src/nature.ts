@@ -1,11 +1,12 @@
 /* ------------------------------- NATURE ----------------------------------
    The lake itself: water at the dock all the time, birds by day, crickets
-   and an owl at night, thunder a long way off in a storm. All very quiet.
+   and an owl at night, thunder a long way off in a storm. No crickets or
+   thunder over the snow. All very quiet.
    The rain is a loop of its own, see voices.ts.                             */
 
 import { noise, tone } from "./voices";
 
-export interface Sky { night: boolean; storm: number; }
+export interface Sky { night: boolean; storm: number; cold?: boolean; }
 
 export function createNature(c: BaseAudioContext, out: AudioNode, rand: () => number = Math.random) {
   const between = (a: number, b: number): number => a + rand() * (b - a);
@@ -34,9 +35,9 @@ export function createNature(c: BaseAudioContext, out: AudioNode, rand: () => nu
   const events = [
     { play: lap, gap: [2, 3.8], first: 0.2, on: () => true },
     { play: bird, gap: [8, 18], first: 3, on: (s: Sky) => !s.night && s.storm < 0.3 },
-    { play: cricket, gap: [0.8, 1.5], first: 1, on: (s: Sky) => s.night && s.storm < 0.3 },
+    { play: cricket, gap: [0.8, 1.5], first: 1, on: (s: Sky) => s.night && s.storm < 0.3 && !s.cold },
     { play: owl, gap: [18, 35], first: 6, on: (s: Sky) => s.night && s.storm < 0.3 },
-    { play: thunder, gap: [18, 35], first: 7, on: (s: Sky) => s.storm > 0.6 }
+    { play: thunder, gap: [18, 35], first: 7, on: (s: Sky) => s.storm > 0.6 && !s.cold }
   ].map((e) => ({ ...e, next: e.first }));
 
   return {

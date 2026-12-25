@@ -1,7 +1,8 @@
 import { HATS, COATS } from "./outfits";
 import {
   CONFIG, BAITS, blankStats,
-  SEASON_SPRING_TINT, SEASON_SUMMER_TINT, SEASON_AUTUMN_TINT, SEASON_WINTER_TINT
+  SEASON_SPRING_TINT, SEASON_SUMMER_TINT, SEASON_AUTUMN_TINT, SEASON_WINTER_TINT,
+  LOCATIONS
 } from "./config";
 import { initSeed, rand, mixHex } from "./util";
 import type { GameState, Phase, HudScale, SeasonName, Location, LogTab } from "./types";
@@ -47,7 +48,7 @@ export const state: GameState = {
   heaviestName: "",
   coins: 0,
   upgrades: {},
-  unlocks: { reef: false, channel: false },   // one-time shop unlocks — The Reef, the Deep Channel
+  unlocks: { reef: false, channel: false, ice: false },   // the places paid for
   baitId: BAITS[0]!.id,          // Tackle Box pick, session-only — starts neutral
   earned: 0,                     // coins banked by the round just finished
   shopTab: "gear",
@@ -141,23 +142,22 @@ export const dayFrac = (): number => {
 export const isNight = (): boolean => { const t = dayFrac(); return t > 0.55 && t < 0.95; };
 
 // The three fishing locations, in title-screen toggle order — add-location-tiers.
-// Dock is always unlocked; Reef/Channel require the matching one-time shop
+// Dock is always unlocked; the others require the matching one-time shop
 // purchase (state.unlocks). Species themselves are strictly partitioned across
 // these three by pickSpecies() (spawn.ts), so which one is selected controls
 // what can turn up, not just an optional bonus layered on top.
-const LOCATION_ORDER: Location[] = ["dock", "reef", "channel"];
 export const isLocationUnlocked = (loc: Location): boolean =>
-  loc === "dock" || (loc === "reef" ? state.unlocks.reef : state.unlocks.channel);
+  loc === "dock" || state.unlocks[loc];
 
 // Cycles the title-screen location toggle through only the locations the
-// player has actually bought — Dock is always reachable; Reef/Channel need
+// player has actually bought — Dock is always reachable; the others need
 // their unlock. Wraps around; returns the current location unchanged if
 // nothing else is unlocked yet (a harmless no-op click).
 export function nextLocation(): Location {
-  let i = LOCATION_ORDER.indexOf(state.location);
-  for (let k = 0; k < LOCATION_ORDER.length; k++) {
-    i = (i + 1) % LOCATION_ORDER.length;
-    if (isLocationUnlocked(LOCATION_ORDER[i]!)) return LOCATION_ORDER[i]!;
+  let i = LOCATIONS.indexOf(state.location);
+  for (let k = 0; k < LOCATIONS.length; k++) {
+    i = (i + 1) % LOCATIONS.length;
+    if (isLocationUnlocked(LOCATIONS[i]!)) return LOCATIONS[i]!;
   }
   return state.location;
 }

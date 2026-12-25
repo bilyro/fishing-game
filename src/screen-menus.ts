@@ -45,9 +45,9 @@ export function tabs<T extends string>(list: readonly [T, string][], on: T, pick
 
 /* --------------------------------- TITLE --------------------------------- */
 
-export const PLACE_NAMES: Record<Location, string> = { dock: "The Dock", reef: "The Reef", channel: "Deep Channel" };
+export const PLACE_NAMES: Record<Location, string> = { dock: "The Dock", reef: "The Reef", channel: "Deep Channel", ice: "Frozen Lake" };
 /** The title's buttons have less room. */
-const SHORT: Record<Location, string> = { dock: "The Dock", reef: "The Reef", channel: "Channel" };
+const SHORT: Record<Location, string> = { dock: "The Dock", reef: "The Reef", channel: "Channel", ice: "Ice Lake" };
 const TIMES = { auto: ["clock", "Changing"], day: ["sun", "Day"], night: ["moon", "Night"] } as const;
 const NEXT_TIME = { auto: "day", day: "night", night: "auto" } as const;
 

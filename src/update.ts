@@ -25,7 +25,8 @@ import {
   SHAKE_LUNGE_MAG, SHAKE_DECAY,
   ROD_BEND_BASE, ROD_BEND_EASE,
   CATCH_SPLASH_MIN_MULT, CATCH_SPLASH_MAX_MULT, SPARKLE_COUNT,
-  JUNK_SPLASH_COUNT, JUNK_SPLASH_POWER
+  JUNK_SPLASH_COUNT, JUNK_SPLASH_POWER,
+  PLACE_COSTS
 } from "./config";
 import { bossDepth, bossFightX, bossLeaving, bossOnLine, bossRoam, claimBoss, isBoss, rollBoss, tickBoss, tickBossFight } from "./bosses";
 import { planRuns, runBend, runPace, tickRun } from "./runs";
@@ -46,7 +47,7 @@ import { checkAchievements, checkSessionChallenges, speciesStat } from "./achiev
 import { input, consumePress, consumeRelease, letGo } from "./input";
 import { spawnFish, spawnPhantom, stockLake, addSplash, addBubbles, addPopup, addRipple, addSparkle } from "./spawn";
 import { rand, clamp, lerp, rng } from "./util";
-import type { AnySpecies, Fish, RoamingFish, Reel, Species, Mood } from "./types";
+import type { Unlocks, AnySpecies, Fish, RoamingFish, Reel, Species, Mood } from "./types";
 
 /* ------------------------------- UPDATE --------------------------------- */
 
@@ -211,19 +212,11 @@ export function wear(kind: "hat" | "coat", o: Outfit): boolean {
   return true;
 }
 
-export function buyReef(): boolean {
-  if (state.unlocks.reef || state.coins < CONFIG.REEF_COST) { sfxWhiff(); return false; }
-  state.coins -= CONFIG.REEF_COST;
-  state.unlocks.reef = true;
-  persist();
-  sfxBuy();
-  return true;
-}
-
-export function buyChannel(): boolean {
-  if (state.unlocks.channel || state.coins < CONFIG.CHANNEL_COST) { sfxWhiff(); return false; }
-  state.coins -= CONFIG.CHANNEL_COST;
-  state.unlocks.channel = true;
+/** Opens a place for good. */
+export function buyPlace(id: keyof Unlocks): boolean {
+  if (state.unlocks[id] || state.coins < PLACE_COSTS[id]) { sfxWhiff(); return false; }
+  state.coins -= PLACE_COSTS[id];
+  state.unlocks[id] = true;
   persist();
   sfxBuy();
   return true;
@@ -590,9 +583,9 @@ function updateFish(dt: number): void {
 
       let tx = f.wanderX, ty = f.wanderY;
 
-      // Sardines shoal: pull gently toward same-species neighbours, but keep a
+      // Sardines and smelt shoal: pull gently toward same-species neighbours, but keep a
       // personal-space push so they never stack into one blob.
-      if (s.id === "sardine") {
+      if (s.id === "sardine" || s.id === "frost_smelt") {
         let cx = 0, cy = 0, n = 0, sx = 0, sy = 0;
         for (const o of state.fish) {
           if (o === f || o.species.id !== s.id || o.mood !== "roam") continue;

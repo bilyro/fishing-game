@@ -11,7 +11,7 @@ import { initSeed } from "../src/util";
 import { odds } from "./bot";
 import type { Location } from "../src/types";
 
-const PLACES: Location[] = ["dock", "reef", "channel"];
+const PLACES: Location[] = ["dock", "reef", "channel", "ice"];
 const boss = () => state.fish.find((f) => (BOSS_IDS as readonly string[]).includes(f.species.id));
 const run = (seconds: number) => { for (let i = 0; i < seconds * 60; i++) update(1 / 60); };
 

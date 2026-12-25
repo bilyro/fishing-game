@@ -1,7 +1,7 @@
 import { ctx } from "./render-scene";
 import { C, at, cover, box, panel, card, icon, label, row, pill, word, sign, button, goButton, tappable, creature, meter } from "./ui";
 import { onSheet, coinPill, PLACE_NAMES } from "./screen-menus";
-import { speciesById, CONFIG, COIN_FLY_DURATION, SKILLS, SPECIES, UPGRADES, fmtKg } from "./config";
+import { speciesById, LOCATIONS, PLACE_COSTS, COIN_FLY_DURATION, SKILLS, SPECIES, UPGRADES, fmtKg } from "./config";
 import { state, setPhase, isLocationUnlocked, openLog } from "./state";
 import { startRound } from "./update";
 import { medal, MEDAL_COLORS, MEDAL_NAMES } from "./medals";
@@ -18,7 +18,8 @@ const fishAt = (loc: Location): Species[] => SPECIES.filter((s) => !s.junk && s.
 /** The shop page with something you can pay for, or the one last open. */
 export function affordableTab(): GameState["shopTab"] {
   const can = (cost: number | null): boolean => cost !== null && cost <= state.coins;
-  if ((!state.unlocks.reef && can(CONFIG.REEF_COST)) || (state.unlocks.reef && !state.unlocks.channel && can(CONFIG.CHANNEL_COST))) return "places";
+  const next = LOCATIONS.find((l) => !isLocationUnlocked(l));
+  if (next && can(PLACE_COSTS[next])) return "places";
   if (UPGRADES.some((u) => can(upgradeCost(u.id)))) return "gear";
   return SKILLS.some((s) => can(skillCost(s.id))) ? "skills" : state.shopTab;
 }
@@ -56,15 +57,14 @@ function nextWant(): Want {
     from: clamp(before / cost, 0, 1), to: clamp(state.coins / cost, 0, 1), end: Math.min(state.coins, cost) + " / " + cost
   });
   const shop = (tab: "places" | "gear") => (): void => { state.shopTab = tab; setPhase("shop"); };
-  const place = ([["reef", CONFIG.REEF_COST], ["channel", CONFIG.CHANNEL_COST]] as [Location, number][])
-    .find(([id]) => !isLocationUnlocked(id));
+  const place = LOCATIONS.find((l) => !isLocationUnlocked(l));
   const forPlace = (): Want => {
-    const [id, cost] = place!, name = nameOf(id);
+    const id = place!, cost = PLACE_COSTS[id], name = nameOf(id);
     return state.coins >= cost
       ? coins(cost, "You can open " + name + " now", "Tap here to go to the shop", fishAt(id).slice(0, 3), shop("places"))
       : coins(cost, cost - state.coins + " more coins for " + name, "New fish live there", fishAt(id).slice(0, 3), shop("places"));
   };
-  if (place && state.coins >= place[1] / 2) return forPlace();
+  if (place && state.coins >= PLACE_COSTS[place] / 2) return forPlace();
 
   const here = fishAt(state.location), have = (s: Species): boolean => !!state.stats.species[s.id]?.count;
   const missing = here.filter((s) => !have(s));

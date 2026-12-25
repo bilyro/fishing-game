@@ -27,7 +27,7 @@ test("a place prepared in steps is the same place, and hidden until it is visite
     d.group.traverse((o) => { if (o instanceof Mesh) out.push([...o.geometry.getAttribute("position").array, ...o.geometry.getAttribute("color").array]); });
     return out;
   };
-  for (const loc of ["dock", "reef", "channel"] as const) {
+  for (const loc of ["dock", "reef", "channel", "ice"] as const) {
     const at = new Decor(), ahead = new Decor(), early = new Decor();
     at.show(loc);
     while (ahead.prepare(loc)) { /* one part at a time */ }

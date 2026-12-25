@@ -15,10 +15,12 @@ import { WATER_GLSL, glowMaterial, shared } from "./materials";
 
 /* -------------------------------- WORLD ----------------------------------
    Sky, sun and moon, clouds, the far shore, the water surface, the murky backdrop
-   behind the lake, light shafts, rain and the lights.                      */
+   behind the lake, light shafts, rain, snow, northern lights
+   and the lights.                      */
 
 export const FRONT_Z = 90;             // where the lake is cut open toward the viewer
 const BACK_Z = -4200;
+const SNOW_TOP = 700, SNOW_CALM = 330, SNOW_STORM = 1500;     // where snow starts, and how many flakes
 
 /** A ground-hugging grid that widens with distance, so it always fills the view. */
 export function trapezoid(cols: number, rows: number, front: number, back: number, y: (x: number, z: number) => number): number[] {
@@ -54,6 +56,8 @@ export class World {
   private rain: ShaderMaterial;
   private stars: ShaderMaterial;
   private rainMesh: LineSegments;
+  private snow: ShaderMaterial;
+  private snowMesh: Points;
   private starMesh: Points;
   private shaftGroup = new Group();
   private body: Mesh;
@@ -71,14 +75,26 @@ export class World {
     // Sky: one full-screen gradient behind everything.
     this.sky = new ShaderMaterial({
       depthTest: false, depthWrite: false,
-      uniforms: { ...shared, uTop: { value: new Color() }, uMid: { value: new Color() }, uBot: { value: new Color() } },
+      uniforms: { ...shared, uTop: { value: new Color() }, uMid: { value: new Color() }, uBot: { value: new Color() }, uAurora: { value: 0 } },
       vertexShader: "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }",
       fragmentShader: `${WATER_GLSL}
-        uniform vec3 uTop, uMid, uBot;
+        uniform vec3 uTop, uMid, uBot; uniform float uTime, uAurora;
         void main() {
           float vy = ((uView.z - gl_FragCoord.y * uView.w) - uView.x) / uView.y;
           float t = clamp(vy / 165.0, 0.0, 1.0);
           gl_FragColor = vec4(t < 0.55 ? mix(uTop, uMid, t / 0.55) : mix(uMid, uBot, (t - 0.55) / 0.45), 1.0);
+          // Northern lights: three curtains, bright along the hem, green fading up to violet.
+          if (uAurora > 0.0) {
+            float X = gl_FragCoord.x * uView.w / uView.y / 1000.0; vec3 glow = vec3(0.0);
+            for (int i = 0; i < 3; i++) {
+              float f = float(i), hem = 118.0 - f * 44.0 + 30.0 * sin(X * (3.1 + f) + f * 2.1 + uTime * 0.12) + 13.0 * sin(X * 8.3 + f * 4.0 - uTime * 0.2);
+              float d = hem - vy, tall = 85.0 + 30.0 * sin(X * 5.0 + f);
+              float ray = 0.62 + 0.38 * sin(X * 95.0 + 5.0 * sin(X * 11.0 + f) + uTime * 0.5) * sin(X * 37.0 + f * 3.0);
+              float a = d > 0.0 ? exp(-d / tall * 2.2) : exp(d / 5.0);
+              glow += mix(vec3(0.10, 0.95, 0.50), vec3(0.42, 0.20, 0.95), clamp(d / tall, 0.0, 1.0)) * a * ray * (0.55 + 0.45 * sin(X * 2.3 + f * 1.9)) * (0.75 - f * 0.17);
+            }
+            gl_FragColor.rgb += glow * uAurora;
+          }
           #include <colorspace_fragment>
         }`
     });
@@ -184,7 +200,24 @@ export class World {
     this.rainMesh = new LineSegments(rg, this.rain);
     this.rainMesh.renderOrder = 20;
 
-    this.group.add(sky, murk, this.starMesh, this.halo, this.body, surface, this.shaftGroup, this.rainMesh);
+    this.snow = new ShaderMaterial({
+      transparent: true, depthWrite: false,
+      uniforms: { uTime: shared.uTime, uSize: { value: 1 }, uWind: { value: 0 } },
+      vertexShader: `uniform float uTime, uSize, uWind; attribute float aSeed; varying float vA;
+        void main() { vec3 p = position; float d = mod(uTime * (26.0 + 30.0 * aSeed) + p.y, ${SNOW_TOP}.0);
+          p.y = ${SNOW_TOP}.0 - d; p.x += sin(uTime * 0.8 + aSeed * 40.0) * 26.0 - d * (0.18 + 0.7 * uWind) + 60.0 + 260.0 * uWind;
+          vA = p.y < 4.0 ? 0.0 : 0.9;
+          gl_PointSize = uSize * (3.0 + 4.5 * aSeed); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
+      fragmentShader: "varying float vA; void main() { float r = length(gl_PointCoord - 0.5); if (r > 0.5) discard; gl_FragColor = vec4(1.0, 1.0, 1.0, vA * smoothstep(0.5, 0.25, r)); }"
+    });
+    const flakePos: number[] = [], flakeSeed: number[] = [], fall = makeRandom(31);
+    for (let i = 0; i < SNOW_STORM; i++) { flakePos.push(fall(-1500, 1500), fall(0, SNOW_TOP), fall(-900, 100)); flakeSeed.push(fall()); }
+    const flakes = fromTriangles(flakePos);
+    flakes.setAttribute("aSeed", new BufferAttribute(new Float32Array(flakeSeed), 1));
+    this.snowMesh = new Points(flakes, this.snow);
+    this.snowMesh.renderOrder = 21;
+
+    this.group.add(sky, murk, this.starMesh, this.halo, this.body, surface, this.shaftGroup, this.rainMesh, this.snowMesh);
     this.group.traverse((o) => { o.frustumCulled = false; });
 
     this.sun.position.set(-420, 900, 520);
@@ -214,7 +247,8 @@ export class World {
     const u = this.sky.uniforms;
     u.uTop!.value.set(sky.top); u.uMid!.value.set(sky.mid); u.uBot!.value.set(sky.bottom);
     shared.uWaterTop.value.set(water.top); shared.uWaterMid.value.set(water.mid); shared.uWaterBot.value.set(water.bottom);
-    const night = 1 - dn, storm = state.rainAlpha;
+    const night = 1 - dn, storm = state.rainAlpha, ice = state.location === "ice";
+    u.uAurora!.value = ice ? 0.75 * clamp(1 - dn * 2.2, 0, 1) * (1 - storm * 0.8) : 0;
     shared.uCaustic.value = 0.38 * (1 - 0.8 * night) * (1 - 0.6 * storm) * (state.location === "channel" ? 0.25 : 1);
 
     const b = skyBody(), bz = -4500;
@@ -245,7 +279,10 @@ export class World {
     this.shafts.uniforms.uColor!.value.set(b.isSun ? "#bfe9ff" : "#7fa0e0");
     this.shafts.uniforms.uAlpha!.value = lerp(0.05, 0.20, dn) * (1 - storm * 0.7) * (state.location === "channel" ? 0.35 : 1);
     this.rain.uniforms.uAlpha!.value = 0.38 * storm;
-    this.rainMesh.visible = storm > 0.01;
+    this.rainMesh.visible = storm > 0.01 && !ice;
+    this.snowMesh.visible = ice;                        // on the Frozen Lake it always snows, and a storm brings more
+    this.snowMesh.geometry.setDrawRange(0, Math.round(lerp(SNOW_CALM, SNOW_STORM, storm)));
+    this.snow.uniforms.uSize!.value = pixelSize; this.snow.uniforms.uWind!.value = storm;
 
     this.horizon.update(state.location, new Color(sky.bottom), dn, state.time);
     // The channel's clouds hang dark and heavy.

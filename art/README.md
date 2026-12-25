@@ -26,7 +26,8 @@ playing never do.
 - `chest.ts` is the treasure chest, shut and open.
 - `props.ts` is what stands on the pier and boat: tackle box, bucket, lamp post,
   lit lantern and life ring (`PROP_PICTURES` in `src/outfits.ts`).
-- `trophy.ts` is the trophy board on the dock and the mounted pictures of the three giants.
+- `trophy.ts` is the trophy board on the dock and the mounted pictures of the four giants.
+- `icefish.ts` holds the helpers the Frozen Lake's fish share.
 - `puffer_big` is the pufferfish blown up.
 - `shadow.ts` is the plain shape of a hidden creature, and `lake.ts` the shapes for kinds
   that several species of one place share (`LAKE_PICTURES` in `src/outfits.ts`).

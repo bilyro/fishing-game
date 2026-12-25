@@ -22,7 +22,7 @@ const SIZE = 1.15;
 export const BACK = -150;            // how far behind the plane a creature may drift
 const FRONT = 30;
 const BEHIND_CATCH = -12;             // the nearest any other fish comes while one is on the line
-const FRONTAL = new Set(["crab", "seastar", "jelly", "boxjelly"])   // drawn from the front, so they never turn round;
+const FRONTAL = new Set(["crab", "ice_crab", "seastar", "jelly", "boxjelly"])   // drawn from the front, so they never turn round;
 const LEVEL = new Set(["crab", "jelly", "boot", "can"]);
 
 export const creatureLength = (s: AnySpecies, sizeT: number): number => s.length * (0.82 + 0.36 * sizeT) * SIZE;

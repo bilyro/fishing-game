@@ -19,7 +19,7 @@ export const audio: AudioState = { ctx: null, muted: false };
 /** Strain at which the line starts to creak. */
 const CREAK_FROM = 0.45;
 /** Semitones from C, so the cheers suit each place's tune. */
-const KEY = { dock: 0, reef: 2, channel: 0 } as const;
+const KEY = { dock: 0, reef: 2, channel: 0, ice: 7 } as const;
 
 let mixer: Mixer | null = null;
 let music: ReturnType<typeof createMusic>, nature: ReturnType<typeof createNature>;
@@ -54,7 +54,7 @@ function plan(): void {
   if (!c || c.state !== "running" || audio.muted || state.settings.muteMusic || document.hidden) return;
   const until = c.currentTime + 0.4;
   music.schedule(until, { place: state.location, night: isNight(), fight: state.phase === "reeling" });
-  nature.schedule(until, { night: isNight(), storm: state.rainAlpha });
+  nature.schedule(until, { night: isNight(), storm: state.rainAlpha, cold: state.location === "ice" });
 }
 
 let rain: Loop | null = null, creak: Loop | null = null;
@@ -92,7 +92,8 @@ export function updateAudio(): void {
   const live = soundOn && !held && !document.hidden && c.state === "running";
   const r = live && state.phase === "reeling" ? state.reel : null;
 
-  rain = keep(rain, live && musicOn && state.rainAlpha > 0.02 ? state.rainAlpha : null, rainLoop, mixer.nature);
+  const cold = state.location === "ice" ? 0.45 : 1;                 // snow falls softly: only the wind is left
+  rain = keep(rain, live && musicOn && state.rainAlpha > 0.02 ? state.rainAlpha * cold : null, rainLoop, mixer.nature);
   creak = keep(creak, r && r.strain > CREAK_FROM ? (r.strain - CREAK_FROM) / (1 - CREAK_FROM) : null, creakLoop, mixer.sfx);
   if (r && input.pressed && t >= clickAt) {
     SFX.click(c, mixer.sfx, t, r.progress * 8);

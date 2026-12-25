@@ -53,7 +53,7 @@ let open: Species | null = null;           // the fish whose own page is showing
 /** Back to all the fish. False when none was open. */
 export function closeFish(): boolean { const was = open !== null; open = null; return was; }
 
-const LIVES = { dock: "The Dock", reef: "The Reef", channel: "Deep Channel" } as const;
+const LIVES = { dock: "The Dock", reef: "The Reef", channel: "Deep Channel", ice: "Frozen Lake" } as const;
 
 /** One fish, large: where it lives, what it does and which sizes you have. */
 function drawOne(sp: Species): void {
@@ -142,18 +142,18 @@ function drawTank(): void {
 
 const PER_PAGE = 8;
 
-const PLACE = { dock: "THE DOCK", reef: "THE REEF", channel: "THE DEEP CHANNEL" } as const;
+const PLACE = { dock: "THE DOCK", reef: "THE REEF", channel: "THE DEEP CHANNEL", ice: "THE FROZEN LAKE" } as const;
 
-/** The three giants: dark shapes until landed. */
+/** The giants: dark shapes until landed. */
 function drawGiants(): void {
   BOSSES.forEach((b, i) => {
-    const x = 80 + i * 260, y = 128, kg = state.trophies[b.id];
-    if (kg) card(x, y, 252, 218); else box(x, y, 252, 218, "rgba(255,255,255,0.04)", 16, "rgba(255,255,255,0.08)");
-    label("GIANT OF " + PLACE[b.location], x + 126, y + 20, 11, kg ? C.gold : C.dim, "center");
-    creature(b, x + 126, y + 88, 224, 100, { shape: !kg, phase: state.time * 2 + i * 2 });
-    label(kg ? b.name : "? ? ?", x + 126, y + 164, 17, kg ? C.white : C.dim, "center", 230);
-    if (kg) row([sign("trophy", 18, C.gold), word(fmtKg(kg), 16, C.gold)], x + 126, y + 192, "center", 6);
-    else label("Not landed yet", x + 126, y + 192, 12.5, C.dim, "center");
+    const x = 80 + i * 195, y = 128, kg = state.trophies[b.id];
+    if (kg) card(x, y, 187, 218); else box(x, y, 187, 218, "rgba(255,255,255,0.04)", 16, "rgba(255,255,255,0.08)");
+    label(PLACE[b.location], x + 93, y + 20, 13, kg ? C.gold : C.dim, "center", 171);
+    creature(b, x + 93, y + 90, 171, 100, { shape: !kg, phase: state.time * 2 + i * 2 });
+    label(kg ? b.name : "? ? ?", x + 93, y + 164, 17, kg ? C.white : C.dim, "center", 171);
+    if (kg) row([sign("trophy", 18, C.gold), word(fmtKg(kg), 16, C.gold)], x + 93, y + 192, "center", 6);
+    else label("Not landed yet", x + 93, y + 192, 13, C.dim, "center");
   });
 }
 

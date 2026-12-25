@@ -75,6 +75,7 @@ export interface Config {
   GOALS_NEWS_SECONDS: number;
 
   CHANNEL_COST: number;
+  ICE_COST: number;
   REEF_COST: number;
 
   HIDE_FISH: boolean;
@@ -99,7 +100,9 @@ export type Tier = "Easy" | "Fair" | "Tricky" | "Tough" | "Brutal" | "Monstrous"
     here (matching SeasonName/Weather/HudScale/Tier's pattern above) instead
     of being independently inlined as the same literal union in state.ts,
     config.ts and render-scene.ts. */
-export type Location = "dock" | "reef" | "channel";
+export type Location = "dock" | "reef" | "channel" | "ice";
+/** The places that have been paid for; the Dock is free. */
+export type Unlocks = Record<Exclude<Location, "dock">, boolean>;
 
 export interface Species {
   id: string;
@@ -668,7 +671,7 @@ export interface GameState {
   heaviestName: string;
   coins: number;
   upgrades: Partial<Record<string, number>>;
-  unlocks: { reef: boolean; channel: boolean };
+  unlocks: Unlocks;
   /** Current Tackle Box pick (see Bait, above) — session-only, never saved,
       defaults to BAITS[0]'s (neutral) id. Set on the
       shop's Bait tab; read by currentBait(), gear.ts. */
@@ -729,7 +732,7 @@ export interface GameState {
   rodBend: number;
   /** Which fishing spot is selected — session-only, never saved, same pattern
       as baitId above. Defaults to "dock" (free, the starting location).
-      "reef" and "channel" require the matching state.unlocks flag to have
+      "reef", "channel" and "ice" require the matching state.unlocks flag to have
       been bought in the shop first — see nextLocation() below, which the
       title-screen button cycles through, skipping anything not
       yet unlocked. Read by pickSpecies() (spawn.ts) — species are now a
@@ -794,7 +797,7 @@ export interface SaveData {
   achieved: Partial<Record<string, boolean>>;
   sessions: number;
   lastPlayed: number;
-  unlocks: { reef: boolean; channel: boolean };
+  unlocks: Unlocks;
   /** Persisted accessibility preferences — see GameState.settings above and
       the Settings interface for what each field does. Defensively validated,
       field by field, in loadSave() (storage.ts) the same way every other

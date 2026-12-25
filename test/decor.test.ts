@@ -6,7 +6,7 @@ import { Decor } from "../src/three/decor";
 import { BACK } from "../src/three/creatures";
 import { BED_Y } from "../src/three/projection";
 
-for (const loc of ["dock", "reef", "channel"] as const) {
+for (const loc of ["dock", "reef", "channel", "ice"] as const) {
   test(`${loc}: nothing tall stands in front of a swimming creature`, () => {
     const d = new Decor(), v = new Vector3();
     d.show(loc);

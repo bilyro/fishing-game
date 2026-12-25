@@ -62,7 +62,7 @@ test("messages wait for the fight and the result to be over", () => {
 });
 
 test("the shop opens on something you can pay for", () => {
-  state.unlocks = { reef: false, channel: false }; state.upgrades = {}; state.skills = {};
+  state.unlocks = { reef: false, channel: false, ice: false }; state.upgrades = {}; state.skills = {};
   state.coins = CONFIG.REEF_COST; assert.equal(affordableTab(), "places");
   state.coins = 520; assert.equal(affordableTab(), "gear");
   state.coins = 320; assert.equal(affordableTab(), "skills");

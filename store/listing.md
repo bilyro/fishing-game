@@ -33,15 +33,15 @@ WATCH FOR THEIR TRICKS
 • Crabs grip a rock, stingrays stick to the sand, and squid hide in a cloud of ink.
 
 MEET THE GIANTS
-Now and then, something huge swims in. Old Whiskers lives at the Dock, Big Bruno at the Reef, and The Sea Serpent in the Deep Channel. Each one puts up a long fight in three parts. Land it to win a big coin prize and a place on your trophy board.
+Now and then, something huge swims in. Old Whiskers lives at the Dock, Big Bruno at the Reef, The Sea Serpent in the Deep Channel, and Old Frostback in the Frozen Lake. Each one puts up a long fight in three parts. Land it to win a big coin prize and a place on your trophy board.
 
 LOOK FOR EXTRA COINS
 • Treasure chests: some rounds, a chest sinks to the lake bed. Lower your bait onto it and pick one of three. Every chest has coins inside.
 • Wanted fish: each round names one fish that pays a bonus if you land it.
 • Daily goal: a small new goal every day. Miss a day and you lose nothing.
 
-THREE PLACES TO FISH
-Start on the wooden dock by the mountains. Then open the Reef, with its palm islands and bamboo pier, and the Deep Channel, where you fish from a boat near the lighthouse. Each place has its own music and its own creatures, more than 30 in all. Fish by day or by night, in calm weather or in a storm.
+FOUR PLACES TO FISH
+Start on the wooden dock by the mountains. Then open the Reef, with its palm islands and bamboo pier, the Deep Channel, where you fish from a boat near the lighthouse, and the Frozen Lake, with snowy woods, a cozy cabin and northern lights at night. Each place has its own music and its own creatures, 38 in all. Fish by day or by night, in calm weather or in a storm.
 
 MAKE IT YOURS
 • Spend your coins on better gear and new skills.

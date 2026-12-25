@@ -21,7 +21,7 @@ export function blankSave(): SaveData {
   for (const k of SKILLS) sk[k.id] = 0;
   return { version: SAVE_VERSION, best: 0, coins: 0, upgrades: up, skills: sk,
            heaviest: 0, heaviestName: "", stats: blankStats(), achieved: {},
-           sessions: 0, lastPlayed: 0, unlocks: { reef: false, channel: false },
+           sessions: 0, lastPlayed: 0, unlocks: { reef: false, channel: false, ice: false },
            settings: { colorblind: false, reduceShake: false, hudScale: 1, muteMusic: false, noVibration: false },
            rodCosmetic: ROD_COSMETICS[0]!.id,
            wardrobe: { owned: {}, hat: HATS[0]!.id, coat: COATS[0]!.id },
@@ -118,6 +118,7 @@ export async function loadSave(): Promise<SaveData> {
       const u = d.unlocks as Record<string, unknown>;
       if (u.channel) save.unlocks.channel = true;
       if (u.reef) save.unlocks.reef = true;
+      if (u.ice) save.unlocks.ice = true;
     }
     if (d.settings && typeof d.settings === "object") {
       const s = d.settings as Record<string, unknown>;

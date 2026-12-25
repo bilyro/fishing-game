@@ -1,5 +1,5 @@
 import { PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
-import { CONFIG } from "../config";
+import { CONFIG, LOCATIONS } from "../config";
 import { state } from "../state";
 import { clamp } from "../util";
 import type { SeasonInfo } from "../palette";
@@ -41,7 +41,7 @@ class Stage {
   private last = 0;
   private cssW = 1;
   private cssH = 1;
-  private ahead: Location[] = ["dock", "reef", "channel"];   // places still to be prepared
+  private ahead: Location[] = [...LOCATIONS];   // places still to be prepared
 
   constructor(readonly renderer: WebGLRenderer) {
     renderer.shadowMap.enabled = true;

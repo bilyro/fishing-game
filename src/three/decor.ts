@@ -18,7 +18,7 @@ type V3 = [number, number, number];
 const CLEAR = -165;
 
 const BED: Record<Location, [string, string]> = {
-  dock: ["#c2a878", "#8d8a63"], reef: ["#ead9ae", "#c9b58a"], channel: ["#4a5570", "#2d3548"]
+  dock: ["#c2a878", "#8d8a63"], reef: ["#ead9ae", "#c9b58a"], channel: ["#4a5570", "#2d3548"], ice: ["#c3dbe6", "#8fb2c6"]
 };
 
 function rock(b: GeoBuilder, rnd: Rnd, x: number, z: number, s: number, tall: number, a: string, moss: string): void {
@@ -122,6 +122,19 @@ function* channel(rnd: Rnd): Steps<[GeoBuilder, GeoBuilder]> {
   return [solid, soft];
 }
 
+function* frozen(rnd: Rnd): Steps<[GeoBuilder, GeoBuilder]> {
+  const solid = new GeoBuilder(), soft = new GeoBuilder();
+  for (let i = 0; i < 18; i++) { rock(solid, rnd, rnd(-1050, 1050), rnd(-900, -230), rnd(38, 105), rnd(0.6, 1.1), "#6f8ea6", "#e6f6fd"); yield; }
+  for (let i = 0; i < 16; i++) { rock(solid, rnd, rnd(-900, 900), rnd(-190, 30), rnd(7, 17), 0.7, "#88a5b9", "#eef9ff"); yield; }
+  for (let i = 0; i < 30; i++) {                       // clusters of clear ice
+    const x = rnd(-1000, 1000), z = rnd(-620, -120), h = z > -210 ? rnd(12, 24) : rnd(40, 105);
+    for (let k = 0; k < 3; k++) solid.add(new OctahedronGeometry(1), k ? "#8fe0f7" : "#d4f6ff", { at: [x + (k - 1) * h * 0.3, bedHeight(x, z) + h * (k ? 0.35 : 0.5), z + k * 4], rot: [rnd(-0.2, 0.2), rnd(0, 3), (1 - k) * 0.35], scale: [h * 0.17, h * (k ? 0.62 : 0.95), h * 0.17] });
+    yield;
+  }
+  for (let i = 0; i < 22; i++) { kelp(soft, rnd, rnd(-1100, 1100), rnd(-880, -200), rnd(90, 210), false); yield; }
+  return [solid, soft];
+}
+
 export class Decor {
   readonly group = new Group();
   private sets = new Built<Location, { all: Group; extras: Mesh[] }>((loc) => this.make(loc));
@@ -147,12 +160,12 @@ export class Decor {
   }
 
   private *make(loc: Location): Steps<{ all: Group; extras: Mesh[] }> {
-    const rnd = makeRandom({ dock: 21, reef: 34, channel: 55 }[loc]);
+    const rnd = makeRandom({ dock: 21, reef: 34, channel: 55, ice: 21 }[loc]);
     const [light, dark] = BED[loc];
     const bed = new Mesh(new GeoBuilder().add(fromTriangles(trapezoid(56, 34, 620, -3900, bedHeight)),
       (c) => mixHex(light, dark, 0.5 + 0.5 * Math.sin(c.x * 0.013 + c.z * 0.019) * rnd(0.5, 1))).build(), this.solidMat);
     yield;
-    const [solid, soft] = yield* { dock, reef, channel }[loc](rnd);
+    const [solid, soft] = yield* { dock, reef, channel, ice: frozen }[loc](rnd);
     const rocks = new Mesh(solid.build(), this.solidMat);
     yield;
     const plants = new Mesh(soft.build(), this.softMat);

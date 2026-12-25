@@ -9,7 +9,7 @@ import { loadSave, persist, SAVE_KEY } from "../src/storage";
 import { startRound, quitRound, wear } from "../src/update";
 import type { Location } from "../src/types";
 
-const PLACES: Location[] = ["dock", "reef", "channel"];
+const PLACES: Location[] = ["dock", "reef", "channel", "ice"];
 
 test("the wanted fish lives where you fish, pays, and changes every round", () => {
   for (const loc of PLACES) for (let i = 0, last: string | null = null; i < 60; i++) {

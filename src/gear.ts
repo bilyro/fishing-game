@@ -1,9 +1,10 @@
 import {
   CONFIG, UPGRADES, SKILLS, UPGRADE_COSTS, MAX_LEVEL, SKILL_COSTS, SKILL_MAX_LEVEL, HAUL_RAMP, HAUL_PCT_PER_LEVEL, BAITS, provideLiveLevelLookups,
   HOOK_PCT_PER_LEVEL, LINE_GRIP_DECAY_PER_LEVEL, REEL_PCT_PER_LEVEL, LURE_RADIUS_PCT_PER_LEVEL, LURE_DELAY_DECAY_PER_LEVEL,
-  NERVE_SEC_PER_LEVEL, BAIT_PCT_PER_LEVEL
+  NERVE_SEC_PER_LEVEL, BAIT_PCT_PER_LEVEL,
+  LOCATIONS, PLACE_COSTS
 } from "./config";
-import { state, isNight, isStorm } from "./state";
+import { state, isLocationUnlocked, isNight, isStorm } from "./state";
 import type { Reel, Bait } from "./types";
 
 /* ---- gear effects: every read of a tunable goes through one of these ---- */
@@ -58,4 +59,4 @@ export const ASK_FROM = 1000;
 /** Whether you can pay for gear, a skill or a place. Clothes and pets are left out, so the title does not nag. */
 export const canUpgrade = (): boolean =>
   [...UPGRADES.map((u) => upgradeCost(u.id)), ...SKILLS.map((s) => skillCost(s.id)),
-   state.unlocks.reef ? null : CONFIG.REEF_COST, state.unlocks.channel ? null : CONFIG.CHANNEL_COST].some((c) => c !== null && c <= state.coins);
+   ...LOCATIONS.map((l) => isLocationUnlocked(l) ? null : PLACE_COSTS[l])].some((c) => c !== null && c <= state.coins);

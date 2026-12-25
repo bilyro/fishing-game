@@ -6,8 +6,8 @@ import { GeoBuilder, fromTriangles, makeRandom, tube } from "./geo";
 import { finish, type Steps } from "./steps";
 
 /* --------------------------------- PIER ----------------------------------
-   What the fisherman sits on: a timber pier, a bamboo pier on the reef, or a
-   small boat in the channel. All three share the deck's height and reach, so
+   What the fisherman sits on: a timber pier, a bamboo pier on the reef, a
+   small boat in the channel, or the edge of the ice. All four share the deck's height and reach, so
    he, his things and the line stay where they are.                         */
 
 type V3 = [number, number, number];
@@ -144,8 +144,47 @@ function* boat(deck: number): Steps<GeoBuilder> {
   return b;
 }
 
+const hash = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return v - Math.floor(v); };
+/** A thick shelf of ice with snow on it, and floes out on the open water. */
+function* iceEdge(deck: number): Steps<GeoBuilder> {
+  const b = new GeoBuilder(), rnd = makeRandom(9);
+  const right = toWorldX(290), left = right - 1500, n = 40;
+  const px = (i: number) => right - (right - left) * Math.pow(i / n, 1.25);
+  const rows: [number, number, string][] = [[deck, 0, "#ffffff"], [deck - 9, 3, "#f4fbff"], [deck - 17, -3, "#cdeefb"], [4, -5, "#b8f1ff"], [-30, -3, "#8fe4ff"], [-62, 3, "#6ad6ff"], [-92, -6, "#52c6fb"]];
+  const drop = (i: number, r: number) => r < 4 ? 0 : (hash(i, 3) - 0.45) * (r - 3) * 22 * Math.min(1, (i + 1) / 4);
+  const front = (i: number, r: number): V3 => [px(i) - (r > 3 ? (r - 3) * 24 * Math.exp(-i / 3) : 0) + (i ? (hash(i, r) - 0.5) * 12 : 0), rows[r]![0] + drop(i, r) + (r === 1 ? hash(i, 8) * 5 : 0), FRONT + 4 + rows[r]![1] + (r ? (hash(i + 9, r) - 0.5) * 13 : 0)];
+  const wall = (p: (i: number, r: number) => V3, m: number) => { for (let i = 0; i < m; i++) for (let r = 0; r + 1 < rows.length; r++) {
+    const q = [p(i, r), p(i, r + 1), p(i + 1, r + 1), p(i + 1, r)] as const, c = (k: number) => mixHex(rows[r + (r ? 1 : 0)]![2], "#ffffff", 0.45 * hash(i * 3 + k, r));
+    b.add(fromTriangles([...q[0], ...q[3], ...q[1]]), c(0)); b.add(fromTriangles([...q[1], ...q[3], ...q[2]]), c(1)); } };
+  wall(front, n); yield;
+  // the short end facing the open water
+  const end = (i: number, r: number): V3 => { const f = front(0, r), t = i / 4; return [f[0] + (i % 4 ? (hash(i, r + 20) - 0.5) * 8 + 2 : 0), f[1], f[2] + (BACK - 40 - f[2]) * t]; };
+  wall((i, r) => end(4 - i, r), 4); yield;
+  // snow on top: low humps, flat where his things stand
+  const top = (i: number, k: number): V3 => { const z = FRONT + 4 + (BACK - 250 - FRONT) * k / 7, x = k ? px(i) + (i ? (hash(i, k) - 0.5) * 18 : 0) : front(i, 0)[0]; return [x, deck + (z < BACK - 20 ? 5 + 12 * hash(i, k + 5) : 0), z]; };
+  for (let i = 0; i < n; i++) for (let k = 0; k < 7; k++) b.add(fromTriangles([...top(i, k), ...top(i, k + 1), ...top(i + 1, k), ...top(i + 1, k), ...top(i, k + 1), ...top(i + 1, k + 1)].slice()), mixHex("#ffffff", "#d6eaf6", hash(i, k + 30)));
+  yield;
+  // icicles under the lip
+  for (let i = 0; i < 46; i++) { const h = rnd(6, 19); b.add(new CylinderGeometry(rnd(2, 3.4), 0.2, h, 5), i % 3 ? "#ffffff" : "#d2f2ff", { at: [right - 12 - i * 12.5 + rnd(-4, 4), deck - 15 - h / 2, FRONT + 6] }); }
+  // floes: flat plates of ice with a blue foot
+  const floe = (x: number, z: number, w: number, d: number, t: number) => { const m = 8, a0 = rnd(0, 6), R = Array.from({ length: m }, () => rnd(0.72, 1.08));
+    const at = (k: number, y: number, f: number): V3 => { const a = a0 + (k % m) / m * Math.PI * 2; return [x + Math.cos(a) * w * R[k % m]! * f, y, z + Math.sin(a) * d * R[k % m]! * f]; };
+    for (let k = 0; k < m; k++) { b.add(fromTriangles([...at(k, t, 1), ...[x, t + 2, z], ...at(k + 1, t, 1)]), mixHex("#ffffff", "#dceffa", rnd()));
+      for (const [y0, f0, y1, f1, c] of [[t, 1, -6, 0.97, "#b5e6f7"], [-6, 0.97, -t * 2.6, 0.6, "#5fb6dc"]] as const) b.add(fromTriangles([...at(k, y0, f0), ...at(k + 1, y0, f0), ...at(k, y1, f1), ...at(k, y1, f1), ...at(k + 1, y0, f0), ...at(k + 1, y1, f1)]), mixHex(c, "#ffffff", rnd(0, 0.25))); } };
+  for (const [x, z, w, d, t] of [[-120, -330, 95, 60, 13], [130, -470, 130, 70, 14], [420, -300, 100, 60, 13], [640, -560, 150, 90, 16], [-60, -760, 170, 90, 16], [330, -900, 210, 100, 17], [780, -230, 80, 55, 12], [900, -900, 200, 120, 17], [-420, -640, 150, 90, 15]] as const) { floe(x, z, w, d, t); yield; }
+  // beyond them the lake is frozen right across
+  for (let x = -4200; x < 4200; x += 300) for (let k = 0; k < 4; k++) { const z = -1350 - k * 620; floe(x + (k % 2) * 150 + rnd(-40, 40), z, 205, 400, 13 + rnd(0, 5)); if (x % 900 === 0) yield; }
+  // A sled of firewood behind him, clear of the trophy board.
+  const sx = toWorldX(-40), sz = -66;
+  for (const dz of [-16, 16]) { b.add(tube([[sx - 48, deck + 3, sz + dz], [sx + 34, deck + 3, sz + dz], [sx + 50, deck + 9, sz + dz], [sx + 55, deck + 21, sz + dz]], 2.4, 2.2, 5), "#8a3a2a"); for (const dx of [-34, 0, 28]) b.add(new BoxGeometry(4, 13, 4), "#a8663a", { at: [sx + dx, deck + 9, sz + dz] }); }
+  for (let i = 0; i < 4; i++) b.add(new BoxGeometry(88, 3.4, 9), i % 2 ? "#c98a4e" : "#b5773f", { at: [sx - 2, deck + 17, sz - 15 + i * 10] });
+  for (const [dy, dz] of [[25, -11], [25, 1], [25, 13], [35, -5], [35, 7], [45, 1]] as const) { b.add(new CylinderGeometry(6, 6, 62, 8), "#7a5030", { at: [sx - 2, deck + dy, sz + dz], rot: [0, 0, Math.PI / 2] }); b.add(new CylinderGeometry(5, 5, 63, 8), "#efcf98", { at: [sx - 2, deck + dy, sz + dz], rot: [0, 0, Math.PI / 2] }); }
+  b.add(new BoxGeometry(56, 3, 16), "#ffffff", { at: [sx - 2, deck + 51, sz + 1] });
+  return b;
+}
+
 export function* placeSteps(loc: Location, deck: number): Steps<BufferGeometry> {
-  return (yield* loc === "channel" ? boat(deck) : pier(deck, loc)).build();
+  return (yield* loc === "ice" ? iceEdge(deck) : loc === "channel" ? boat(deck) : pier(deck, loc)).build();
 }
 
 export const buildPlace = (loc: Location, deck: number): BufferGeometry => finish(placeSteps(loc, deck));

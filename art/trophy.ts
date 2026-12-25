@@ -3,6 +3,7 @@ import type {Creature,Move,V} from "./kit";
 import whiskers from "./creatures/old_whiskers";
 import bruno from "./creatures/big_bruno";
 import serpent from "./creatures/sea_serpent";
+import frostback from "./creatures/old_frostback";
 /* The trophy board on the dock and the little mounted pictures of the giants,
    drawn at one art pixel to one lake unit. */
 const box=(w:number,h:number,d:number,c:string,at:V)=>{const m=solid(new T.BoxGeometry(w,h,d),c,{roughness:.85});m.position.set(...at);return m};
@@ -19,7 +20,8 @@ const rope=(g:T.Group,pts:V[],r:number,c:string)=>g.add(limb(pts,[r,r,r*.8],c,8,
 const POSE:Record<string,{f:Creature;s:number;y:number;x:number;move?:(x:number,y:number)=>[number,number];extra?:(g:T.Group)=>void}>={
  old_whiskers:{f:whiskers,s:.96,y:.02,x:-.03,extra:g=>{for(const s of[1]){rope(g,[[.47,-.008,.2*s],[.52,-.06,.2],[.44,-.135,.2],[.28,-.165,.2]],.011,"#4c4a30")}}},
  big_bruno:{f:bruno,s:.74,y:-.008,x:.015},
- sea_serpent:{f:serpent,s:.95,y:.008,x:-.005,move:(x,y)=>[x,y+.052*Math.sin(x*10.5+.6)]}
+ sea_serpent:{f:serpent,s:.95,y:.008,x:-.005,move:(x,y)=>[x,y+.052*Math.sin(x*10.5+.6)]},
+ old_frostback:{f:frostback,s:.8,y:-.02,x:.055}
 };
 export function draw(name:string){
  if(name==="trophy_board")return sheet(board,1);

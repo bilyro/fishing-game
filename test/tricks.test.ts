@@ -18,7 +18,7 @@ test("the help page shows a creature that really does each trick", () => {
 });
 
 test("the shop's mark shows only when something useful can be paid for", () => {
-  state.unlocks = { reef: false, channel: false }; state.upgrades = {}; state.skills = {};
+  state.unlocks = { reef: false, channel: false, ice: false }; state.upgrades = {}; state.skills = {};
   const cheapest = Math.min(upgradeCost("hook")!, skillCost("chum")!, skillCost("trophy") ?? Infinity, CONFIG.REEF_COST);
   state.coins = 0; assert.equal(canUpgrade(), false);
   state.coins = cheapest; assert.equal(canUpgrade(), true);

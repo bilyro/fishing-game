@@ -1,3 +1,4 @@
+import "./browser";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Vector3 } from "three";
@@ -7,6 +8,10 @@ import { Horizon } from "../src/three/horizon";
 import { makeRandom } from "../src/three/geo";
 import { toWorldX } from "../src/three/projection";
 import { PROP_PICTURES } from "../src/outfits";
+import { LOCATIONS, PLACE_COSTS, SPECIES } from "../src/config";
+import { state, isLocationUnlocked, nextLocation } from "../src/state";
+import { loadSave, SAVE_KEY } from "../src/storage";
+import { buyPlace } from "../src/update";
 
 const DECK = 34;                         // three/dock.ts
 
@@ -14,7 +19,7 @@ test("every prop has its picture", () => {
   for (const id of PROP_PICTURES) assert.ok(ART[id], id);
 });
 
-for (const loc of ["dock", "reef", "channel"] as const) {
+for (const loc of ["dock", "reef", "channel", "ice"] as const) {
   const p = buildPlace(loc, DECK).getAttribute("position"), v = new Vector3();
   const points = Array.from({ length: p.count }, (_, i) => v.fromBufferAttribute(p, i).clone());
 
@@ -40,3 +45,21 @@ for (const loc of ["dock", "reef", "channel"] as const) {
     }
   });
 }
+
+test("a place is paid for once, stays open, and an old save still loads without it", async () => {
+  state.unlocks = { reef: true, channel: true, ice: false }; state.location = "channel";
+  assert.equal(nextLocation(), "dock");
+  state.coins = PLACE_COSTS.ice - 1;
+  assert.equal(buyPlace("ice"), false); assert.equal(isLocationUnlocked("ice"), false);
+  state.coins = PLACE_COSTS.ice + 5;
+  assert.equal(buyPlace("ice"), true); assert.equal(buyPlace("ice"), false); assert.equal(state.coins, 5);
+  assert.equal(nextLocation(), "ice");
+  assert.deepEqual((await loadSave()).unlocks, { reef: true, channel: true, ice: true });
+  window.localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 2, coins: 7, unlocks: { reef: true } }));
+  assert.deepEqual((await loadSave()).unlocks, { reef: true, channel: false, ice: false });
+});
+
+test("every place has fish, and each costs more than the last", () => {
+  for (const l of LOCATIONS) assert.ok(SPECIES.filter((s) => !s.junk && s.location === l).length >= 6, l);
+  LOCATIONS.slice(1).forEach((l, i) => assert.ok(PLACE_COSTS[l] > PLACE_COSTS[LOCATIONS[i]!]));
+});

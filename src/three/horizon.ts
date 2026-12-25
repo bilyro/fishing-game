@@ -8,7 +8,8 @@ import { Built, type Steps } from "./steps";
 
 /* ------------------------------- HORIZON ---------------------------------
    What stands far off: snowy mountains at the dock, palm islands on the reef,
-   sea cliffs and a lighthouse in the channel.                              */
+   sea cliffs and a lighthouse in the channel, snowy woods
+   and a cabin at the frozen lake.                            */
 
 type Rnd = (a?: number, b?: number) => number;
 type V3 = [number, number, number];
@@ -151,6 +152,49 @@ function* cliffs(rnd: Rnd): Steps<Layer[]> {
   return [land(near, 0.05, 0.1), land(far, 0.3, 0.14)];
 }
 
+/** A snowy pine: four skirts of branches, each with a white top. */
+function pine(b: GeoBuilder, rnd: Rnd, x: number, y: number, z: number, h: number): void {
+  b.add(tube([[x, y - h * 0.1, z], [x, y + h * 0.2, z]], h * 0.035, h * 0.03, 5), "#4a3426");
+  for (let i = 0; i < 4; i++) {
+    const y0 = y + h * (0.1 + i * 0.2), r = h * (0.25 - i * 0.05), up = h * (0.36 - i * 0.015), a0 = rnd(0, 6), n = 7;
+    for (let k = 0; k < n; k++) {
+      const p = (q: number, f: number, t: number): V3 => { const a = a0 + q / n * Math.PI * 2; return [x + Math.cos(a) * r * f, y0 + up * t - h * 0.02, z + Math.sin(a) * r * f]; };
+      b.fan([p(k, 1, 0), p(k, 0.5, 0.5), p(k + 1, 0.5, 0.5), p(k + 1, 1, 0)], mixHex("#1f5a4c", "#2f7a60", rnd()));
+      b.fan([p(k, 0.56, 0.44), [x, y0 + up, z], p(k + 1, 0.56, 0.44)], mixHex("#f7fcff", "#cfe4f2", rnd()));
+    }
+  }
+}
+const CABIN_VX = 672, CABIN_Z = -2050;
+
+/** Snowy woods on the far bank, with a red cabin in the gap. */
+function* forest(rnd: Rnd): Steps<Layer[]> {
+  const near = new GeoBuilder(), mid = new GeoBuilder(), [far, hill] = mountains(rnd);
+  const bank = (b: GeoBuilder, z: number, h: number, w: number) => { for (let vx = -420; vx < 1720; vx += w * 0.5) lump(b, rnd(1, 9), "#f4faff", [worldX(vx, z), 0, z], [w * spread(z) * 0.55, h * spread(z) * rnd(0.6, 1.1), 200]); };
+  bank(mid, -3000, 13, 120);
+  for (let vx = -380; vx < 1680; vx += rnd(13, 26)) pine(mid, rnd, worldX(vx, -2950), 6 * spread(-2950), -2950 + rnd(-60, 60), spread(-2950) * rnd(38, 68));
+  yield;
+  bank(near, -2150, 9, 150);
+  const z0 = CABIN_Z, s0 = spread(z0);
+  for (const [a, b] of [[-380, 545], [800, 1680]] as const) for (let vx = a; vx < b; vx += rnd(26, 64)) pine(near, rnd, worldX(vx, z0), 5 * s0, z0 + rnd(-50, 40), s0 * rnd(58, 112));
+  yield;
+  // a red cabin with a lit window
+  const cx = worldX(CABIN_VX, z0), y = 5 * s0, w = 33 * s0, h = 21 * s0, z = z0 + 60;
+  const quad = (x0: number, y0: number, x1: number, y1: number, dz: number, c: string) => near.fan([[cx + x0 * s0, y + y0 * s0, z + dz], [cx + x1 * s0, y + y0 * s0, z + dz], [cx + x1 * s0, y + y1 * s0, z + dz], [cx + x0 * s0, y + y1 * s0, z + dz]], c);
+  quad(-33, -3, 33, 21, 0, "#b8402f"); for (const px of [-33, 31]) quad(px, -3, px + 2, 21, 4, "#f6efe2");
+  near.fan([[cx - w * 1.18, y + h * 0.93, z + 10], [cx + w * 1.18, y + h * 0.93, z + 10], [cx + w * 0.8, y + h * 1.95, z - 30], [cx - w * 0.8, y + h * 1.95, z - 30]], "#fbfeff");
+  quad(-39, 18.6, 39, 20.6, 12, "#c9deee");
+  quad(-6, -3, 5, 13, 6, "#5d3323"); for (const px of [-25, 13]) { quad(px, 4, px + 13, 14, 6, "#f6efe2"); quad(px + 1.6, 5.4, px + 11.4, 12.6, 8, "#ffcf5a"); }
+  quad(14, 34, 21, 50, -20, "#7d5a4c"); quad(13, 49, 22, 52, -18, "#fbfeff");
+  for (let i = 0; i < 4; i++) lump(near, i + 2, "#e6eef6", [cx + (17 + i * i * 3.4) * s0, y + (58 + i * 11) * s0, z], [(4 + i * 2.2) * s0, (3.4 + i * 1.6) * s0, 20]);
+  return [far!, hill!, land(mid, 0.3, 0.1), land(near, 0.05, 0.03)];
+}
+
+/** The one light on a far shore: the lighthouse's lamp or the cabin's windows. */
+const LIGHTS: Partial<Record<Location, { at: V3; size: [number, number] }>> = {
+  channel: { at: [worldX(LIGHT_VX, LIGHT_Z), worldY(LIGHT_VY, LIGHT_Z), LIGHT_Z + 80], size: [170 * spread(LIGHT_Z), 130 * spread(LIGHT_Z)] },
+  ice: { at: [worldX(CABIN_VX, CABIN_Z + 150), 14 * spread(CABIN_Z + 150), CABIN_Z + 150], size: [120 * spread(CABIN_Z + 150), 62 * spread(CABIN_Z + 150)] }
+};
+
 export class Horizon {
   readonly group = new Group();
   private sets = new Built<Location, Layer[]>((loc) => this.make(loc));
@@ -159,9 +203,6 @@ export class Horizon {
   /** `rnd` is the world's own, so the dock's mountains stay as they were. */
   constructor(private rnd: Rnd) {
     this.light = new Mesh(new PlaneGeometry(1, 1), glowMaterial());
-    const s = spread(LIGHT_Z);
-    this.light.position.set(worldX(LIGHT_VX, LIGHT_Z), worldY(LIGHT_VY, LIGHT_Z), LIGHT_Z + 80);
-    this.light.scale.set(170 * s, 130 * s, 1);
     this.light.material.uniforms.uColor!.value.set("#ffd98a");
     this.light.frustumCulled = false; this.light.visible = false;
     this.group.add(this.light);
@@ -169,7 +210,7 @@ export class Horizon {
   }
 
   private *make(loc: Location): Steps<Layer[]> {
-    const layers = loc === "dock" ? mountains(this.rnd) : yield* loc === "reef" ? islands(makeRandom(12)) : cliffs(makeRandom(19));
+    const layers = loc === "dock" ? mountains(this.rnd) : yield* loc === "reef" ? islands(makeRandom(12)) : loc === "ice" ? forest(makeRandom(4)) : cliffs(makeRandom(19));
     for (const l of layers) { l.mesh.visible = false; this.group.add(l.mesh); }
     return layers;
   }
@@ -180,18 +221,22 @@ export class Horizon {
   show(loc: Location): Layer[] {
     const set = this.sets.get(loc);
     for (const s of this.sets.all()) for (const l of s) l.mesh.visible = s === set;
-    this.light.visible = loc === "channel";
+    const lamp = LIGHTS[loc];
+    this.light.visible = !!lamp;
+    if (lamp) { this.light.position.set(...lamp.at); this.light.scale.set(...lamp.size, 1); }
     return set;
   }
 
   update(loc: Location, haze: Color, dn: number, t: number): void {
-    const night = 1 - dn, tint = new Color("#ffffff").multiplyScalar(lerp(0.16, 1, dn));
+    const night = 1 - dn;
+    // Snow stays pale and blue at night; everything else goes dark.
+    const tint = loc === "ice" ? new Color("#5f8fe0").lerp(new Color("#ffffff"), dn).multiplyScalar(lerp(0.42, 1, dn)) : new Color("#ffffff").multiplyScalar(lerp(0.16, 1, dn));
     for (const l of this.show(loc)) {
       const u = (l.mesh.material as ShaderMaterial).uniforms;
       u.uHaze!.value.copy(haze); u.uTint!.value.copy(tint);
     }
     // A slow sweep: a long dim glow, then one bright turn toward us.
     const turn = Math.pow(Math.max(0, Math.sin(t * 0.9)), 8);
-    this.light.material.uniforms.uAlpha!.value = (0.35 + 0.65 * night) * (0.3 + 0.9 * turn);
+    this.light.material.uniforms.uAlpha!.value = loc === "ice" ? night * 0.95 : (0.35 + 0.65 * night) * (0.3 + 0.9 * turn);
   }
 }

@@ -13,7 +13,8 @@ const LOOK:Record<string,Look>={
  gilded:{grip:"#8a4a2a",groove:"#693519",shaft:"#efbe3a",wrap:"#fff0b0",metal:"#e6b030",face:"#ffe07a",hub:"#a87414",knob:"#fff6d8"},
  abyssal:{grip:"#2c1d45",groove:"#1c1230",shaft:"#6a429c",wrap:"#c39af0",metal:"#8f78b8",face:"#d6c4f2",hub:"#4b2e6b",knob:"#6fe0d8"},
  crimson:{grip:"#3a2320",groove:"#241412",shaft:"#b3243a",wrap:"#ffd3c4",metal:"#d8a63c",face:"#f0cd6a",hub:"#7d1826",knob:"#7d1826"},
- leviathan:{grip:"#1f3442",groove:"#14232d",shaft:"#33708f",wrap:"#9adcf2",metal:"#8fb0c0",face:"#dcf0f6",hub:"#2c4a5e",knob:"#f0a24a"}};
+ leviathan:{grip:"#1f3442",groove:"#14232d",shaft:"#33708f",wrap:"#9adcf2",metal:"#8fb0c0",face:"#dcf0f6",hub:"#2c4a5e",knob:"#f0a24a"},
+ frost:{grip:"#4f7fa8",groove:"#3a6288",shaft:"#c4ecfa",wrap:"#4fb8e6",metal:"#e4f6fd",face:"#ffffff",hub:"#6aa9cf",knob:"#ff8a4a"}};
 const LEN=115;
 const cyl=(at:V,r:number,d:number,c:string)=>{const m=solid(new T.CylinderGeometry(r,r,d,40),c);m.position.set(...at);m.rotation.x=Math.PI/2;return m};
 const ring=(at:V,r:number,t:number,c:string,arc=Math.PI*2,turn=0)=>{const m=solid(new T.TorusGeometry(r,t,12,40,arc),c);m.position.set(...at);m.rotation.z=turn;return m};

@@ -24,6 +24,11 @@ const SKY: Record<Location, { day: Stops; dusk: Stops; night: Stops }> = {
     dusk:  { top: "#20225c", mid: "#72478a", bottom: "#ffa35e" },
     night: { top: "#04081e", mid: "#10224a", bottom: "#1d3a58" }
   },
+  ice: {
+    day:   { top: "#5b9bd0", mid: "#a9d3ec", bottom: "#fff1e2" },
+    dusk:  { top: "#2a2c62", mid: "#8d6aa6", bottom: "#ffb48a" },
+    night: { top: "#040a20", mid: "#0c2145", bottom: "#24486a" }
+  },
   channel: {
     day:   { top: "#142650", mid: "#2f5384", bottom: "#8ba3c2" },
     dusk:  { top: "#0a102a", mid: "#26305e", bottom: "#94607a" },
@@ -32,7 +37,8 @@ const SKY: Record<Location, { day: Stops; dusk: Stops; night: Stops }> = {
 };
 const WATER_TINT: Partial<Record<Location, { color: string; mix: number }>> = {
   reef:    { color: "#14c2ac", mix: 0.45 },
-  channel: { color: "#16234a", mix: 0.36 }
+  channel: { color: "#16234a", mix: 0.36 },
+  ice:     { color: "#2a86a8", mix: 0.4 }
 };
 
 /** 1 = full day, 0 = full night, 0.5 = dusk or dawn. */

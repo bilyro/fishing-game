@@ -26,7 +26,11 @@ export const SONGS: Record<Location, Song> = {
   // A minor: slow bells over deep water.
   channel: { bpm: 56, lead: "bell", scale: [9, 11, 0, 2, 4, 5, 7], range: [64, 81],
     chords: [[45, 52, 59, 60], [41, 48, 52, 57], [38, 45, 53, 60], [40, 47, 55, 62],
-             [45, 52, 55, 60], [48, 55, 59, 64], [41, 48, 57, 64], [40, 47, 57, 59]] }
+             [45, 52, 55, 60], [48, 55, 59, 64], [41, 48, 57, 64], [40, 47, 57, 59]] },
+  // G major: slow, clear bells over the snow.
+  ice: { bpm: 63, lead: "bell", scale: [7, 9, 11, 0, 2, 4, 6], range: [67, 84],
+    chords: [[43, 50, 59, 66], [40, 47, 55, 62], [48, 55, 59, 64], [50, 57, 62, 66],
+             [43, 50, 57, 59], [47, 54, 57, 62], [48, 55, 62, 64], [50, 57, 60, 66]] }
 };
 
 export interface MelodyNote { bar: number; beat: number; midi: number; len: number; }

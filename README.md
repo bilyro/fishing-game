@@ -45,7 +45,7 @@ Losing a fish or landing junk resets it.
 
 ## What's down there
 
-More than thirty creatures plus two kinds of junk. Every catch is **weighed**: the weight
+Thirty-eight creatures plus two kinds of junk. Every catch is **weighed**: the weight
 is rolled per fish inside its species' range, biased toward the light end, and it
 drives everything — a heavier fish is drawn bigger, fights harder on every axis,
 and pays more, because points are `weight × the species' rate`. Two Blue Marlin
@@ -67,6 +67,13 @@ a **trophy catch**.
 | Lantern Angler | 6–26 kg | ~256 | deepest, furthest | Brutal | blackout: zone shrinks and speeds up |
 | Hammerhead Shark | 80–260 kg | ~323 | deep, far out | Brutal | lunges |
 | **Great White Shark** | 300–900 kg | ~690 | deepest, furthest | Monstrous | lunges hard, every 1.9s |
+| Frost Smelt | 0.1–0.4 kg | ~80 | shallow, Frozen Lake | Easy | shoals with its own kind |
+| Ice Crab | 0.6–3.2 kg | ~118 | on the bed, Frozen Lake | Easy | grips a rock |
+| Arctic Char | 1.5–8 kg | ~200 | shallow-mid, Frozen Lake | Fair | jumps |
+| Northern Pike | 3–16 kg | ~285 | mid, Frozen Lake | Tricky | runs |
+| Crystal Icefish | 1.5–7 kg | ~298 | mid-deep, Frozen Lake | Tricky | — |
+| Spotted Wolffish | 6–26 kg | ~448 | deep, Frozen Lake | Tough | thrashes |
+| Greenland Shark | 300–1000 kg | ~747 | deepest, Frozen Lake | Brutal | runs |
 | Old Boot / Rusty Can | — | 0 | deep, near the dock | trivial | none — the cost is the wasted cast |
 
 Measured land rates for a simulated player at ~110ms reaction lag, lightest vs
@@ -101,8 +108,8 @@ None of these count toward your score or records.
 
 ## The giants
 
-Each place has one: **Old Whiskers** at the Dock, **Big Bruno** at the Reef and
-**The Sea Serpent** in the Deep Channel. One swims by in about a fifth of all rounds.
+Each place has one: **Old Whiskers** at the Dock, **Big Bruno** at the Reef,
+**The Sea Serpent** in the Deep Channel and **Old Frostback** in the Frozen Lake. One swims by in about a fifth of all rounds.
 The fight has three parts, with a run between them, and the clock stops for it.
 Landing one pays a coin prize at once and puts it on the trophy board on the dock.
 
@@ -138,7 +145,7 @@ handles it by itself. Five levels each, at 300 / 600 / 1400 / 2800 / 5500.
 | Power Haul | an unbroken run inside the green zone | up to +45% reel speed, building over 2.5s and lost the moment you slip out |
 
 The shop has six pages: **Gear**, **Skills**, **Bait** (free, pick one per trip),
-**Places** (the Reef for 1200 coins, the Deep Channel for 5000), **Clothes** (hats and coats for the
+**Places** (the Reef for 1200 coins, the Deep Channel for 5000, the Frozen Lake for 12000), **Clothes** (hats and coats for the
 fisherman, only for looks) and **Pets** (an animal to keep on the dock). Tap a card to buy it; a gold edge
 marks the cheapest thing you can pay for now. Anything from 1000 coins asks first. A gold mark on the title's
 SHOP button means you can pay for gear, a skill or a place, and its BAIT button changes bait without a visit. **GO FISHING** starts a round.
@@ -172,7 +179,7 @@ Press `L` any time. It keeps a lifetime record across every session:
 - **Records** (last page of Awards) — heaviest catch ever, total weight landed, best round, best combo,
   and how much junk you have hauled up.
 - **The giants** (first page of Awards) — the heaviest of each you have landed.
-- **31 awards**, each with a bar showing how close you are, from *First Catch* to *Bigger Boat* (land a Great White),
+- **32 awards**, each with a bar showing how close you are, from *First Catch* to *Bigger Boat* (land a Great White),
   *Collector* (one of every creature) and *A Tonne of Fish* (1000 kg all told).
   They read the stats and nothing else, so they can never disagree with the
   logbook they sit next to. Unlocking one mid-round pops a toast.

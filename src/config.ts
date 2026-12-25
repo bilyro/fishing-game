@@ -105,6 +105,7 @@ export const CONFIG: Config = {
   GOALS_NEWS_SECONDS: 4,   // and this long again when one moves, or the weather turns
 
   CHANNEL_COST: 5000,      // one-time shop unlock price for the Deep Channel
+  ICE_COST: 12000,         // and for the Frozen Lake
   REEF_COST: 1200,         // one-time shop unlock price for the Reef
 
   // Blind fishing: creatures under the surface are not drawn. All you get is the
@@ -182,6 +183,10 @@ export const DAY_NIGHT_TIER_MULT: { day: Partial<Record<Tier, number>>; night: P
    new silhouette also needs a case in drawCreature() (render-creatures.ts).
    `points` (last field of every entry) is a placeholder overwritten by the
    loop right below the array — see the comment there.                       */
+/** Every place in the order they open, and what each costs. */
+export const LOCATIONS: readonly Location[] = ["dock", "reef", "channel", "ice"];
+export const PLACE_COSTS: Record<Location, number> = { dock: 0, reef: CONFIG.REEF_COST, channel: CONFIG.CHANNEL_COST, ice: CONFIG.ICE_COST };
+
 export const SPECIES: Species[] = [
   { id:"sardine", name:"Glass Sardine", shape:"fish", rarity:26,
     weight:[0.05, 0.25], ptsPerKg:60, length:44, color:"#d8e6f2", accent:"#9ab5cc", speed:64,
@@ -353,6 +358,43 @@ export const SPECIES: Species[] = [
     depth:[460, 640], range:[0.55, 1.0], bitePower:0.36,
     zoneWidth:0.195, zoneSpeed:0.212, pull:0.75, grip:1.13, lungeEvery:2.4,
     trait:"none", tier:"Brutal", junk:false, location:"channel", points:0 },
+  // The Frozen Lake, the fourth place: a mix of easy and hard, and all of it
+  // pays well, since it costs the most to open.
+  { id:"frost_smelt", name:"Frost Smelt", shape:"fish", rarity:7,
+    weight:[0.1, 0.4], ptsPerKg:320, length:36, color:"#8cc3dc", accent:"#4f86a8", speed:84,
+    depth:[300, 420], range:[0.22, 1.0], bitePower:0.9,
+    zoneWidth:0.42, zoneSpeed:0.082, pull:1.8, grip:0.5, lungeEvery:999,
+    trait:"none", tier:"Easy", junk:false, location:"ice", points:0 },
+  { id:"ice_crab", name:"Ice Crab", shape:"crab", rarity:6,
+    weight:[0.6, 3.2], ptsPerKg:62, length:54, color:"#7cc0e6", accent:"#3f79ad", speed:24,
+    depth:[672, 690], range:[0.2, 1.0], bitePower:0.82,
+    zoneWidth:0.36, zoneSpeed:0.105, pull:1.48, grip:0.68, lungeEvery:4.3,
+    trait:"pinch", tier:"Easy", junk:false, location:"ice", points:0 },
+  { id:"arctic_char", name:"Arctic Char", shape:"fish", rarity:7,
+    weight:[1.5, 8], ptsPerKg:42, length:70, color:"#3f7680", accent:"#f25a2a", speed:92,
+    depth:[340, 500], range:[0.28, 1.0], bitePower:0.68,
+    zoneWidth:0.285, zoneSpeed:0.155, pull:1.1, grip:0.92, lungeEvery:3.3,
+    trait:"none", tier:"Fair", junk:false, location:"ice", points:0 },
+  { id:"northern_pike", name:"Northern Pike", shape:"fish", rarity:5,
+    weight:[3, 16], ptsPerKg:30, length:112, color:"#6f8a3e", accent:"#d9813a", speed:112,
+    depth:[380, 560], range:[0.34, 1.0], bitePower:0.6,
+    zoneWidth:0.255, zoneSpeed:0.17, pull:0.98, grip:1, lungeEvery:2.8,
+    trait:"lunge", tier:"Tricky", junk:false, location:"ice", points:0 },
+  { id:"crystal_icefish", name:"Crystal Icefish", shape:"fish", rarity:4.5,
+    weight:[1.5, 7], ptsPerKg:70, length:80, color:"#bfe3f5", accent:"#5b78bd", speed:48,
+    depth:[430, 610], range:[0.38, 1.0], bitePower:0.58,
+    zoneWidth:0.25, zoneSpeed:0.172, pull:0.96, grip:1.02, lungeEvery:2.9,
+    trait:"none", tier:"Tricky", junk:false, location:"ice", points:0 },
+  { id:"spotted_wolffish", name:"Spotted Wolffish", shape:"fish", rarity:3.5,
+    weight:[6, 26], ptsPerKg:28, length:104, color:"#6277a8", accent:"#27304f", speed:46,
+    depth:[500, 650], range:[0.45, 1.0], bitePower:0.46,
+    zoneWidth:0.215, zoneSpeed:0.2, pull:0.82, grip:1.1, lungeEvery:2.3,
+    trait:"thrash", tier:"Tough", junk:false, location:"ice", points:0 },
+  { id:"greenland_shark", name:"Greenland Shark", shape:"shark", rarity:1.6,
+    weight:[300, 1000], ptsPerKg:1.15, length:175, color:"#7d8aa0", accent:"#5b687f", speed:60,
+    depth:[520, 680], range:[0.6, 1.0], bitePower:0.3,
+    zoneWidth:0.18, zoneSpeed:0.215, pull:0.66, grip:1.2, lungeEvery:2.4,
+    trait:"lunge", tier:"Brutal", junk:false, location:"ice", points:0 },
   // Junk comes up almost instantly — the punishment is the wasted cast, not the fight.
   // bitePower below is NOT what actually decides the bite roll (fix-junk-bite-rate)
   // — updateFish() (update.ts) substitutes JUNK_BITE_POWER[state.location] for any
@@ -389,7 +431,12 @@ export const BOSSES: Species[] = [
     weight:[100, 270], ptsPerKg:2.8, length:280, color:"#dbe4ec", accent:"#c8252f", speed:40,
     depth:[480, 610], range:[0, 1], bitePower:1,
     zoneWidth:0.202, zoneSpeed:0.19, pull:0.2, grip:1.2, lungeEvery:1.9,
-    trait:"thrash", tier:"Abyssal", junk:false, location:"channel", points:0 }
+    trait:"thrash", tier:"Abyssal", junk:false, location:"channel", points:0 },
+  { id:"old_frostback", name:"Old Frostback", shape:"fish", rarity:0,
+    weight:[160, 380], ptsPerKg:3, length:255, color:"#4a6f9c", accent:"#bff2ff", speed:32,
+    depth:[480, 610], range:[0, 1], bitePower:1,
+    zoneWidth:0.204, zoneSpeed:0.189, pull:0.2, grip:1.18, lungeEvery:2.2,
+    trait:"lunge", tier:"Abyssal", junk:false, location:"ice", points:0 }
 ];
 
 export const speciesById = (id: string): Species | undefined =>
@@ -509,7 +556,7 @@ function locationRarityWeightedAvg(loc: Location, field: "bitePower" | "pull"): 
 export const JUNK_BITE_SCALE = 1.0;
 export const JUNK_BITE_POWER: Record<Location, number> = (() => {
   const out = {} as Record<Location, number>;
-  for (const loc of ["dock", "reef", "channel"] as const) {
+  for (const loc of LOCATIONS) {
     out[loc] = Math.min(0.98, locationRarityWeightedAvg(loc, "bitePower") * JUNK_BITE_SCALE);
   }
   return out;
@@ -540,7 +587,7 @@ export const JUNK_SPAWN_CHANCE: Record<Location, number> = (() => {
   const ratio = (loc: Location) => locationRarityWeightedAvg(loc, "pull") / junkPull;
   const dockRatio = ratio("dock");
   const out = {} as Record<Location, number>;
-  for (const loc of ["dock", "reef", "channel"] as const) {
+  for (const loc of LOCATIONS) {
     out[loc] = CONFIG.JUNK_CHANCE * Math.min(1, ratio(loc) / dockRatio);
   }
   return out;
@@ -737,7 +784,7 @@ export const BITE_WRIGGLE_FIN_RATE = 18;
 
 /* ----------------------------- ROUND BONUSES ----------------------------- */
 /** The giants, one for each place: see bosses.ts. */
-export const BOSS_IDS = ["old_whiskers", "big_bruno", "sea_serpent"] as const;
+export const BOSS_IDS = ["old_whiskers", "big_bruno", "sea_serpent", "old_frostback"] as const;
 
 export const BOSS_CHANCE = 0.2;           // odds a round has one
 export const BOSS_AFTER = 20;             // earliest it swims in, seconds into the round
@@ -745,7 +792,7 @@ export const BOSS_LATEST = 55;            // latest, so there is time to reach i
 export const BOSS_BEFORE_END = 15;        // never in the last seconds
 export const BOSS_STAY = 35;              // seconds it swims before leaving
 export const BOSS_DRAW_SIZE = 1.15;       // its length in the lake is `length` times this
-export const BOSS_PRIZES = { dock: 400, reef: 900, channel: 2000 } as const;
+export const BOSS_PRIZES = { dock: 400, reef: 900, channel: 2000, ice: 4000 } as const;
 /* The fight. A third reeled in starts a run: it takes some line back and the
    zone quickens, then it tires. BOSS_SPEED_MAX holds even in a storm, well
    under the marker's 0.31 (see REEL_GRAVITY above). */
@@ -761,10 +808,10 @@ export const BOSS_BANNER_SECONDS = 4.5;   // the catch card stays up longer
 
 // Chests and the wanted fish: see bonus.ts.
 export const TREASURE_CHANCE = 0.5;       // odds a round has a chest
-export const TREASURE_PRIZES = { dock: [60, 120, 250], reef: [150, 300, 600], channel: [300, 600, 1200] } as const;
+export const TREASURE_PRIZES = { dock: [60, 120, 250], reef: [150, 300, 600], channel: [300, 600, 1200], ice: [500, 1000, 2000] } as const;
 export const TREASURE_SINK = 2.4;         // seconds a chest takes to reach the bed
 export const TREASURE_REACH = 44;         // how near the lure must be, sideways
-export const WANTED_BASE = { dock: 60, reef: 150, channel: 300 } as const;
+export const WANTED_BASE = { dock: 60, reef: 150, channel: 300, ice: 450 } as const;
 export const WANTED_POINTS_MULT = 1;      // plus this many times what the fish usually pays
 
 /* ------------------------- UI & FEEDBACK ANIMATION TUNING ---------------- */
@@ -879,10 +926,12 @@ export const ACHIEVEMENTS: Achievement[] = [
     ...every(ofTier("Fair")) },
   { id:"trickyall", name:"Tricky Business", desc:"Catch every Tricky-tier creature.",
     ...every(ofTier("Tricky")) },
-  { id:"crabs",     name:"Crab Legs",       desc:"Land both crab species.",
+  { id:"crabs",     name:"Crab Legs",       desc:"Land both crabs of the Dock.",
     ...every(["crab", "hermitcrab"]) },
   { id:"rays",      name:"Ray of Sunshine", desc:"Land both the Stingray and the Manta Ray.",
-    ...every(["stingray", "ray"]) }
+    ...every(["stingray", "ray"]) },
+  { id:"icebreaker", name:"Ice Breaker",    desc:"Catch every Frozen Lake creature.",
+    ...every(SPECIES.filter(s => s.location === "ice").map(s => s.id)) }
 ];
 
 /* Cosmetic-only rod/line color unlocks, each tied to one achievement above —
@@ -891,10 +940,10 @@ export const ACHIEVEMENTS: Achievement[] = [
    three/dock.ts, and drawLineAndHook(), render-creatures.ts).
    ROD_COSMETICS[0] is the always-available neutral default (achievementId:
    null), reusing the original hardcoded colors exactly, so every save — even
-   one with nothing unlocked — has a valid pick. Six trophy picks chosen for
+   one with nothing unlocked — has a valid pick. Seven trophy picks chosen for
    feeling like a natural showing-off moment rather than an arbitrary grind
    gate: a landmark single-species catch (Predator), a golden catch (Gilded),
-   a whole Deep Channel set (Abyssal), a single big-scoring catch (Crimson),
+   a whole Deep Channel (Abyssal) or Frozen Lake set (Frost), a single big-scoring catch (Crimson),
    and a lifetime-weight milestone (Leviathan). state.rodCosmetic (state.ts)
    holds the selected id; currentRodCosmetic() below resolves it defensively. */
 export const ROD_COSMETICS: RodCosmetic[] = [
@@ -909,7 +958,9 @@ export const ROD_COSMETICS: RodCosmetic[] = [
   { id:"crimson",   achievementId:"highroller", name:"Crimson",
     rodColor:"#9c1f2e", lineColor:"rgba(255, 138, 138, 0.85)" },
   { id:"leviathan", achievementId:"tonne",     name:"Leviathan",
-    rodColor:"#2c4a5e", lineColor:"rgba(140, 205, 232, 0.85)" }
+    rodColor:"#2c4a5e", lineColor:"rgba(140, 205, 232, 0.85)" },
+  { id:"frost",     achievementId:"icebreaker", name:"Frost",
+    rodColor:"#a9e4f7", lineColor:"rgba(214, 245, 255, 0.9)" }
 ];
 
 /** Resolves an id (state.rodCosmetic) to its ROD_COSMETICS entry, defensively
@@ -1033,7 +1084,7 @@ export const ANGLER_IDLE_SWAY_RATE = 0.35; // rad/s phase advance for the weight
 export const ANGLER_IDLE_SWAY_AMP = 0.025; // radians of lean at the peak of that sway
 
 /* ---------------------------------- RUNS --------------------------------- */
-export const RUNNERS: readonly string[] = ["trout", "eel", "moray", "reefshark", "tigershark", "hammer", "white", "abyssal_leviathan", "marlin", "napoleon"];
+export const RUNNERS: readonly string[] = ["trout", "eel", "moray", "reefshark", "tigershark", "hammer", "white", "abyssal_leviathan", "marlin", "napoleon", "northern_pike", "greenland_shark"];
 export const RUN_SECONDS = 2.2;
 export const RUN_ANSWER = 0.2;                  // too soon to be an answer before this
 export const RUN_BONUS = 0.04;                  // catch bar for turning it...
@@ -1044,7 +1095,7 @@ export const RUN_MIN_X = 660, RUN_MAX_X = 1140; // clear of the fight panel
 export const SWIPE_UNITS = 30;                  // how far a thumb slides to count as a swipe
 
 /* --------------------------------- JUMPS --------------------------------- */
-export const JUMPERS: readonly string[] = ["trout", "bluegill", "clown", "marlin", "ray", "void_ray"];
+export const JUMPERS: readonly string[] = ["trout", "bluegill", "clown", "marlin", "ray", "void_ray", "arctic_char"];
 export const JUMP_SECONDS = 1.9;
 export const JUMP_AIR = [0.5, 1.6] as const;    // out of the water between these seconds
 export const JUMP_CALM = [0.75, 1.4] as const;  // the line must be let go all through this
@@ -1052,7 +1103,7 @@ export const JUMP_GRACE = 0.25;                 // no strain for this long after
 
 /* --------------------------------- MOVES --------------------------------- */
 export const MOVERS: Partial<Record<string, "crab" | "ray" | "squid" | "puffer">> = {
-  crab: "crab", hermitcrab: "crab", stingray: "ray",
+  crab: "crab", hermitcrab: "crab", ice_crab: "crab", stingray: "ray",
   cuttlefish: "squid", reefoctopus: "squid", squid: "squid", channel_squid: "squid", puffer: "puffer", lionfish: "puffer"
 };
 export const MOVE_AT = 0.32;                    // how far reeled in it is by then

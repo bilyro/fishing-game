@@ -25,7 +25,7 @@ export const manPicture = (hat: string, coat: string): string => `man_${hat}_${c
 export const MAN_PICTURES: readonly string[] = HATS.flatMap((h) => COATS.map((c) => manPicture(h.id, c.id)));
 
 /** Every rod has a picture of itself and of its reel: one for each ROD_COSMETICS entry. */
-export const RODS: readonly string[] = ["classic", "predator", "gilded", "abyssal", "crimson", "leviathan"];
+export const RODS: readonly string[] = ["classic", "predator", "gilded", "abyssal", "crimson", "leviathan", "frost"];
 export const TACKLE_PICTURES: readonly string[] = [...RODS.flatMap((r) => ["rod_" + r, "reel_" + r]), "worm", "fly", "shrimp", "spinner"];
 
 /** Animals to keep on the dock, only for looks. art/pets.ts draws each as "pet_<id>". */
