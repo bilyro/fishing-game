@@ -218,8 +218,8 @@ const STEPS: readonly [string, string, IconName | null][] = [
 const TIERS: readonly Tier[] = ["Easy", "Fair", "Tricky", "Tough", "Brutal", "Monstrous", "Abyssal"];
 
 function drawHelp(): void {
-  const page = pager(3);
-  if (page) { if (page === 1) drawTricks(); else drawFeats(); return; }
+  const page = pager(2 + pageCount(FEAT_CARDS.length, 9));
+  if (page) { if (page === 1) drawTricks(); else drawFeats(page - 2); return; }
   if (!roundOn()) button("guide", 355, 372, 222, 36, [sign("play", 18, C.gold), word("Play the guide again", 14)], replayGuide);
   STEPS.forEach(([name, body, i], q) => {
     const x = 80 + q * 195;
@@ -233,8 +233,8 @@ function drawHelp(): void {
   row([word("Easy to hard:", 14, C.dim), ...TIERS.map((t) => word(t, 15, tierColor(t)))], 466, 356, "center", 18);
 }
 
-function drawFeats(): void {
-  FEAT_CARDS.forEach((id, q) => {
+function drawFeats(page: number): void {
+  pageOf(FEAT_CARDS, page, 9).forEach((id, q) => {
     const s = speciesById(id)! as Species, t = trickOf(s)!, giant = isBoss(s), x = 80 + (q % 3) * 260, y = 126 + Math.floor(q / 3) * 88;
     card(x, y, 252, 81);
     creature(s, x + 48, y + 41, 82, 54, { phase: state.time * 4 + q });

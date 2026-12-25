@@ -14,7 +14,7 @@ let gl: WebGLRenderer | null = null;
 
 /** One model on a clear square, `ppl` pixels to its length. */
 function shoot(id: string, ppl: number): HTMLCanvasElement {
-  const px = Math.round(ppl * ROOM), d = DESIGNS[id]!, solid = !d.body.length, f = new FishModel(id, 999), m = f.mesh, u = m.material.uniforms, yaw = solid ? 0.2 : 0.3;
+  const px = Math.round(ppl * ROOM), d = DESIGNS[id]!, solid = !d.body.length, f = new FishModel(id, 999), m = f.mesh, u = m.material.uniforms, yaw = (solid ? 0.2 : 0.3) + (d.turn ?? 0);
   gl ??= new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   gl.setPixelRatio(1); gl.setSize(px * TWICE, px * TWICE); gl.setClearColor(0, 0);
   shared.uCaustic.value = 0; shared.uWaterTop.value.set("#8fc0cc"); shared.uWaterMid.value.set("#8fc0cc"); shared.uWaterBot.value.set("#8fc0cc");

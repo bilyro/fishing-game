@@ -28,7 +28,7 @@ export const state: GameState = {
   fish: [],
   hook: {
     x: 640, y: CONFIG.WATER_TOP, targetX: 640, targetY: CONFIG.DEFAULT_DEPTH,
-    fromX: CONFIG.ROD_X, fish: null, castT: 0, jigT: 0, cooldown: 0, stillT: 0
+    fromX: CONFIG.ROD_X, fish: null, castT: 0, jigT: 0, cooldown: 0, stillT: 0, quietT: 0, teased: 0
   },
   cast: { power: 0, dir: 1 },
   reel: null,

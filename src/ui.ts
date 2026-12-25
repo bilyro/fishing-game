@@ -259,7 +259,7 @@ export function angler(hat: string, coat: string, x: number, y: number, h: numbe
 export interface CreatureLook { dir?: number; phase?: number; puff?: number; golden?: number; shape?: boolean; alpha?: number; }
 
 /** A creature centred on (x, y), as large as fits in w x h. `shape` hides it as a dark
-    outline; `golden` is the strength of a golden halo. */
+    outline; `golden` turns it to gold, with a halo this strong. */
 export function creature(s: AnySpecies, x: number, y: number, w: number, h: number, o: CreatureLook = {}): void {
   ctx.save(); ctx.translate(x, y); ctx.globalAlpha *= o.alpha ?? 1;
   if (o.golden) {
@@ -268,6 +268,6 @@ export function creature(s: AnySpecies, x: number, y: number, w: number, h: numb
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
   }
   if ((o.dir ?? 1) < 0) ctx.scale(-1, 1);
-  drawSprite(ctx, s, o.phase ?? 0, w, h, o.puff ?? 0, ui.scale, !!o.shape);
+  drawSprite(ctx, s, o.phase ?? 0, w, h, o.puff ?? 0, ui.scale, !!o.shape, !!o.golden);
   ctx.restore();
 }

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { FEATS, FEAT_UNSEEN_MAX, JUMPERS, MOVERS, RUNNERS, SPECIES, BOSSES, speciesById } from "../src/config";
 import { state, setPhase } from "../src/state";
 import { input } from "../src/input";
-import { planFeat } from "../src/feats";
+import { beatOf, planFeat } from "../src/feats";
 import { FEAT_CARDS, trickOf } from "../src/tricks";
 import { spawnFish } from "../src/spawn";
 import { startRound, update } from "../src/update";
@@ -45,9 +45,21 @@ const follow: Thumb = (_, r) => { r.marker = r.zone; r.vel = 0; }, stray: Thumb 
 const taps = (n: number): Thumb => (m) => { if (m.t > 0.3 && m.t - m.stepT > 0.25 && m.step < n) input.justPressed = true; };
 const sides = (...d: number[]): Thumb => (m) => { if (m.t > 0.3 && m.t - m.stepT > 0.3 && d[m.step]) input.swipe = d[m.step]!; };
 const back: Thumb = (m) => { if (m.t - m.stepT > 0.4) input.swipe = -m.dir; }, along: Thumb = (m) => { input.swipe = m.dir; };
+const onBeat: Thumb = (m) => { if (Math.abs(beatOf(m)!.off) < 0.1 && beatOf(m)!.n > m.count) { input.justPressed = true; input.at = null; } };
+const offBeat: Thumb = (m) => { if (Math.abs(beatOf(m)!.off) > 0.34) { input.justPressed = true; input.at = null; } }, mash: Thumb = () => { input.justPressed = true; input.at = null; };
+const up: Thumb = (m) => { if (m.t - m.stepT > 0.4) input.swipeY = -1; };
+const toLight: Thumb = (m) => { if (m.t - m.stepT > 0.5) input.swipe = m.dir; }, away: Thumb = (m) => { if (m.t - m.stepT > 0.5) input.swipe = -m.dir; };
+const touchGhost = (lit: number): Thumb => (m) => { if (m.t - m.stepT > 0.5) { input.justPressed = true; input.at = { x: m.x + lit * m.dir * 130, y: m.y }; } };
 const keysBack: Thumb = (m) => { input.dx = -m.dir; };
 
 const ANSWERS: Record<string, { right: Thumb[]; wrong: Thumb[] }> = {
+  sardine: { right: [taps(2)], wrong: [taps(1), hold] }, minnow: { right: [taps(2)], wrong: [still] }, frost_smelt: { right: [taps(2)], wrong: [still] },
+  damsel: { right: [onBeat], wrong: [offBeat, still] }, moray: { right: [onBeat], wrong: [still, offBeat] },
+  jelly: { right: [onBeat], wrong: [mash, offBeat] }, abyssal_leviathan: { right: [onBeat], wrong: [still, mash] },
+  boxjelly: { right: [still], wrong: [hold] }, spotted_wolffish: { right: [taps(4)], wrong: [taps(3), hold] }, napoleon: { right: [taps(4)], wrong: [taps(3), still] },
+  lantern_ghost: { right: [toLight, touchGhost(1), (m) => { input.dx = m.dir; }], wrong: [away, still, touchGhost(-1)] },
+  tigershark: { right: [sides(1, -1, 1), sides(-1, 1, -1)], wrong: [sides(1, -1), sides(1, 1, 1)] }, reefshark: { right: [hold], wrong: [still] },
+  greenland_shark: { right: [up, () => { input.dy = -1; }], wrong: [still, () => { input.swipeY = 1; }] },
   eel: { right: [still], wrong: [hold] },
   angler: { right: [follow], wrong: [stray] },
   hammer: { right: [back, keysBack], wrong: [along, still] },
@@ -59,10 +71,10 @@ const ANSWERS: Record<string, { right: Thumb[]; wrong: Thumb[] }> = {
   old_frostback: { right: [taps(3)], wrong: [taps(2), hold] }
 };
 
-test("five fish and the four giants have one, and it is all they do", () => {
+test("whoever has one does nothing else, and the four giants all do", () => {
   assert.deepEqual(Object.keys(FEATS).sort(), Object.keys(ANSWERS).sort());
   for (const id of Object.keys(FEATS)) { assert.ok([...SPECIES, ...BOSSES].some((s) => s.id === id), id); assert.ok(!RUNNERS.includes(id) && !JUMPERS.includes(id) && !MOVERS[id], id); }
-  assert.ok(BOSSES.every((b) => FEATS[b.id])); assert.equal(new Set(Object.values(FEATS)).size, 9);
+  assert.ok(BOSSES.every((b) => FEATS[b.id])); for (const s of SPECIES) assert.ok(s.junk || FEATS[s.id] || MOVERS[s.id] || JUMPERS.includes(s.id) || RUNNERS.includes(s.id), s.id + " does something");
   for (const id of FEAT_CARDS) assert.ok(trickOf({ id })!.answer);
   const r = {} as Reel; state.guide = { step: "reel", t: 0 }; planFeat(r, sp("eel")); assert.equal(r.featAt, undefined, "not in the guide"); state.guide = null;
 });

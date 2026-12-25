@@ -48,7 +48,12 @@ export const CONFIG: Config = {
   // Attraction
   BITE_RADIUS: 118,        // how close a creature must be to notice the lure
   STRIKE_DISTANCE: 34,     // how close it must get before it can actually bite
-  INTEREST_DELAY: 0.55,    // seconds of interest before it may commit
+  APPROACH: 1,             // how fast an interested one comes, times its cruising speed...
+  APPROACH_MIN: 85,        // ...and even a slow one no slower than this, units/sec
+  CURIOUS_SECONDS: 1.2,    // with the lure kept moving and nobody interested, the nearest one comes to look
+  CURIOUS_RADIUS: 420,     // ...from no further than this
+  TEASE_BITE: 0.18,        // each one that turns away makes the next this much likelier to bite
+  INTEREST_DELAY: 0.4,    // seconds of interest before it may commit
   REACT_WINDOW: 1.15,      // seconds to strike once something bites
   NIGHT_BITE_BONUS: 0.12,  // nocturnal feeding: a small flat bump to bite-commit
                            // chance during the night band — deliberately small,
@@ -191,67 +196,67 @@ export const SPECIES: Species[] = [
   { id:"sardine", name:"Glass Sardine", shape:"fish", rarity:26,
     weight:[0.05, 0.25], ptsPerKg:60, length:44, color:"#d8e6f2", accent:"#9ab5cc", speed:64,
     depth:[300, 390], range:[0.25, 1.0], bitePower:0.90,
-    zoneWidth:0.44, zoneSpeed:0.070, pull:1.90, grip:0.45, lungeEvery:999,
+    zoneWidth:0.374, zoneSpeed:0.088, pull:1.672, grip:0.585, lungeEvery:999,
     trait:"none", tier:"Easy", junk:false, location:"dock", points:0 },
   { id:"minnow", name:"Silver Minnow", shape:"fish", rarity:20,
     weight:[0.03, 0.15], ptsPerKg:70, length:34, color:"#c7d6e0", accent:"#7d94a8", speed:80,
     depth:[300, 380], range:[0.22, 0.85], bitePower:0.95,
-    zoneWidth:0.46, zoneSpeed:0.065, pull:2.00, grip:0.40, lungeEvery:999,
+    zoneWidth:0.391, zoneSpeed:0.081, pull:1.76, grip:0.52, lungeEvery:999,
     trait:"none", tier:"Easy", junk:false, location:"dock", points:0 },
   { id:"jelly", name:"Moon Jellyfish", shape:"jelly", rarity:12,
     weight:[0.3, 1.6], ptsPerKg:18, length:50, color:"#bfd8ff", accent:"#8ab4ee", speed:22,
     depth:[320, 560], range:[0.26, 1.0], bitePower:0.92,
-    zoneWidth:0.42, zoneSpeed:0.075, pull:1.75, grip:0.50, lungeEvery:999,
+    zoneWidth:0.357, zoneSpeed:0.094, pull:1.54, grip:0.65, lungeEvery:999,
     trait:"none", tier:"Easy", junk:false, location:"dock", points:0 },
   { id:"crab", name:"Snapping Crab", shape:"crab", rarity:10,
     weight:[0.4, 2.6], ptsPerKg:14, length:52, color:"#e2664a", accent:"#a83a26", speed:26,
     depth:[672, 690], range:[0.20, 1.0], bitePower:0.85,
-    zoneWidth:0.37, zoneSpeed:0.100, pull:1.50, grip:0.65, lungeEvery:4.5,
+    zoneWidth:0.315, zoneSpeed:0.125, pull:1.32, grip:0.845, lungeEvery:4.5,
     trait:"pinch", tier:"Easy", junk:false, location:"dock", points:0 },
   { id:"hermitcrab", name:"Hermit Crab", shape:"crab", rarity:11,
     weight:[0.1, 0.6], ptsPerKg:20, length:30, color:"#d4a86a", accent:"#7a5a2e", speed:20,
     depth:[660, 690], range:[0.18, 0.8], bitePower:0.90,
-    zoneWidth:0.42, zoneSpeed:0.080, pull:1.70, grip:0.55, lungeEvery:5.5,
+    zoneWidth:0.357, zoneSpeed:0.1, pull:1.496, grip:0.715, lungeEvery:5.5,
     trait:"pinch", tier:"Easy", junk:false, location:"dock", points:0 },
   { id:"clown", name:"Coral Clownfish", shape:"fish", rarity:14,
     weight:[0.15, 0.9], ptsPerKg:55, length:54, color:"#ff9438", accent:"#fff2e0", speed:76,
     depth:[330, 450], range:[0.28, 0.95], bitePower:0.75,
-    zoneWidth:0.32, zoneSpeed:0.135, pull:1.25, grip:0.82, lungeEvery:3.8,
+    zoneWidth:0.240, zoneSpeed:0.176, pull:1.12, grip:1.21, lungeEvery:3.8,
     trait:"none", tier:"Fair", junk:false, location:"dock", points:0 },
   { id:"trout", name:"Rainbow Trout", shape:"fish", rarity:11,
     weight:[0.8, 5.0], ptsPerKg:16, length:66, color:"#8fd0c8", accent:"#d76a8a", speed:88,
     depth:[340, 500], range:[0.28, 1.0], bitePower:0.70,
-    zoneWidth:0.29, zoneSpeed:0.150, pull:1.12, grip:0.90, lungeEvery:3.4,
+    zoneWidth:0.238, zoneSpeed:0.18, pull:1.03, grip:1.215, lungeEvery:3.4,
     trait:"none", tier:"Fair", junk:false, location:"dock", points:0 },
   { id:"bluegill", name:"Bluegill", shape:"fish", rarity:13,
     weight:[0.2, 1.1], ptsPerKg:45, length:48, color:"#5fa0c8", accent:"#2c5a78", speed:70,
     depth:[330, 460], range:[0.27, 0.95], bitePower:0.78,
-    zoneWidth:0.34, zoneSpeed:0.125, pull:1.30, grip:0.78, lungeEvery:4.0,
+    zoneWidth:0.246, zoneSpeed:0.172, pull:1.15, grip:1.18, lungeEvery:4.0,
     trait:"none", tier:"Fair", junk:false, location:"dock", points:0 },
   { id:"cuttlefish", name:"Giant Cuttlefish", shape:"squid", rarity:10,
     weight:[0.4, 2.2], ptsPerKg:32, length:46, color:"#c98fd6", accent:"#6b3a80", speed:50,
     depth:[350, 480], range:[0.28, 0.9], bitePower:0.72,
-    zoneWidth:0.30, zoneSpeed:0.130, pull:1.15, grip:0.80, lungeEvery:3.6,
+    zoneWidth:0.240, zoneSpeed:0.174, pull:1.06, grip:1.20, lungeEvery:3.6,
     trait:"ink", tier:"Fair", junk:false, location:"dock", points:0 },
   { id:"puffer", name:"Spiny Pufferfish", shape:"puffer", rarity:9,
     weight:[0.9, 4.2], ptsPerKg:22, length:60, color:"#f2d06b", accent:"#8a6c1f", speed:44,
     depth:[400, 540], range:[0.32, 1.0], bitePower:0.62,
-    zoneWidth:0.26, zoneSpeed:0.165, pull:1.00, grip:1.00, lungeEvery:3.0,
+    zoneWidth:0.234, zoneSpeed:0.182, pull:0.96, grip:1.18, lungeEvery:3.0,
     trait:"inflate", tier:"Tricky", junk:false, location:"reef", points:0 },
   { id:"boxjelly", name:"Box Jellyfish", shape:"jelly", rarity:7,
     weight:[0.5, 2.0], ptsPerKg:26, length:46, color:"#c9f2e8", accent:"#5fb89e", speed:30,
     depth:[400, 600], range:[0.34, 1.0], bitePower:0.60,
-    zoneWidth:0.26, zoneSpeed:0.160, pull:0.95, grip:0.98, lungeEvery:3.2,
+    zoneWidth:0.234, zoneSpeed:0.176, pull:0.912, grip:1.156, lungeEvery:3.2,
     trait:"pinch", tier:"Tricky", junk:false, location:"reef", points:0 },
   { id:"stingray", name:"Stingray", shape:"ray", rarity:9,
     weight:[2, 9], ptsPerKg:20, length:64, color:"#6b8f7a", accent:"#33473b", speed:58,
     depth:[380, 520], range:[0.30, 0.95], bitePower:0.68,
-    zoneWidth:0.28, zoneSpeed:0.140, pull:1.10, grip:0.86, lungeEvery:3.6,
+    zoneWidth:0.252, zoneSpeed:0.154, pull:1.056, grip:1.015, lungeEvery:3.6,
     trait:"glide", tier:"Tricky", junk:false, location:"reef", points:0 },
   { id:"eel", name:"Electric Eel", shape:"fish", rarity:8,
     weight:[0.7, 4.5], ptsPerKg:24, length:84, color:"#f2e14a", accent:"#3a3a1a", speed:56,
     depth:[420, 560], range:[0.34, 1.0], bitePower:0.58,
-    zoneWidth:0.255, zoneSpeed:0.170, pull:0.98, grip:1.02, lungeEvery:2.8,
+    zoneWidth:0.23, zoneSpeed:0.187, pull:0.941, grip:1.204, lungeEvery:2.8,
     trait:"thrash", tier:"Tricky", junk:false, location:"reef", points:0 },
   { id:"squid", name:"Ink Squid", shape:"squid", rarity:7,
     weight:[1.5, 9], ptsPerKg:15, length:70, color:"#b675d6", accent:"#5d2f7a", speed:70,
@@ -299,10 +304,10 @@ export const SPECIES: Species[] = [
   // selectable at all (see nextLocation(), state.ts); every entry below is
   // exclusive to it (`location:"channel"`) — pickSpecies() (spawn.ts) only
   // draws these while state.location === "channel".
-  { id:"lantern_ghost", name:"Ghost Lanternfish", shape:"fish", rarity:4,
+  { id:"lantern_ghost", name:"Ghost Lanternfish", shape:"fish", rarity:1.8,
     weight:[4, 18], ptsPerKg:20, length:70, color:"#3fe0d0", accent:"#0d5c56", speed:50,
-    depth:[420,520], range:[0.55,1], bitePower:0.55,
-    zoneWidth:0.220, zoneSpeed:0.190, pull:0.85, grip:1.05, lungeEvery:2.6,
+    depth:[420,520], range:[0.55,1], bitePower:0.42,
+    zoneWidth:0.200, zoneSpeed:0.211, pull:0.76, grip:1.13, lungeEvery:2.3,
     trait:"none", tier:"Abyssal", junk:false, location:"channel", points:0 },
   { id:"channel_squid", name:"Channel Squid", shape:"squid", rarity:3,
     weight:[10, 40], ptsPerKg:12, length:80, color:"#8f4dff", accent:"#3a1a66", speed:60,
@@ -331,22 +336,22 @@ export const SPECIES: Species[] = [
   { id:"damsel", name:"Azure Damselfish", shape:"fish", rarity:15,
     weight:[0.05, 0.3], ptsPerKg:58, length:40, color:"#2f7fd6", accent:"#ffd23f", speed:72,
     depth:[300, 400], range:[0.24, 0.9], bitePower:0.90,
-    zoneWidth:0.44, zoneSpeed:0.072, pull:1.85, grip:0.48, lungeEvery:999,
+    zoneWidth:0.374, zoneSpeed:0.09, pull:1.628, grip:0.624, lungeEvery:999,
     trait:"none", tier:"Easy", junk:false, location:"dock", points:0 },
   { id:"seastar", name:"Painted Sea Star", shape:"crab", rarity:11,
     weight:[0.1, 0.5], ptsPerKg:16, length:34, color:"#ff7aa8", accent:"#c23f74", speed:14,
     depth:[655, 690], range:[0.20, 0.85], bitePower:0.92,
-    zoneWidth:0.46, zoneSpeed:0.060, pull:1.70, grip:0.50, lungeEvery:999,
+    zoneWidth:0.391, zoneSpeed:0.075, pull:1.496, grip:0.65, lungeEvery:999,
     trait:"none", tier:"Easy", junk:false, location:"dock", points:0 },
   { id:"lionfish", name:"Firespine Lionfish", shape:"puffer", rarity:8,
     weight:[0.4, 2.0], ptsPerKg:34, length:42, color:"#ff5a3c", accent:"#1a1410", speed:40,
     depth:[380, 520], range:[0.30, 0.95], bitePower:0.65,
-    zoneWidth:0.27, zoneSpeed:0.150, pull:1.02, grip:0.94, lungeEvery:3.2,
+    zoneWidth:0.243, zoneSpeed:0.165, pull:0.979, grip:1.109, lungeEvery:3.2,
     trait:"inflate", tier:"Tricky", junk:false, location:"reef", points:0 },
   { id:"reefoctopus", name:"Reef Octopus", shape:"squid", rarity:7,
     weight:[0.6, 3.0], ptsPerKg:28, length:48, color:"#c2704a", accent:"#5a2f1a", speed:46,
     depth:[400, 560], range:[0.32, 0.95], bitePower:0.63,
-    zoneWidth:0.265, zoneSpeed:0.155, pull:1.00, grip:0.96, lungeEvery:3.4,
+    zoneWidth:0.239, zoneSpeed:0.171, pull:0.96, grip:1.133, lungeEvery:3.4,
     trait:"ink", tier:"Tricky", junk:false, location:"reef", points:0 },
   { id:"moray", name:"Coral Moray", shape:"fish", rarity:5.5,
     weight:[2, 10], ptsPerKg:19, length:78, color:"#3a5a3a", accent:"#1c2e1c", speed:52,
@@ -363,27 +368,27 @@ export const SPECIES: Species[] = [
   { id:"frost_smelt", name:"Frost Smelt", shape:"fish", rarity:7,
     weight:[0.1, 0.4], ptsPerKg:320, length:36, color:"#8cc3dc", accent:"#4f86a8", speed:84,
     depth:[300, 420], range:[0.22, 1.0], bitePower:0.9,
-    zoneWidth:0.42, zoneSpeed:0.082, pull:1.8, grip:0.5, lungeEvery:999,
+    zoneWidth:0.357, zoneSpeed:0.103, pull:1.584, grip:0.65, lungeEvery:999,
     trait:"none", tier:"Easy", junk:false, location:"ice", points:0 },
   { id:"ice_crab", name:"Ice Crab", shape:"crab", rarity:6,
     weight:[0.6, 3.2], ptsPerKg:62, length:54, color:"#7cc0e6", accent:"#3f79ad", speed:24,
     depth:[672, 690], range:[0.2, 1.0], bitePower:0.82,
-    zoneWidth:0.36, zoneSpeed:0.105, pull:1.48, grip:0.68, lungeEvery:4.3,
+    zoneWidth:0.306, zoneSpeed:0.131, pull:1.302, grip:0.884, lungeEvery:4.3,
     trait:"pinch", tier:"Easy", junk:false, location:"ice", points:0 },
   { id:"arctic_char", name:"Arctic Char", shape:"fish", rarity:7,
     weight:[1.5, 8], ptsPerKg:42, length:70, color:"#3f7680", accent:"#f25a2a", speed:92,
     depth:[340, 500], range:[0.28, 1.0], bitePower:0.68,
-    zoneWidth:0.285, zoneSpeed:0.155, pull:1.1, grip:0.92, lungeEvery:3.3,
+    zoneWidth:0.234, zoneSpeed:0.186, pull:1.012, grip:1.242, lungeEvery:3.3,
     trait:"none", tier:"Fair", junk:false, location:"ice", points:0 },
   { id:"northern_pike", name:"Northern Pike", shape:"fish", rarity:5,
     weight:[3, 16], ptsPerKg:30, length:112, color:"#6f8a3e", accent:"#d9813a", speed:112,
     depth:[380, 560], range:[0.34, 1.0], bitePower:0.6,
-    zoneWidth:0.255, zoneSpeed:0.17, pull:0.98, grip:1, lungeEvery:2.8,
+    zoneWidth:0.23, zoneSpeed:0.187, pull:0.941, grip:1.18, lungeEvery:2.8,
     trait:"lunge", tier:"Tricky", junk:false, location:"ice", points:0 },
   { id:"crystal_icefish", name:"Crystal Icefish", shape:"fish", rarity:4.5,
     weight:[1.5, 7], ptsPerKg:70, length:80, color:"#bfe3f5", accent:"#5b78bd", speed:48,
     depth:[430, 610], range:[0.38, 1.0], bitePower:0.58,
-    zoneWidth:0.25, zoneSpeed:0.172, pull:0.96, grip:1.02, lungeEvery:2.9,
+    zoneWidth:0.225, zoneSpeed:0.189, pull:0.922, grip:1.204, lungeEvery:2.9,
     trait:"none", tier:"Tricky", junk:false, location:"ice", points:0 },
   { id:"spotted_wolffish", name:"Spotted Wolffish", shape:"fish", rarity:3.5,
     weight:[6, 26], ptsPerKg:28, length:104, color:"#6277a8", accent:"#27304f", speed:46,
@@ -786,7 +791,7 @@ export const BITE_WRIGGLE_FIN_RATE = 18;
 /** The giants, one for each place: see bosses.ts. */
 export const BOSS_IDS = ["old_whiskers", "big_bruno", "sea_serpent", "old_frostback"] as const;
 
-export const BOSS_CHANCE = 0.2;           // odds a round has one
+export const BOSS_CHANCE = 0.35;          // odds a round has one
 export const BOSS_AFTER = 20;             // earliest it swims in, seconds into the round
 export const BOSS_LATEST = 55;            // latest, so there is time to reach it
 export const BOSS_BEFORE_END = 15;        // never in the last seconds
@@ -1084,7 +1089,7 @@ export const ANGLER_IDLE_SWAY_RATE = 0.35; // rad/s phase advance for the weight
 export const ANGLER_IDLE_SWAY_AMP = 0.025; // radians of lean at the peak of that sway
 
 /* ---------------------------------- RUNS --------------------------------- */
-export const RUNNERS: readonly string[] = ["trout", "moray", "reefshark", "tigershark", "abyssal_leviathan", "marlin", "napoleon", "northern_pike", "greenland_shark"];
+export const RUNNERS: readonly string[] = ["trout", "marlin", "northern_pike"];
 export const RUN_SECONDS = 2.2;
 export const RUN_ANSWER = 0.2;                  // too soon to be an answer before this
 export const RUN_BONUS = 0.04;                  // catch bar for turning it...
@@ -1103,7 +1108,7 @@ export const JUMP_GRACE = 0.25;                 // no strain for this long after
 
 /* --------------------------------- MOVES --------------------------------- */
 export const MOVERS: Partial<Record<string, "crab" | "ray" | "squid" | "puffer">> = {
-  crab: "crab", hermitcrab: "crab", ice_crab: "crab", stingray: "ray",
+  crab: "crab", hermitcrab: "crab", ice_crab: "crab", stingray: "ray", seastar: "ray",
   cuttlefish: "squid", reefoctopus: "squid", squid: "squid", channel_squid: "squid", puffer: "puffer", lionfish: "puffer"
 };
 export const MOVE_AT = 0.32;                    // how far reeled in it is by then
@@ -1114,18 +1119,25 @@ export const MOVE_CALM = JUMP_CALM;             // a puffer's line must be let g
 export const SQUID_HIDE = 0.8;                  // seconds a squid is gone in its ink
 export const MOVE_REACH = 170;                  // how near a squid a tap must land
 
-/** Something only this creature does, once in a fight (feats.ts). These fish do not run as well. */
+/** What a creature does once in a fight (feats.ts); only small fry share one. These fish do not run as well. */
 export const FEATS: Partial<Record<string, FeatKind>> = {
   eel: "spark", angler: "dark", hammer: "shake", white: "dive", crystal_icefish: "fade",
+  sardine: "wriggle", minnow: "wriggle", frost_smelt: "wriggle", damsel: "hole", moray: "hole", jelly: "pulse", boxjelly: "sting",
+  spotted_wolffish: "chew", lantern_ghost: "ghost", abyssal_leviathan: "snap", tigershark: "roll", reefshark: "circle",
+  greenland_shark: "sleep", napoleon: "charge",
   old_whiskers: "mud", big_bruno: "gulp", sea_serpent: "wave", old_frostback: "freeze"
 };
 export const FEAT_AT = 0.32, FEAT_AT_GIANT = 0.5;   // how far reeled in it is by then; a giant's comes between its two runs
 /** Seconds to answer in; for "shake", for each swipe. */
-export const FEAT_SECONDS: Record<FeatKind, number> = { spark: 1.4, dark: 2.6, shake: 1.4, dive: 1.6, fade: 1.9, mud: 2.6, gulp: 2.4, wave: 2, freeze: 2.4 };
+export const FEAT_SECONDS: Record<FeatKind, number> = { spark: 1.4, dark: 2.6, shake: 1.4, dive: 1.6, fade: 1.9, mud: 2.6, gulp: 2.4, wave: 2, freeze: 2.4,
+  wriggle: 1.8, hole: 3.4, pulse: 2.9, sting: 1.4, chew: 2.6, ghost: 1.6, snap: 3.5, roll: 3, circle: 2.6, sleep: 2.6, charge: 2.4 };
 export const FEAT_REST = 0.9;                  // then this long to see how it went
-export const FEAT_STEPS: Partial<Record<FeatKind, number>> = { shake: 2, mud: 2, freeze: 3 };   // swipes or taps
-export const FEAT_CALM = { spark: [0.75, 1.4], wave: [0.9, 2] } as const;      // the line must be let go all through this
+export const FEAT_STEPS: Partial<Record<FeatKind, number>> = { shake: 2, mud: 2, freeze: 3, wriggle: 2, hole: 1, pulse: 2, chew: 4, ghost: 2, snap: 3, roll: 3, sleep: 2, charge: 4 };   // swipes or taps
+export const FEAT_CALM = { spark: [0.75, 1.4], sting: [0.75, 1.4], wave: [0.9, 2] } as const;      // the line must be let go all through this
 export const FEAT_HIDE = { dark: [0.8, 2.6], fade: [0.7, 1.9] } as const;      // the mark is watched between these...
+/** Feats with a beat: its first moment, seconds between them, and how near one a tap must land. */
+export const FEAT_BEAT: Partial<Record<FeatKind, readonly [number, number, number]>> = { pulse: [0.9, 0.8, 0.24], snap: [0.9, 0.75, 0.22], hole: [1.0, 1.05, 0.32] };
+export const FEAT_GHOST = 130;                  // how far to each side a ghost drifts
 export const FEAT_ONTO = 0.5;                  // ...and must be on the fish for this share of it
 export const FEAT_HOLD = 1.1;                  // seconds of steady hold through the gulp
 export const FEAT_COST = 0.14;                 // strain for missing it...

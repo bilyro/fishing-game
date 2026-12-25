@@ -228,7 +228,7 @@ function launchCast(): void {
   h.fromX = CONFIG.ROD_X;
   h.targetX = lerp(CONFIG.CAST_MIN_X, CONFIG.CAST_MAX_X, state.cast.power);
   h.targetY = CONFIG.DEFAULT_DEPTH;
-  h.castT = 0; h.stillT = 0;
+  h.castT = 0; h.stillT = 0; h.quietT = 0; h.teased = 0;
   h.y = CONFIG.ROD_Y;
   h.x = CONFIG.ROD_X;
   sfxCast();
@@ -492,6 +492,19 @@ function newWaypoint(f: Fish): void {
   if (rng() < IDLE_DART_CHANCE) f.burst = Math.max(f.burst, f.cruise * rand(IDLE_DART_BURST_MIN, IDLE_DART_BURST_MAX));
 }
 
+/** Nobody has to wait long: work the lure, and before long the nearest creature comes to look. */
+function drawCurious(dt: number): void {
+  const h = state.hook;
+  if (state.guide || state.fish.some((f) => f.mood === "interested")) { h.quietT = 0; return; }
+  if (h.stillT > CONFIG.STILL_SECONDS || (h.quietT += dt) < CONFIG.CURIOUS_SECONDS) return;
+  let best: Fish | null = null, near = CONFIG.CURIOUS_RADIUS;
+  for (const f of state.fish) {
+    const d = Math.hypot(f.x - h.x, (f.y - h.y) * 1.6);        // depth counts for more, so aiming for it still pays
+    if (d < near && f.mood === "roam" && !f.phantom && !f.shyT && !f.species.junk && !isBoss(f.species) && canReach(f.species, h.y)) { best = f; near = d; }
+  }
+  if (best) { best.mood = "interested"; best.interestT = 0; h.quietT = 0; }
+}
+
 function updateFish(dt: number): void {
   const h = state.hook;
   const lureLive = (state.phase === "waiting" || state.phase === "sinking");
@@ -543,7 +556,7 @@ function updateFish(dt: number): void {
       // burst of nerve each time the lure twitches.
       steer(f, dt, h.x, h.y, TURN_RATE_INTERESTED);
       clampPitch(f, PITCH_INTERESTED);
-      drive = (0.55 + (h.jigT > 0 ? 0.75 : 0)) * (d < 90 ? 0.7 : 1);
+      drive = (Math.max(CONFIG.APPROACH, (s as Species).junk ? 0 : CONFIG.APPROACH_MIN / f.speed) + (h.jigT > 0 ? 0.75 : 0)) * (d < 90 ? 0.7 : 1);
       f.interestT += dt;
 
       // A giant only has to get its mouth to the lure, and it always takes it.
@@ -555,10 +568,10 @@ function updateFish(dt: number): void {
         // Junk's bite chance is location-scaled (fix-junk-bite-rate), not the
         // species' own static bitePower field — see JUNK_BITE_POWER, config.ts.
         const bp = realSpecies.junk ? JUNK_BITE_POWER[state.location] : realSpecies.bitePower;
-        if (boss || rng() < gear.bitePower(bp)) {
+        if (boss || rng() < gear.bitePower(bp + CONFIG.TEASE_BITE * h.teased)) {
           const rf = f as RoamingFish;
           if (!boss) applyTrophySense(rf);                 // passive: it comes in heavier
-          h.fish = rf;
+          h.fish = rf; h.teased = 0; h.quietT = 0;
           state.fish.splice(i, 1);
           state.bite.timer = gear.reactWindow();
           addSplash(h.x, h.y, 6, 70);
@@ -568,6 +581,7 @@ function updateFish(dt: number): void {
           setPhase("biting");
           continue;
         }
+        h.teased++;
         f.mood = "roam"; f.interestT = 0; f.burst = f.cruise * 0.9; f.shyT = CONFIG.SHY_SECONDS;  // shied off
         newWaypoint(f);
       }
@@ -829,6 +843,7 @@ export function update(dt: number): void {
 
       h.stillT = input.dx || input.dy ? 0 : h.stillT + dt;
       if (consumePress()) jig();
+      drawCurious(dt);
       consumeRelease();
 
       // Reeled all the way back to the dock — recast.

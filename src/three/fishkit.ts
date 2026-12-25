@@ -5,7 +5,8 @@
 
 export type Row = [x: number, top: number, bottom: number, half: number];
 export interface Fin { x: number; y: number; z: number; long: number; wide: number; back: number; droop: number; at: [number, number, number, number]; beat: number }
-export interface Design { top?: number; alpha?: number; flap?: number; parts?: (p: Parts) => void; size?: number; body: Row[]; eye: { x: number; y: number; r: number; iris: string } | null; paint(c: CanvasRenderingContext2D): void; pair: Fin[]; eyeColor: [number, number, number]; scaly: number }
+/** `turn` shows it from further in front, for one whose head is the point of it. */
+export interface Design { turn?: number; top?: number; alpha?: number; flap?: number; parts?: (p: Parts) => void; size?: number; body: Row[]; eye: { x: number; y: number; r: number; iris: string } | null; paint(c: CanvasRenderingContext2D): void; pair: Fin[]; eyeColor: [number, number, number]; scaly: number }
 /** The painting: pixels to a body length, its size, and where the middle of the fish is. The bottom 300 rows hold the side fins. */
 export const PX = 1000, W = 1240, H = 1000, CY = 350;
 

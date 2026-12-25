@@ -25,7 +25,7 @@ test("one giant for each place, apart from SPECIES but found by id", () => {
   }
 });
 
-test("about one round in five has one, never early, late or in the guided round", () => {
+test("about one round in three has one, never early, late or in the guided round", () => {
   initSeed(5);
   let n = 0;
   for (let i = 0; i < 4000; i++) {

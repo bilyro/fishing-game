@@ -31,7 +31,7 @@ export interface Config {
 
   BITE_RADIUS: number;
   STRIKE_DISTANCE: number;
-  INTEREST_DELAY: number;
+  INTEREST_DELAY: number; APPROACH: number; APPROACH_MIN: number; CURIOUS_SECONDS: number; CURIOUS_RADIUS: number; TEASE_BITE: number;
   REACT_WINDOW: number;
   NIGHT_BITE_BONUS: number;
 
@@ -444,6 +444,9 @@ export interface Hook {
   cooldown: number;
   /** Seconds since the lure last moved. */
   stillT: number;
+  /** Seconds it has been worked with nobody interested, and how many turned away since the last bite. */
+  quietT: number;
+  teased: number;
 }
 
 export interface CastState {
@@ -503,10 +506,11 @@ export interface Jump { t: number; dir: number; fromX: number; fromY: number; up
 /** A crab, ray, squid or puffer doing its own thing: where it goes, the taps or seconds held, and whether it was answered. */
 export interface Move { kind: "crab" | "ray" | "squid" | "puffer"; t: number; fromX: number; fromY: number; toX: number; toY: number; count: number; ok: boolean; }
 
-export type FeatKind = "spark" | "dark" | "shake" | "dive" | "fade" | "mud" | "gulp" | "wave" | "freeze";
+export type FeatKind = "spark" | "dark" | "shake" | "dive" | "fade" | "mud" | "gulp" | "wave" | "freeze"
+  | "wriggle" | "hole" | "pulse" | "sting" | "chew" | "ghost" | "snap" | "roll" | "circle" | "sleep" | "charge";
 /** A feat under way: when the last swipe or tap counted and how many have, the way it pulls,
-    seconds held or on the mark, how and when it ended, and where the lure was and how tight the line. */
-export interface Feat { kind: FeatKind; t: number; stepT: number; step: number; dir: number; count: number; ok: boolean; doneT: number | null; x: number; y: number; fromX: number; strain: number; }
+    seconds held or on the mark (or the last beat used up), how and when it ended, and where the lure was and how tight the line. */
+export interface Feat { kind: FeatKind; t: number; stepT: number; step: number; dir: number; count: number; ok: boolean; doneT: number | null; x: number; y: number; fromX: number; fromY: number; strain: number; }
 
 export interface Banner {
   title: string;

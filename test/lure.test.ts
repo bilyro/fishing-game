@@ -33,6 +33,33 @@ test("reeling all the way in brings the lure back to the rod", async () => {
   assert.ok(nearRod(state.hook), `${state.hook.x}, ${state.hook.y}`);
 });
 
+test("a lure kept moving soon draws the nearest fish, a still one does not, and each refusal makes the next bite likelier", async () => {
+  const { state, setPhase } = await import("../src/state"), { input } = await import("../src/input"), { spawnFish } = await import("../src/spawn");
+  const { startRound, update } = await import("../src/update"), { SPECIES } = await import("../src/config");
+  const trout = SPECIES.find((s) => s.id === "trout")!;
+  const wait = (moving: boolean, far = 300): boolean => {
+    startRound(); setPhase("waiting"); state.round.chestIn = state.round.bossAt = null; state.fish.length = 0;
+    const f = spawnFish(false, trout); state.fish.push(f); Object.assign(state.hook, { x: 700, y: 420, targetX: 700, targetY: 420 });
+    for (let i = 0; i < 60 * 2.5; i++) {
+      state.fish.length = 1; if (f.mood === "interested") return true;
+      f.x = 700 + far; f.y = 420; input.dx = moving ? (i % 20 < 10 ? 1 : -1) : 0; update(1 / 60);
+    }
+    return false;
+  };
+  assert.ok(wait(true)); assert.ok(!wait(false), "still"); assert.ok(!wait(true, 700), "too far"); input.dx = 0;
+  const bites = (teased: number): number => {
+    let n = 0;
+    for (let i = 0; i < 300; i++) {
+      startRound(); setPhase("waiting"); state.fish.length = 0; state.round.chestIn = state.round.bossAt = null;
+      const f = spawnFish(false, trout); state.fish.push(f); Object.assign(state.hook, { x: 700, y: 420, targetX: 700, targetY: 420, teased });
+      Object.assign(f, { x: 705, y: 420, mood: "interested", interestT: 2 }); update(1 / 60);
+      if ((state.phase as string) === "biting") n++; else assert.equal(state.hook.teased, teased + 1);
+    }
+    return n / 300;
+  };
+  assert.ok(bites(1) > bites(0) + 0.06);
+});
+
 test("the bait stays in the fish's mouth until the catch has been shown", async () => {
   const { SPECIES } = await import("../src/config");
   const { baitTaken } = await import("../src/gear");

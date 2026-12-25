@@ -1,4 +1,4 @@
-import { JUMPERS, MOVERS, RUNNERS, FEATS } from "./config";
+import { BOSS_IDS, JUMPERS, MOVERS, RUNNERS, FEATS } from "./config";
 import type { AnySpecies, FeatKind } from "./types";
 
 /* -------------------------------- TRICKS ---------------------------------
@@ -23,7 +23,18 @@ const FEAT_WORDS: Record<FeatKind, Trick> = {
   mud: { does: "Stirs up mud", answer: "Wipe left and right" },
   gulp: { does: "Takes a big gulp", answer: "Hold on tight" },
   wave: { does: "Sends a big wave", answer: "Let go until it passes" },
-  freeze: { does: "Freezes the line", answer: "Tap three times" }
+  freeze: { does: "Freezes the line", answer: "Tap three times" },
+  wriggle: { does: "Wriggles", answer: "Tap twice" },
+  hole: { does: "Hides in the coral", answer: "Tap when it peeks out" },
+  pulse: { does: "Pulses", answer: "Tap on the beat" },
+  sting: { does: "Stings", answer: "Let go" },
+  chew: { does: "Chews the line", answer: "Tap four times" },
+  ghost: { does: "Splits in two", answer: "Swipe to the light" },
+  snap: { does: "Snaps at the line", answer: "Tap as each ring closes" },
+  roll: { does: "Rolls up in the line", answer: "Swipe left and right" },
+  circle: { does: "Swims in circles", answer: "Hold on tight" },
+  sleep: { does: "Falls asleep", answer: "Swipe up, twice" },
+  charge: { does: "Charges at you", answer: "Tap four times" }
 };
 
 /** Null for one that only pulls. */
@@ -39,13 +50,13 @@ export function trickOf(s: Pick<AnySpecies, "id">): Trick | null {
 
 /** The help page: an example of each, and who else does it. */
 export const TRICK_CARDS: readonly { id: string; title: string; answer: string; who: string }[] = [
-  { id: "tigershark", title: "RUNS", answer: "Swipe the other way", who: "Sharks, marlin, pike" },
+  { id: "northern_pike", title: "RUNS", answer: "Swipe the other way", who: "Trout, marlin, pike" },
   { id: "ray", title: "JUMPS", answer: "Let go in the air", who: "Trout, marlin, manta" },
   { id: "crab", title: "GRIPS A ROCK", answer: MOVE_WORDS.crab.answer, who: "Crabs" },
   { id: "squid", title: "HIDES IN INK", answer: MOVE_WORDS.squid.answer, who: "Squid, octopus" },
-  { id: "stingray", title: "STICKS TO SAND", answer: MOVE_WORDS.ray.answer, who: "Stingray" },
+  { id: "stingray", title: "STICKS TO SAND", answer: MOVE_WORDS.ray.answer, who: "Stingray, sea star" },
   { id: "puffer", title: "PUFFS UP", answer: MOVE_WORDS.puffer.answer, who: "Pufferfish, lionfish" }
 ];
 
 /** The page after it: everyone with a feat of their own, giants last. */
-export const FEAT_CARDS: readonly string[] = Object.keys(FEATS);
+export const FEAT_CARDS: readonly string[] = [...Object.keys(FEATS).filter((id) => !(BOSS_IDS as readonly string[]).includes(id)), ...BOSS_IDS];

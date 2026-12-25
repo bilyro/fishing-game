@@ -12,6 +12,7 @@ import { BOSSES, SPECIES } from "../config";
 import type { AnySpecies, CreatureDrawable, Location } from "../types";
 import { BED_Y, EYE_Z, backLimit, placeOnRay, toWorldX, toWorldY } from "./projection";
 import { FishModel, isMade, keepOnly, make } from "./model";
+import { DESIGNS } from "./designs";
 import { SHADOWS, pictureFor, puffScale } from "./looks";
 import { newGait, styleOf, swim } from "./swim";
 import type { Gait } from "./swim";
@@ -151,7 +152,7 @@ export class Creatures {
     const style = styleOf(s, id), onLine = key === state.hook.fish || key === state.banner, stiff = style === "still" || style === "crab";
     // Never quite side-on: a little of its front shows, and how much slowly changes.
     const wander = (0.24 + 0.24 * Math.sin(t * 0.7 + b.seed * 2)) * (stiff ? 0.6 : 1) * (onLine ? 0.3 : 1);
-    const yaw = left && !frontal ? Math.PI - wander : wander, step = held() ? 0 : dt;
+    const show = wander + (DESIGNS[id]!.turn ?? 0), yaw = left && !frontal ? Math.PI - show : show, step = held() ? 0 : dt;
     const g = b.gait ??= newGait(b.seed, yaw, tilt);
     const bend = swim(g, { style, length: s.length, seed: b.seed, yaw, tilt, effort: f.speed && f.cruise ? f.speed / f.cruise : 1, fight: onLine ? state.reel?.strain ?? 0.3 : null }, step);
 

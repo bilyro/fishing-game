@@ -24,7 +24,7 @@ test("only strong fish run, and never in the guided round", () => {
 });
 
 test("missing a run costs little, and turning it helps little", () => {
-  for (const id of ["marlin", "reefshark", "trout"]) {
+  for (const id of ["marlin", "northern_pike", "trout"]) {
     const yes = odds(id, 150).win, no = odds(id, 150, 0, 200, false).win;
     assert.ok(Math.abs(yes - no) < 0.15, id + " " + yes + " " + no);
   }

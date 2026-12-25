@@ -132,39 +132,66 @@ function darkShape(id: string): HTMLCanvasElement {
   return c;
 }
 
+const goldens = new Map<string, HTMLCanvasElement>();
+
+const ramp = (a: number, b: number, v: number): number => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+const LINEAR = Float32Array.from({ length: 256 }, (_, v) => (v / 255) ** 2.2);
+
+/** One linear colour cast in gold, by the rule the lake's shader uses (model.ts). */
+export function gilded(r: number, g: number, b: number): [number, number, number] {
+  const l = (0.3 * r + 0.55 * g + 0.15 * b) ** 0.4545, p = ramp(0, 0.62, l), q = ramp(0.55, 1, l);
+  const cast = (own: number, dark: number, mid: number, light: number): number => { const m = dark + (mid - dark) * p; return own + (m + (light - m) * q - own) * 0.94; };
+  return [cast(r, 0.10, 0.80, 1), cast(g, 0.034, 0.36, 0.86), cast(b, 0.003, 0.022, 0.40)];
+}
+
+/** The same picture in gold. */
+function goldShape(id: string): HTMLCanvasElement {
+  let c = goldens.get(id);
+  if (!c) {
+    const { image } = sheet(id), a = pictureOf(id);
+    c = document.createElement("canvas"); c.width = a.w; c.height = a.h;
+    const x = c.getContext("2d")!; x.drawImage(image, 0, 0);
+    const px = x.getImageData(0, 0, a.w, a.h), d = px.data;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3]) gilded(LINEAR[d[i]!]!, LINEAR[d[i + 1]!]!, LINEAR[d[i + 2]!]!).forEach((v, j) => { d[i + j] = 255 * v ** 0.4545; });
+    x.putImageData(px, 0, 0); goldens.set(id, c);
+  }
+  return c;
+}
+
 /** Draws a frame of any picture centred on (0, 0), as large as fits in maxW x maxH.
     `top` keeps only that share of its height, from the top down. */
-export function drawPicture(ctx: CanvasRenderingContext2D, id: string, frame: number, maxW: number, maxH: number, pixelScale: number, dark = false, top = 1): void {
+export function drawPicture(ctx: CanvasRenderingContext2D, id: string, frame: number, maxW: number, maxH: number, pixelScale: number, dark = false, top = 1, gold = false): void {
   const a = pictureOf(id), s = sheet(id), h = Math.round(a.h * top);
   if (!s.ready) return;
   const k = Math.min(maxW / a.w, maxH / h);
   ctx.imageSmoothingEnabled = !!a.webp || k * pixelScale < 2;      // big pixels stay sharp, small pictures stay clean
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(dark ? darkShape(id) : s.image, frame * a.w, 0, a.w, h, -a.w * k / 2, -h * k / 2, a.w * k, h * k);
+  ctx.drawImage(dark ? darkShape(id) : gold ? goldShape(id) : s.image, frame * a.w, 0, a.w, h, -a.w * k / 2, -h * k / 2, a.w * k, h * k);
   ctx.imageSmoothingEnabled = true;
 }
 
 /** A creature, at `phase` of its swim. A fish swings its tail toward you and away, so in a
     photo from the side its back half draws together and spreads again, a slice at a time. */
-export function drawSprite(ctx: CanvasRenderingContext2D, species: AnySpecies, phase: number, maxW: number, maxH: number, puff: number, pixelScale: number, dark: boolean): void {
+export function drawSprite(ctx: CanvasRenderingContext2D, species: AnySpecies, phase: number, maxW: number, maxH: number, puff: number, pixelScale: number, dark: boolean, gold = false): void {
   const id = pictureFor(species, true, puff), style = styleOf(species, id), a = pictureOf(id), s = sheet(id);
   if (dark || !(style === "fish" || style === "shark" || style === "long")) {
     ctx.save();
     if (!dark && style !== "still") { const q = Math.sin(phase) * (style === "jelly" || style === "squid" ? 0.05 : 0.025); ctx.scale(1 - q, 1 + q); }
-    drawPicture(ctx, id, 0, maxW, maxH, pixelScale, dark);
+    drawPicture(ctx, id, 0, maxW, maxH, pixelScale, dark, 1, gold);
     ctx.restore();
     return;
   }
   if (!s.ready) return;
+  const image = gold ? goldShape(id) : s.image;
   const k = Math.min(maxW / a.w, maxH / a.h), W = a.w * k, H = a.h * k, n = maxW > 120 ? 28 : 14, still = 0.45;      // the front stays as it is
   ctx.imageSmoothingQuality = "high";
   let x = W / 2 - W * still;
-  ctx.drawImage(s.image, a.w * (1 - still), 0, a.w * still, a.h, x, -H / 2, W * still, H);
+  ctx.drawImage(image, a.w * (1 - still), 0, a.w * still, a.h, x, -H / 2, W * still, H);
   const step = (1 - still) / n;
   for (let i = 0; i < n; i++) {
     const d = (i + 0.5) / n, swing = Math.cos(phase - d * 2.6) * d * 0.75, w = W * step * Math.cos(swing), sx = a.w * (1 - still - step * (i + 1));
     x -= w;
     // Each slice reaches a little under the last one, so no seam shows.
-    ctx.drawImage(s.image, sx, 0, a.w * step + 1, a.h, x, -H / 2 + Math.sin(phase - d * 2.6) * d * d * H * 0.03, w * (1 + 1 / (a.w * step)), H);
+    ctx.drawImage(image, sx, 0, a.w * step + 1, a.h, x, -H / 2 + Math.sin(phase - d * 2.6) * d * d * H * 0.03, w * (1 + 1 / (a.w * step)), H);
   }
 }

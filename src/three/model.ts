@@ -94,7 +94,9 @@ const FRAG = /* glsl */`
       col += lin(t.rgb) * caustic(vWorld.xz * 1.6 + vWorld.y) * max(n.y, 0.0) * 0.55;
       col = mix(col, waterAt(), 0.28 * pow(1.0 - abs(n.z), 3.0) * (1.0 - vThin));
     }
-    col = mix(col, col * vec3(1.25, 0.95, 0.4) + vec3(0.42, 0.26, 0.03), uGolden * (0.55 + 0.2 * sin(uTime * 4.0)));
+    // A golden one is cast in gold: light and dark stay, its own colours nearly go. sprites.ts does the same to its photo.
+    float lum = pow(dot(col, vec3(0.3, 0.55, 0.15)), 0.4545); vec3 gold = mix(mix(vec3(0.10, 0.034, 0.003), vec3(0.80, 0.36, 0.022), smoothstep(0.0, 0.62, lum)), vec3(1.0, 0.86, 0.40), smoothstep(0.55, 1.0, lum));
+    col = mix(col, gold * (1.0 + 0.18 * sin(uTime * 4.0 + vAt.x * 7.0)), uGolden * 0.94);
     // Hidden: a dark shape, a little paler where it turns away, so it reads in dark water.
     vec3 dark = vec3(0.0012, 0.0052, 0.0116) * (0.7 + 0.5 * dot(col, vec3(0.33)));
     dark = mix(dark, waterAt() * 1.35 + vec3(0.05, 0.10, 0.12), 0.5 * pow(1.0 - abs(n.z), 2.5) * (1.0 - vThin)); col = mix(col, dark, uDark);

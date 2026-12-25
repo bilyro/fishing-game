@@ -8,7 +8,7 @@ import { PHOTOS } from "../src/three/photo-data";
 import { DESIGNS } from "../src/three/designs";
 import { Parts } from "../src/three/fishkit";
 import { SHADOWS, pictureFor, puffScale } from "../src/three/looks";
-import { frameAt } from "../src/three/sprites";
+import { frameAt, gilded } from "../src/three/sprites";
 
 for (const s of [...SPECIES, ...BOSSES]) {
   test(`${s.id} has its own model and photo`, () => {
@@ -58,6 +58,12 @@ test("hidden creatures give nothing away", () => {
 test("only a pufferfish switches picture when it swells", () => {
   for (const s of SPECIES) assert.equal(pictureFor(s, true, 1), s.id === "puffer" ? "puffer_big" : s.id);
   for (const s of SPECIES) if (s.shape !== "puffer") assert.equal(puffScale(s, 1), 1);
+});
+
+test("whatever its colour, a golden one is gold", () => {
+  for (const c of [[0.02, 0.1, 0.8], [0.3, 0.02, 0.6], [0.02, 0.6, 0.5], [0.4, 0.4, 0.4], [0.9, 0.95, 1], [0.05, 0.05, 0.06]] as const) {
+    const [r, g, b] = gilded(...c); assert.ok(r > g && g > b, c.join()); assert.ok(r <= 1);
+  }
 });
 
 test("frames loop for any phase", () => {
