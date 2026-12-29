@@ -14,11 +14,12 @@ function build(d: Design): BufferGeometry {
   const put = (p: number[], n: number[], t: number[], k: number, h = [0, 0, 0], l = [0, 0, 0, 0]) => { pos.push(...p); nor.push(...n); uv.push(...t); kind.push(k); hinge.push(...h); loc.push(...l); return pos.length / 3 - 1; };
   const zs = d.top ? 0.35 / d.top : 1, U = (x: number, y: number, z: number) => d.top ? uvOf(x, z * zs) : uvOf(x, y);
   // Fins on the middle line: one sheet through the whole painting.
-  if (!d.top && d.body.length) { const nx = 110, ny = 20, o = pos.length / 3; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const x = -0.62 + 1.24 * i / nx, y = -0.35 + 0.7 * j / ny; const e = curve(d.body, Math.max(d.body[0]![0], Math.min(d.body[d.body.length - 1]![0], x))), on = x > d.body[0]![0] + 0.03 && x < d.body[d.body.length - 1]![0]; put([x, y, 0], [0, 0, 1], uvOf(x, y), 1, [0, 0, 0], on ? [e[1] - 0.007, e[2] + 0.007, 1, 0] : [0, 0, 0, 0]); }
+  if (!d.top && d.body.length) { const nx = 110, ny = 20, o = pos.length / 3; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const x = -0.62 + 1.24 * i / nx, y = -0.35 + 0.7 * j / ny; const e = curve(d.body, Math.max(d.body[0]![0], Math.min(d.body[d.body.length - 1]![0], x))), x1 = d.body[d.body.length - 1]![0], on = x > d.body[0]![0] + 0.03, m = x > x1 - 0.012 ? 0.3 : x > 0.40 ? 0.012 : -0.007;      // no fin grows from the snout
+      put([x, y, 0], [0, 0, 1], uvOf(x, y), 1, [0, 0, 0], on ? [e[1] + m, e[2] - m, 1, 0] : [0, 0, 0, 0]); }
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = o + j * (nx + 1) + i, b = a + nx + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); } }
   // The body: rings along the spine, a little sharper above and below than an ellipse.
   if (d.body.length) { const n = 84, m = 36, o = pos.length / 3, x0 = d.body[0]![0], x1 = d.body[d.body.length - 1]![0];
-    const at = (i: number, j: number) => { const s = i / n, x = x0 + (x1 - x0) * (1 - (1 - s) ** 1.35), [, t, b, w] = curve(d.body, x), a = j / m * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), mid = (t + b) / 2; return d.top ? [x, mid + (t - b) / 2 * Math.sign(q) * Math.abs(q) ** 2.1, w * c] : [x, mid + (t - b) / 2 * q, w * Math.sign(c) * Math.abs(c) ** 1.18]; };
+    const at = (i: number, j: number) => { const s = i / n, x = x0 + (x1 - x0) * (1 - (1 - s) ** 1.35), [, t, b, w] = curve(d.body, x), a = j / m * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), mid = (t + b) / 2; return d.top ? [x, mid + (t - b) / 2 * Math.sign(q) * Math.abs(q) ** 2.1, w * c] : [x, mid + ((t - b) / 2 + 0.0025) * q, w * Math.sign(c) * Math.abs(c) ** 1.18]; };
     for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
       const p = at(i, j), a = at(Math.min(n, i + 0.5), j), b = at(Math.max(0, i - 0.5), j), c = at(i, j + 0.5), e = at(i, j - 0.5);
       const u = a.map((v, k) => v - b[k]!), v = c.map((q, k) => q - e[k]!), N = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!], l = Math.hypot(...N) || 1, sg = (N[1]! * (p[1]! - (curve(d.body, p[0]!)[1] + curve(d.body, p[0]!)[2]) / 2) + N[2]! * p[2]!) < 0 ? -1 : 1;
@@ -86,6 +87,7 @@ const FRAG = /* glsl */`
     vec3 col; float a = 1.0;
     if (vKind > 3.5) {
       // Solid pieces: skin, shell and horn, a little rough close to.
+      if (n.z < -0.08) n = -n;                                      // the inside of a mouth or a shell
       vec3 own = lin(vCol); float near = 1.0 - smoothstep(0.006, 0.022, fwidth(vObj.x) + fwidth(vObj.y)), k = uGrain * near * (1.0 - vGlow), f1 = noise(vObj * 46.0), f2 = noise(vObj * 150.0);
       if (k > 0.01) { float g = f1 * 0.6 + f2 * 0.4; vec3 d = vec3(dFdx(g), dFdy(g), 0.0) / max(vec3(length(dFdx(vObj)), length(dFdy(vObj)), 1.0), 1e-5) * 0.006; n = normalize(n - d * k * 2.6); own *= 1.0 + (g - 0.5) * 0.55 * k; }
       col = lit(own, n, 1.0); col += own * caustic(vWorld.xz * 1.6 + vWorld.y) * max(n.y, 0.0) * 0.55; col += wet(n, uSkin.y) * (0.75 + 0.5 * f2 * near); col = mix(col, own * 1.25, vGlow);
@@ -111,12 +113,12 @@ const FRAG = /* glsl */`
           n = normalize(n - (vTx * (0.34 * at.x + 0.10 + 0.05 * ridge) - vTy * at.y * 0.30) * k * 0.55); col *= 1.0 + k * ((id - 0.5) * 0.20 + 0.16 * smoothstep(0.55, 0.80, r) * (1.0 - edge) - 0.42 * edge); glint = k * (0.35 + 0.65 * id); } }
       vec3 own = col; col = lit(own, n, 1.0);
       vec3 thin = lit(own, vThin > 0.5 ? n : normalize(vec3(0.0, 0.0, 1.0) - dent), 1.0) * 0.92 + own * 0.26;       // light comes through a fin
-      if (vThin > 0.5) col = thin + wet(n, uSkin.y) * 0.25;
+      if (vThin > 0.5) col = thin * (vKind > 1.5 ? 0.86 : 1.0) + wet(n, uSkin.y) * 0.25;
       else {
         float lum = dot(own, vec3(0.3, 0.55, 0.15)), pale = smoothstep(0.10, 0.42, lum) * smoothstep(0.75, 0.30, (max(own.r, max(own.g, own.b)) - min(own.r, min(own.g, own.b))) / max(lum, 0.05) * 0.6);
         vec3 back = reflect(vec3(0.0, 0.0, -1.0), n); float sky = smoothstep(-0.55, 0.75, back.y + 0.10 * sin(vAt.x * 21.0 + tone * 3.0)), film = n.y * 1.3 + vAt.x * 0.9 + tone * 0.35;
         vec3 mirror = mix(vec3(0.16, 0.24, 0.30), vec3(1.12, 1.14, 1.12), sky) * (0.35 + 0.75 * sqrt(max(own, 0.0))) * (1.0 + 0.16 * cos(6.2832 * (film + vec3(0.0, 0.33, 0.67))));
-        col = mix(col, mirror, uSkin.z * pale * 0.80); col += wet(n, uSkin.y) * (0.65 + 0.9 * glint);
+        col = mix(col, mirror, uSkin.z * pale * 0.80); col += wet(n, uSkin.y) * (0.65 + 0.9 * glint) * mix(0.35, 1.0, smoothstep(0.0, 0.10, lum));      // dark spots stay dark
         if (uTop < 0.5) col = mix(thin, col, smoothstep(uRoot + 0.004, uRoot + 0.085, vAt.x));      // the body runs out into the tail
       }
       col += own * caustic(vWorld.xz * 1.6 + vWorld.y) * max(n.y, 0.0) * 0.55;
@@ -147,13 +149,23 @@ const FINE = 100;                       // longer creatures are painted finer
 
 export const isMade = (id: string): boolean => made.has(id);
 
+/** The half-ready one: its shape, then its paint, each on a frame of its own. */
+let part: { id: string; geo: BufferGeometry; art: HTMLCanvasElement | null } | null = null;
+
+/** Does the next bit of work on a creature that is not ready. True once `make` would be quick. */
+export function start(id: string, length: number): boolean {
+  if (part?.id !== id) { part?.geo.dispose(); part = { id, geo: build(DESIGNS[id]!), art: null }; return false; }
+  if (!part.art) { part.art = paint(DESIGNS[id]!, length > FINE ? 1 : 0.5); return false; }
+  return true;
+}
+
 /** Builds and paints a creature, once. `length` is its length in the lake. */
 export function make(id: string, length: number): Made {
   let m = made.get(id);
   if (!m) {
-    const d = DESIGNS[id]!, tex = new CanvasTexture(paint(d, length > FINE ? 1 : 0.5));
+    const d = DESIGNS[id]!, half = part?.id === id ? part : null, tex = new CanvasTexture(half?.art ?? paint(d, length > FINE ? 1 : 0.5));
     tex.colorSpace = NoColorSpace; tex.minFilter = LinearMipmapLinearFilter; tex.magFilter = LinearFilter; tex.anisotropy = 8;
-    made.set(id, m = { geo: build(d), tex });
+    made.set(id, m = { geo: half?.geo ?? build(d), tex }); if (half) part = null;
   }
   return m;
 }

@@ -96,7 +96,7 @@ class Stage {
     this.trophies.update();
     this.renderer.render(this.scene, this.camera);
     if (title) this.prepare();
-    else if (state.phase !== "reeling" && ++this.frames % 12 === 0) this.creatures.prepare(this.upload);
+    else if (state.phase !== "reeling" && ++this.frames % 6 === 0) this.creatures.prepare(this.upload);
   }
 
   private frames = 0;

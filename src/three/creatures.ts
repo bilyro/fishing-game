@@ -12,7 +12,7 @@ import { BOSSES, SPECIES } from "../config";
 import type { AnySpecies, CreatureDrawable, Location, Species } from "../types";
 import { LOOKS } from "../rares";
 import { BED_Y, EYE_Z, backLimit, placeOnRay, toWorldX, toWorldY } from "./projection";
-import { FishModel, isMade, keepOnly, make } from "./model";
+import { FishModel, isMade, keepOnly, make, start } from "./model";
 import { DESIGNS } from "./designs";
 import { SHADOWS, pictureFor, puffScale } from "./looks";
 import { newGait, styleOf, swim } from "./swim";
@@ -87,7 +87,7 @@ export class Creatures {
   private place_: Location | null = null;
   private todo: AnySpecies[] = [];
 
-  /** Builds one creature of this place that is not ready yet, so none stutters when it turns up.
+  /** Does a bit more of one creature of this place that is not ready yet, so none stutters when it turns up.
       True while there may be more. */
   prepare(upload: (t: Texture) => void): boolean {
     const loc = state.location;
@@ -100,7 +100,7 @@ export class Creatures {
       for (const b of this.spare) if (b.model && !keep.has(b.model.id)) this.drop(b);
     }
     for (const s of this.todo) for (const id of [pictureFor(s, false), pictureFor(s, true), pictureFor(s, true, 1)]) {
-      if (!isMade(id)) { upload(make(id, s.length).tex); return true; }
+      if (!isMade(id)) { if (start(id, s.length)) upload(make(id, s.length).tex); return true; }
     }
     this.todo = [];
     return false;
