@@ -70,7 +70,6 @@ export interface Config {
   BANNER_TAP: number;
   MIN_TOUCH_PX: number;
 
-  CHALLENGE_REWARD: number;
   GOALS_SECONDS: number;
   GOALS_NEWS_SECONDS: number;
 
@@ -80,8 +79,6 @@ export interface Config {
 
   HIDE_FISH: boolean;
 
-  GOLDEN_CHANCE: number;
-  GOLDEN_MULT: number;
 
   JUNK_CHANCE: number;
 }
@@ -187,7 +184,7 @@ export interface CreatureDrawable {
   wobblePhase?: number;
   finPhase?: number;
   puff?: number;
-  golden?: boolean;
+  look?: Look | null;
   blinkT?: number;
   jet?: number;
   phantom?: boolean;
@@ -231,7 +228,7 @@ export interface RoamingFish extends FishBase {
   species: Species;
   phantom?: false;
   kg: number;
-  golden: boolean;
+  look: Look | null;
 }
 
 /** The rare, oversized, uncatchable shadow — see config.ts's PHANTOM. */
@@ -332,7 +329,7 @@ export interface Skill {
     (Live Bait): this is never leveled and never bought, just chosen fresh
     each round. `tierMult` multiplies a species' spawn weight in
     pickSpecies() (spawn.ts) by its Tier; an omitted tier reads as 1 (no
-    change). `goldMult`, if present, multiplies CONFIG.GOLDEN_CHANCE in
+    change). `goldMult`, if present, multiplies the golden odds (rares.ts) in
     spawnFish() (spawn.ts) instead of touching tier weighting. */
 export interface Bait {
   id: string;
@@ -353,7 +350,16 @@ export interface SpeciesRecord {
   count: number;
   heaviest: number;
   kg: number;
+  /** Fights lost to it since the last one landed: each makes the next a little easier. */
+  missed?: number;
+  /** How many were landed in each rare colour. */
+  looks?: Partial<Record<Look, number>>;
 }
+
+/** A rare colour (rares.ts). */
+export type Look = "golden" | "albino" | "midnight" | "rainbow";
+/** The long goals each place has (mastery.ts). */
+export type PlaceGoalId = "find" | "many" | "gold" | "rare" | "score" | "giant";
 
 export interface Stats {
   rounds: number;
@@ -377,6 +383,10 @@ export interface Stats {
   fastestCleanName: string;
   phantomsSpooked: number;
   challengesCompleted: number;
+  /** Best score of a round in each place. */
+  bestAt: Partial<Record<Location, number>>;
+  /** Place goals paid for, as "reef-find". */
+  placeGoals: Partial<Record<string, boolean>>;
   species: Partial<Record<string, SpeciesRecord>>;
 }
 
@@ -415,7 +425,10 @@ export interface SessionState {
   kg: number;
   heaviest: number;
   tierCatches: Partial<Record<string, number>>;
-  speciesSeen: Partial<Record<string, boolean>>;
+  /** How many of each landed this visit. */
+  speciesSeen: Partial<Record<string, number>>;
+  /** Best score of a round in each place, this visit. */
+  bestAt: Partial<Record<Location, number>>;
   challenges: SessionChallenge[];
 }
 
@@ -428,6 +441,8 @@ export interface Challenge {
 
 export interface SessionChallenge extends Challenge {
   done: boolean;
+  /** Coins it pays. */
+  pays: number;
 }
 
 /* ------------------------------- GAME STATE -------------------------------- */
@@ -521,7 +536,7 @@ export interface Banner {
   /** Seconds it stays up, when not the usual time. */
   stay?: number;
   kg?: number;
-  golden?: boolean;
+  look?: Look | null;
   points?: number;
   /** The combo multiplier these points were paid at. */
   mult?: number;
@@ -530,6 +545,8 @@ export interface Banner {
   wanted?: number;
   /** The first of its kind, or the heaviest yet. */
   news?: "new" | "biggest";
+  /** The first of its kind in this rare colour. */
+  newLook?: boolean;
   /** The size medal it newly won, 1 to 3 (medals.ts). */
   medal?: number;
   /** Shown as a new fish, full screen, with the clock held (render-reveal.ts). */
@@ -634,7 +651,7 @@ export interface Pulse {
   big?: boolean;
 }
 
-export type LogTab = "creatures" | "tank" | "achievements" | "howto";
+export type LogTab = "creatures" | "tank" | "goals" | "achievements" | "howto";
 export type ShopTab = "gear" | "skills" | "bait" | "places" | "clothes" | "pets";
 
 /* ---------------------------- ACCESSIBILITY -------------------------------- */

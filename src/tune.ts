@@ -87,5 +87,5 @@ export const strainGap = (strain: number): number | null =>
 
 export type CatchKind = "catchJunk" | "catchFish" | "catchBig";
 /** How big a cheer a catch gets. */
-export const catchKind = (s: Pick<Species, "junk" | "tier">, golden: boolean, trophy: boolean): CatchKind =>
-  s.junk ? "catchJunk" : golden || trophy || ["Brutal", "Monstrous", "Abyssal"].includes(s.tier) ? "catchBig" : "catchFish";
+export const catchKind = (s: Pick<Species, "junk" | "tier">, rare: boolean, trophy: boolean): CatchKind =>
+  s.junk ? "catchJunk" : rare || trophy || ["Brutal", "Monstrous", "Abyssal"].includes(s.tier) ? "catchBig" : "catchFish";

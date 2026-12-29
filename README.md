@@ -179,7 +179,10 @@ Press `L` any time. It keeps a lifetime record across every session:
 - **Records** (last page of Awards) — heaviest catch ever, total weight landed, best round, best combo,
   and how much junk you have hauled up.
 - **The giants** (first page of Awards) — the heaviest of each you have landed.
-- **32 awards**, each with a bar showing how close you are, from *First Catch* to *Bigger Boat* (land a Great White),
+- **Colors** — a fish can turn up golden, albino, midnight or rainbow. Its page keeps one of each you have landed.
+- **Goals** — six big goals for each place, paid in coins. Finish all six for a rod of that place and twice as many rare
+  colors there.
+- **37 awards**, each with a bar showing how close you are, from *First Catch* to *Bigger Boat* (land a Great White),
   *Collector* (one of every creature) and *A Tonne of Fish* (1000 kg all told).
   They read the stats and nothing else, so they can never disagree with the
   logbook they sit next to. Unlocking one mid-round pops a toast.
@@ -194,6 +197,9 @@ Everything worth changing lives near the top of `src/config.ts`:
   `range` across the lake, and the five numbers that define its fight:
   `zoneWidth`, `zoneSpeed`, `pull`, `grip`, `lungeEvery`.
 - **`src/three/decor.ts`** — what grows on the lakebed at each fishing spot.
+- **`src/rares.ts`** — the rare colors: how often each comes and what it pays.
+- **`PLACE_*` / `CHALLENGES`** — the goals of each place, and the small ones for a visit.
+- **`TIRED_*`** — how much easier a fish gets each time it beats you.
 - **`TREASURE_*` / `WANTED_*`** — how often chests come and what they and the wanted fish pay.
 - **`BOSS_*`** — the giants: how often they come, how they fight and what they pay.
 - **`src/outfits.ts`** — pets, hats, coats and their prices, and the list of rods.

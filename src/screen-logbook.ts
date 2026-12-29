@@ -1,25 +1,27 @@
 import { ctx, roundRect, tierColor } from "./render-scene";
-import { C, box, card, meter, icon, label, row, paragraph, word, sign, button, tappable, creature } from "./ui";
+import { C, box, card, meter, icon, label, row, paragraph, word, sign, button, tappable, creature, picture } from "./ui";
 import type { Bit } from "./ui";
 import type { IconName } from "./ui-icons";
 import { sheetFrame, onSheet, tabs } from "./screen-menus";
 import { replayGuide } from "./update";
 import { pageCount, pageOf, swimmer } from "./ui-layout";
-import { BOSSES, SPECIES, speciesById, ACHIEVEMENTS, ROD_COSMETICS, CONFIG, fmtKg } from "./config";
+import { BOSSES, SPECIES, speciesById, ACHIEVEMENTS, ROD_COSMETICS, LOCATIONS, PLACE_GOAL_COINS, CONFIG, fmtKg } from "./config";
 import { state, openLog, roundOn } from "./state";
 import { FEAT_CARDS, trickOf, TRICK_CARDS } from "./tricks";
 import { isBoss } from "./bosses";
 import { achievedCount } from "./achievements";
 import { persist, storageOK } from "./storage";
 import { medal, medalKg, MEDAL_COLORS, MEDAL_NAMES } from "./medals";
-import type { LogTab, Species, Tier } from "./types";
+import { LOOKS, RARE, looksOf } from "./rares";
+import { placeGoals } from "./mastery";
+import type { LogTab, Look, PlaceGoalId, Species, Tier } from "./types";
 
 /* ------------------------------- LOGBOOK ---------------------------------
-   Four tabs: every creature with your best weight, a tank they swim in, the
-   awards with your records and rod colours, and how to play.               */
+   Five tabs: every creature with your best weight, a tank they swim in, the
+   long goals of each place, the awards with your records and rod colours, and how to play.               */
 
 export const LOG_TABS: readonly [LogTab, string][] =
-  [["creatures", "FISH"], ["tank", "TANK"], ["achievements", "AWARDS"], ["howto", "HELP"]];
+  [["creatures", "FISH"], ["tank", "TANK"], ["goals", "GOALS"], ["achievements", "AWARDS"], ["howto", "HELP"]];
 
 const caught = (sp: Species): number => state.stats.species[sp.id]?.count ?? 0;
 /** The sneaker and the can have a page each, but they are not fish to find. */
@@ -35,9 +37,10 @@ export function drawLogbook(): void {
     : [sign("star", 20, C.gold), word(FISH.filter(caught).length + " / " + FISH.length + " found", 16)];
   sheetFrame("LOGBOOK", () => { state.logOpen = false; }, badge);
   onSheet(() => {
-    tabs(LOG_TABS, state.logTab, (t) => { closeFish(); openLog(t); });
+    tabs(LOG_TABS, state.logTab, (t) => { closeFish(); openLog(t); }, 122);
     if (state.logTab === "creatures") drawFish();
     else if (state.logTab === "tank") drawTank();
+    else if (state.logTab === "goals") drawGoals();
     else if (awards) drawAwards();
     else drawHelp();
   });
@@ -65,7 +68,9 @@ function drawOne(sp: Species): void {
   ctx.save(); roundRect(80, 128, 350, 272, 16); ctx.clip();
   const g = ctx.createLinearGradient(0, 128, 0, 400); g.addColorStop(0, "#4fb4d8"); g.addColorStop(1, "#134f78");
   ctx.fillStyle = g; ctx.fillRect(80, 128, 350, 272);
-  creature(sp, 255, 250, 290, 190, { shape: !n, phase: state.time * 4 }); ctx.restore();
+  const looks = looksOf(rec); if (wear && !looks.includes(wear)) wear = null;
+  creature(sp, 255, 236, 290, 170, { shape: !n, phase: state.time * 4, look: wear }); ctx.restore();
+  if (n) drawLooks(sp, looks);
   label(n ? sp.name : "? ? ?", 452, 148, 27, C.white, "left", 290); label(sp.tier, 852, 149, 16, tierColor(sp.tier), "right");
   const line = (y: number, i: IconName, head: string, body: string): void => { card(446, y, 406, 50); icon(i, 470, y + 25, 24, C.sky); label(head, 496, y + 16, 13, C.dim, "left", 340); label(body, 496, y + 35, 16, C.white, "left", 344); };
   const m = sp.depth.map((d) => Math.max(0, Math.round((d - CONFIG.WATER_TOP) / 10)));
@@ -80,6 +85,40 @@ function drawOne(sp: Species): void {
   }
 }
 
+let wear: Look | null = null;              // the rare colour it is shown in
+/** Under the fish: its usual colours, then each rare one. Tap one you have landed to see it. */
+function drawLooks(sp: Species, have: Look[]): void {
+  ([null, ...LOOKS] as (Look | null)[]).forEach((l, i) => {
+    const x = 87 + i * 67.5, y = 336, got = !l || have.includes(l);
+    box(x, y, 64, 57, wear === l ? "rgba(6,26,46,0.85)" : "rgba(6,26,46,0.55)", 11, wear === l ? C.gold : "rgba(255,255,255,0.18)", wear === l ? 2 : 1);
+    creature(sp, x + 32, y + 22, 52, 32, { shape: !got, look: got ? l : null, halo: 0 });
+    label(!l ? "Usual" : got ? RARE[l].name : "? ? ?", x + 32, y + 47, 10.5, !got ? C.dim : l ? RARE[l].color : C.white, "center", 60);
+    if (got) tappable("look-" + (l ?? "usual"), x, y, 64, 57, () => { wear = l; });
+  });
+}
+
+const GOAL_ICONS: Record<PlaceGoalId, IconName> = { find: "book", many: "haul", gold: "star", rare: "lure", score: "coin", giant: "trophy" };
+
+/** The six long goals of one place, a page for each. */
+function drawGoals(): void {
+  const loc = LOCATIONS[pager(LOCATIONS.length)]!, goals = placeGoals(loc), won = goals.filter((g) => g.done).length, rod = ROD_COSMETICS.find((c) => c.achievementId === "master_" + loc)!;
+  label(PLACE[loc], 82, 142, 18, C.gold); label(won + " of 6 done", 850, 142, 14, C.soft, "right");
+  goals.forEach((g, i) => {
+    const x = 80 + (i % 2) * 390, y = 160 + Math.floor(i / 2) * 60;
+    card(x, y, 382, 54);
+    icon(g.done ? "check" : GOAL_ICONS[g.id], x + 26, y + 27, 24, g.done ? C.green : C.sky);
+    label(g.text, x + 50, y + 18, 15, g.done ? C.green : C.white, "left", 230);
+    if (!g.done) { meter(x + 50, y + 34, 190, 9, g.have / g.need, C.gold); label(g.have + " / " + g.need, x + 250, y + 39, 12, C.dim); }
+    else label("Done", x + 50, y + 38, 12, C.dim);
+    if (!g.done) row([sign("coin", 17), word("+" + PLACE_GOAL_COINS[loc], 14, C.coin)], x + 370, y + 18, "right", 5);
+  });
+  const all = won === 6;
+  box(80, 344, 772, 58, all ? "rgba(255,215,94,0.16)" : "rgba(255,255,255,0.05)", 16, all ? C.gold : "rgba(255,255,255,0.15)", 1.5);
+  picture("rod_" + rod.id, 166, 373, 140, 40);
+  label(all ? "ALL SIX DONE" : "FINISH ALL SIX TO WIN", 252, 360, 12, C.gold);
+  label("The " + rod.name + " rod, and twice as many rare colors here", 252, 382, 16, C.white, "left", 590);
+}
+
 function drawFish(): void {
   if (open) { drawOne(open); return; }
   const page = pager(pageCount(BY_VALUE.length, 12));
@@ -90,7 +129,7 @@ function drawFish(): void {
     const low = sp.junk ? 94 : 80;
     label(n ? sp.name : "? ? ?", x + 61, y + low, 12.5, n ? C.white : C.dim, "center", 112);
     if (n) row([word("x" + n, 12.5, C.gold), word(fmtKg(state.stats.species[sp.id]!.heaviest), 12.5, C.dim)], x + 61, y + low + 18, "center");
-    if (!sp.junk) { drawMedals(sp, x, y + 117); tappable("fish-" + sp.id, x, y, 122, 132, () => { open = sp; }); }
+    if (!sp.junk) { drawMedals(sp, x, y + 117); tappable("fish-" + sp.id, x, y, 122, 132, () => { open = sp; wear = null; }); }
   });
 }
 
@@ -197,7 +236,7 @@ function drawRodColours(): void {
   card(80, 356, 772, 48);
   label("ROD COLOR", 94, 380, 13, C.dim);
   ROD_COSMETICS.forEach((c, i) => {
-    const x = 226 + i * 50, open = !c.achievementId || !!state.achieved[c.achievementId];
+    const x = 206 + i * 50, open = !c.achievementId || !!state.achieved[c.achievementId];
     ctx.save(); if (!open) ctx.globalAlpha = 0.5;
     box(x - 16, 364, 32, 32, c.rodColor, 16, "rgba(255,255,255,0.35)");
     ctx.restore();
@@ -206,7 +245,7 @@ function drawRodColours(): void {
     else icon("lock", x, 380, 15);
   });
   const now = ROD_COSMETICS.find((c) => c.id === state.rodCosmetic);
-  if (now) label(now.name, 838, 380, 14, C.gold, "right");
+  if (now) label(now.name, 842, 380, 13, C.gold, "right", 100);
 }
 
 /* --------------------------------- HELP ---------------------------------- */

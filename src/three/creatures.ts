@@ -9,7 +9,8 @@ import { featPose, featSeen } from "../feats";
 import { bossDepth, isBoss } from "../bosses";
 import { clamp, lerp } from "../util";
 import { BOSSES, SPECIES } from "../config";
-import type { AnySpecies, CreatureDrawable, Location } from "../types";
+import type { AnySpecies, CreatureDrawable, Location, Species } from "../types";
+import { LOOKS } from "../rares";
 import { BED_Y, EYE_Z, backLimit, placeOnRay, toWorldX, toWorldY } from "./projection";
 import { FishModel, isMade, keepOnly, make } from "./model";
 import { DESIGNS } from "./designs";
@@ -33,6 +34,10 @@ const LEVEL = new Set(["crab", "jelly", "boot", "can"]);
 
 export const creatureLength = (s: AnySpecies, sizeT: number): number => s.length * (0.82 + 0.36 * sizeT) * SIZE;
 
+/** A fish you have landed before swims in its own colours; any other is a dark shape, and junk always is. */
+export const isKnown = (f: { species: AnySpecies; phantom?: boolean }): boolean =>
+  !f.phantom && !(f.species as Species).junk && !!state.stats.species[f.species.id]?.count;
+
 /** While the round is stopped the lake stands still, as the rules do. */
 const held = (): boolean => state.phase === "paused" || state.logOpen || state.settingsOpen || state.needsRotate;
 
@@ -50,11 +55,11 @@ export class Creatures {
     const front = reeling || state.phase === "resolving" ? BEHIND_CATCH : FRONT;
     for (const f of state.fish) {
       const calm = f.mood !== "interested" && f.mood !== "spooked";
-      this.place(f, f, !CONFIG.HIDE_FISH, calm, f.x, f.y, dt, eyeX, eyeY, front);
+      this.place(f, f, !CONFIG.HIDE_FISH || isKnown(f), calm, f.x, f.y, dt, eyeX, eyeY, front);
     }
 
     if (h.fish && (reeling || state.phase === "biting")) {
-      const f = h.fish, shown = reeling || !CONFIG.HIDE_FISH;
+      const f = h.fish, shown = reeling || !CONFIG.HIDE_FISH || isKnown(f);
       const level = shown && LEVEL.has(f.species.shape);
       const pose = runPose() ?? jumpPose() ?? movePose() ?? featPose(), grow = pose?.grow ?? 1, L = creatureLength(f.species, f.sizeT) * grow;
       // The lure is in its mouth, and the line pulls it up and toward the rod.
@@ -62,7 +67,7 @@ export class Creatures {
       const boss = isBoss(f.species);
       const heading = pose ? pose.angle : Math.PI + (level ? 0 : reeling ? (boss ? 0.22 : 0.55) + Math.sin(state.time * 5) * 0.10 : boss ? 0.1 : 0.3);
       const shape: CreatureDrawable = {
-        x: 0, y: 0, dir: -1, angle: heading, species: f.species, sizeT: f.sizeT, golden: f.golden, puff: reeling ? 1 : f.puff, phantom: f.phantom,   // a pufferfish fights blown up
+        x: 0, y: 0, dir: -1, angle: heading, species: f.species, sizeT: f.sizeT, look: f.look, puff: reeling ? 1 : f.puff, phantom: f.phantom,   // a pufferfish fights blown up
         bodyPhase: reeling ? f.bodyPhase : state.time * BITE_WRIGGLE_BODY_RATE,
         finPhase: reeling ? f.finPhase : state.time * BITE_WRIGGLE_FIN_RATE
       };
@@ -71,7 +76,7 @@ export class Creatures {
     } else if (state.phase === "resolving" && state.banner?.landed && !state.banner.boss && state.banner.species && h.y < CONFIG.WATER_TOP + 200) {
       // The catch swings up out of the water on the line.
       const s = state.banner.species, L = creatureLength(s, 0.5);
-      const shape: CreatureDrawable = { x: 0, y: 0, dir: -1, angle: Math.PI + 1.2, species: s, sizeT: 0.5, golden: state.banner.golden,
+      const shape: CreatureDrawable = { x: 0, y: 0, dir: -1, angle: Math.PI + 1.2, species: s, sizeT: 0.5, look: state.banner.look,
                                         bodyPhase: state.time * 9, finPhase: state.time * 12 };
       this.place(state.banner, shape, true, false, h.x + L * 0.16, h.y + L * 0.42, dt, eyeX, eyeY);
     }
@@ -175,8 +180,8 @@ export class Creatures {
     mesh.position.set(p.x, p.y + bend.lift * k, b.z);
     mesh.scale.set(size * bend.wide, size * bend.tall, size * bend.wide);
 
-    u.uGolden!.value = f.golden ? 1 : 0;
-    u.uDark!.value = shown ? 0 : 1;
+    u.uLook!.value = f.look ? LOOKS.indexOf(f.look) + 1 : 0;
+    u.uDark!.value = shown ? 0 : state.location === "channel" ? 2 : 1;
     const deep = clamp((vy - CONFIG.WATER_TOP) / (CONFIG.VH - CONFIG.WATER_TOP), 0, 1);
     let fade = shown ? 1 : lerp(0.82, 0.66, deep);
     if (f.phantom && !shown) fade = Math.min(0.92, fade * 1.6);

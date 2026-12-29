@@ -31,7 +31,7 @@ export const bossDepth = (s: Species, y: number): number => clamp(y, CONFIG.WATE
 export function summonBoss(): RoamingFish {
   const s = bossOf(state.location), f = spawnFish(true, s);
   const left = rng() < 0.5, out = s.length * 0.45;
-  f.golden = false; f.kg = rollWeight(s); f.sizeT = 0.5;      // always drawn the same size
+  f.look = null; f.kg = rollWeight(s); f.sizeT = 0.5;      // always drawn the same size
   f.x = left ? -out : CONFIG.VW + out;
   f.y = bossDepth(s, rand(s.depth[0], s.depth[1]));
   f.angle = left ? 0 : Math.PI; f.dir = left ? 1 : -1;

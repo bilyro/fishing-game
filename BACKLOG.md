@@ -7,11 +7,8 @@ Achievements tab, so they're not repeated here.
 
 ## Ranked ideas
 
-1. **Stacking rare-variant traits, beyond a single "golden" flag** — roll 2-3
-   independent small-chance traits (size/color/behavior variants) that can
-   combine on one fish, each with its own visual tell. Mirrors Fisch's
-   mutation system (Shiny/Sparkling/Albino/Darkened, stackable). Small-medium
-   effort — same shape as the existing golden mechanic in `spawn.js`/`config.js`.
+1. **Stacking rare-variant traits** — the four rare colors (`src/rares.ts`) never
+   combine. A size or behavior trait could stack on top of one. Small-medium effort.
 
 2. **A real daily streak**, separate from the existing per-page-load session
    challenges — keyed off the `lastPlayed` timestamp already saved, paying an

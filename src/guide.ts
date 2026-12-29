@@ -1,3 +1,4 @@
+import { visitGoals } from "./achievements";
 import { CONFIG, SPECIES, sizeFactor } from "./config";
 import { state } from "./state";
 import { gear } from "./gear";
@@ -38,7 +39,7 @@ export const guideFish = (): RoamingFish | null => pupil && state.fish.includes(
 
 function newPupil(): RoamingFish {
   const f = spawnFish(false, SPECIES.find((s) => s.id === "sardine")!);
-  f.golden = false; f.kg = 0.18; f.sizeT = sizeFactor(f);
+  f.look = null; f.kg = 0.18; f.sizeT = sizeFactor(f);
   f.x = 720; f.y = 420;
   state.fish[0] = f;
   return f;
@@ -51,14 +52,14 @@ export function beginGuide(): void {
   state.guide = { step: "cast", t: 0 };
   state.weather = "clear"; state.rainAlpha = 0;
   r.wanted = null; r.chest = null; r.chestIn = null; r.bossAt = null;
-  stockLake();
+  stockLake(); visitGoals();
   pupil = newPupil(); called = false; spot = null;
 }
 
 /** The round is over: back to where the player was before the guide. */
 export function leaveGuide(): void {
   state.guide = null;
-  if (home !== "dock") { state.location = home; home = "dock"; stockLake(); }
+  if (home !== "dock") { state.location = home; home = "dock"; stockLake(); visitGoals(); }
 }
 
 /** Finished or skipped: it is not offered again, and the round becomes an ordinary one. */

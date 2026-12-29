@@ -14,7 +14,11 @@ const LOOK:Record<string,Look>={
  abyssal:{grip:"#2c1d45",groove:"#1c1230",shaft:"#6a429c",wrap:"#c39af0",metal:"#8f78b8",face:"#d6c4f2",hub:"#4b2e6b",knob:"#6fe0d8"},
  crimson:{grip:"#3a2320",groove:"#241412",shaft:"#b3243a",wrap:"#ffd3c4",metal:"#d8a63c",face:"#f0cd6a",hub:"#7d1826",knob:"#7d1826"},
  leviathan:{grip:"#1f3442",groove:"#14232d",shaft:"#33708f",wrap:"#9adcf2",metal:"#8fb0c0",face:"#dcf0f6",hub:"#2c4a5e",knob:"#f0a24a"},
- frost:{grip:"#4f7fa8",groove:"#3a6288",shaft:"#c4ecfa",wrap:"#4fb8e6",metal:"#e4f6fd",face:"#ffffff",hub:"#6aa9cf",knob:"#ff8a4a"}};
+ frost:{grip:"#4f7fa8",groove:"#3a6288",shaft:"#c4ecfa",wrap:"#4fb8e6",metal:"#e4f6fd",face:"#ffffff",hub:"#6aa9cf",knob:"#ff8a4a"},
+ harbor:{grip:"#c99a62",groove:"#a57a45",shaft:"#2f8f5b",wrap:"#f2efe0",metal:"#d8a63c",face:"#f6dc8c",hub:"#1f5e3c",knob:"#c2342c"},
+ coral:{grip:"#f0d6b0",groove:"#d0ac80",shaft:"#ff7a5c",wrap:"#35c8c0",metal:"#f4b8a0",face:"#fff0e0",hub:"#c8483a",knob:"#35c8c0"},
+ starlight:{grip:"#1c1a4a",groove:"#11102f",shaft:"#7a5cff",wrap:"#8df0ff",metal:"#a9a2e8",face:"#e8e4ff",hub:"#3a2c9a",knob:"#8df0ff"},
+ aurora:{grip:"#24465e",groove:"#183244",shaft:"#3fe0b0",wrap:"#c87aff",metal:"#c4f4ec",face:"#f4fffc",hub:"#2a8a8c",knob:"#c87aff"}};
 const LEN=115;
 const cyl=(at:V,r:number,d:number,c:string)=>{const m=solid(new T.CylinderGeometry(r,r,d,40),c);m.position.set(...at);m.rotation.x=Math.PI/2;return m};
 const ring=(at:V,r:number,t:number,c:string,arc=Math.PI*2,turn=0)=>{const m=solid(new T.TorusGeometry(r,t,12,40,arc),c);m.position.set(...at);m.rotation.z=turn;return m};

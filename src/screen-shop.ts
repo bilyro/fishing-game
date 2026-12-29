@@ -113,7 +113,7 @@ function drawBait(): void {
     const x = 80 + q * 195, on = state.baitId === b.id, fish = (BAIT_FISH[b.id] ?? []).map(species), h = 96 / fish.length;
     card(x, 130, 187, 206, on);
     picture(b.picture, x + 44, 185, 72, 96, frameAt(state.time * (b.goldMult ? 6 : 3), ART[b.picture]!.n));
-    fish.forEach((s, i) => creature(s, x + 130, 137 + h * (i + 0.5), b.goldMult ? 78 : 92, h - 4, { phase: state.time * 3 + i, golden: b.goldMult ? 0.6 : 0 }));
+    fish.forEach((s, i) => creature(s, x + 130, 137 + h * (i + 0.5), b.goldMult ? 78 : 92, h - 4, { phase: state.time * 3 + i, look: b.goldMult ? "golden" : null, halo: 0.6 }));
     label(b.name, x + 93, 248, 18, C.white, "center"); label(b.blurb, x + 93, 270, 13, C.dim, "center", 170, 600);
     if (on) pill([word("IN USE", 13, C.ink)], x + 93, 294, 30, "center", 14, C.gold);
     else pill([word("USE", 13)], x + 93, 294, 30, "center", 22, C.button);

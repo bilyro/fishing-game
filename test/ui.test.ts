@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fitUi, nextInDirection, pageCount, pageOf, swimmer, UI_MIN_H, UI_MIN_W } from "../src/ui-layout";
-import { ACHIEVEMENTS, SPECIES, blankStats } from "../src/config";
+import { ACHIEVEMENTS, LOCATIONS, PLACE_GOAL_IDS, SPECIES, blankStats } from "../src/config";
 
 test("menus always have room, on any screen shape", () => {
   for (const [w, h] of [[932, 409], [667, 375], [1024, 768], [1280, 720], [3440, 1440], [568, 320]] as const) {
@@ -30,7 +30,8 @@ test("pages hold every creature once", () => {
 test("an award's progress is full exactly when it is won", () => {
   const none = blankStats(), all = blankStats();
   for (const k of Object.keys(all) as (keyof typeof all)[]) if (typeof all[k] === "number") (all as unknown as Record<string, number>)[k] = 1e6;
-  for (const s of SPECIES) all.species[s.id] = { count: 1, heaviest: 1, kg: 1 };
+  for (const s of SPECIES) all.species[s.id] = { count: 1, heaviest: 1, kg: 1, looks: { golden: 1, albino: 1, midnight: 1, rainbow: 1 } };
+  for (const l of LOCATIONS) for (const id of PLACE_GOAL_IDS) all.placeGoals[l + "-" + id] = true;
   for (const a of ACHIEVEMENTS) if (a.goal) for (const s of [none, all]) {
     const [have, need] = a.goal(s);
     assert.ok(need > 0, a.id); assert.equal(have >= need, a.test(s), a.id);

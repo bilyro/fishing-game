@@ -17,7 +17,7 @@ export function fight(id: string, seed: number, gearLevel = 0, delayMs = 200, an
   startRound();
   state.weather = "clear"; state.weatherT = 1e9; state.round.bossAt = null;
   const f = spawnFish(true, speciesById(id)!);
-  f.golden = false;
+  f.look = null;
   f.sizeT = speciesById(id)!.rarity ? sizeFactor(f) : 0.5;
   state.hook.fish = f; state.hook.x = 800; state.hook.y = state.hook.targetY = 500;
   state.bite.timer = 1; setPhase("biting");

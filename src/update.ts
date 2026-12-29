@@ -26,8 +26,10 @@ import {
   ROD_BEND_BASE, ROD_BEND_EASE,
   CATCH_SPLASH_MIN_MULT, CATCH_SPLASH_MAX_MULT, SPARKLE_COUNT,
   JUNK_SPLASH_COUNT, JUNK_SPLASH_POWER,
-  PLACE_COSTS
-} from "./config";
+  PLACE_COSTS,
+  HARD_TIERS, TIRED_GRIP, TIRED_MAX, TIRED_WIDTH } from "./config";
+import { RARE, lookMult } from "./rares";
+import { checkPlaceGoals } from "./mastery";
 import { bossDepth, bossFightX, bossLeaving, bossOnLine, bossRoam, claimBoss, isBoss, rollBoss, tickBoss, tickBossFight } from "./bosses";
 import { planFeat, featPace, featStill, tickFeat } from "./feats";
 import { planRuns, runBend, runPace, tickRun } from "./runs";
@@ -44,11 +46,11 @@ import { state, setPhase, comboMult, inRound, revealing, roundOn, toastFits, isS
 import { sfxTap, sfxCast, sfxSplash, sfxJig, sfxBite, sfxLand, sfxSnap, sfxWhiff, sfxSpook, sfxLunge, sfxBuy, sfxRoundOver } from "./audio";
 import { buzzBite, buzzLand, buzzSnap, buzzStrain } from "./haptics";
 import { persist } from "./storage";
-import { checkAchievements, checkSessionChallenges, speciesStat } from "./achievements";
+import { checkAchievements, checkSessionChallenges, speciesStat, visitGoals } from "./achievements";
 import { input, consumePress, consumeRelease, letGo } from "./input";
 import { spawnFish, spawnPhantom, stockLake, addSplash, addBubbles, addPopup, addRipple, addSparkle } from "./spawn";
 import { rand, clamp, lerp, rng } from "./util";
-import type { Location, Unlocks, AnySpecies, Fish, RoamingFish, Reel, Species, Mood } from "./types";
+import type { Location, Look, Unlocks, AnySpecies, Fish, RoamingFish, Reel, Species, Mood } from "./types";
 
 /* ------------------------------- UPDATE --------------------------------- */
 
@@ -79,10 +81,11 @@ export function startRound(): void {
   r.bossAt = rollBoss(); r.bossLeft = 0;
   r.wanted = pickWanted(state.location, r.wanted?.id ?? null);
   resetSkillState();
+  visitGoals();
   state.fish.length = 0;
   stockLake(missingWanted());
   state.guide = null; state.goalsT = CONFIG.GOALS_SECONDS;
-  if (!state.guided) beginGuide();
+  if (!state.guided) beginGuide(); else checkPlaceGoals();          // an older save may have met some already
   setPhase("aiming");
 }
 
@@ -216,7 +219,7 @@ export function wear(kind: "hat" | "coat", o: Outfit): boolean {
 /** Moves to another place, with its own fish already in the water. */
 export function goTo(place: Location): void {
   if (place === state.location) return;
-  state.location = place; stockLake();
+  state.location = place; stockLake(); visitGoals();
 }
 
 /** Opens a place for good. */
@@ -296,9 +299,9 @@ function jig(): void {
 
 export function resolveCatch(
   species: Species, landed: boolean, title: string, sub: string,
-  points: number, kg: number, clean: boolean, golden: boolean, fightSeconds: number
+  points: number, kg: number, clean: boolean, look: Look | null, fightSeconds: number
 ): void {
-  state.banner = { title, sub, species, landed, t: 0, kg, golden, points, clean, mult: comboMult() };
+  state.banner = { title, sub, species, landed, t: 0, kg, look, points, clean, mult: comboMult() };
   if (landed) {
     const boss = isBoss(species);
     if (boss) state.banner.boss = claimBoss(species, kg);
@@ -320,7 +323,8 @@ export function resolveCatch(
         state.banner.reveal = !state.guide;
         state.banner.stay = state.guide ? NEW_BANNER_SECONDS : REVEAL_SECONDS;
       }
-      rec.count++;
+      rec.count++; rec.missed = 0;
+      if (look) { (rec.looks ??= {})[look] = (rec.looks[look] ?? 0) + 1; state.banner.newLook = rec.looks[look] === 1; }
       rec.kg += kg || 0;
       if ((kg || 0) > rec.heaviest) rec.heaviest = kg || 0;
       if (medal(species, rec) > won) state.banner.medal = medal(species, rec);
@@ -331,7 +335,7 @@ export function resolveCatch(
     if ((kg || 0) > st.heaviest) { st.heaviest = kg || 0; st.heaviestName = species.name; }
     if (species.junk) st.junk++;
     if (clean) st.cleanCatches++;
-    if (golden) st.goldenCatches++;
+    if (look === "golden") st.goldenCatches++;
     if (!species.junk && sizeFactor({ kg, species }) >= TROPHY_SIZE_THRESHOLD) st.trophies++;
     if (points > st.bestCatchPoints) { st.bestCatchPoints = points; st.bestCatchName = species.name; }
     if (fightSeconds > st.longestFight) { st.longestFight = fightSeconds; st.longestFightName = species.name; }
@@ -352,7 +356,9 @@ export function resolveCatch(
     state.session.points += points;
     state.session.kg += kg || 0;
     state.session.tierCatches[species.tier] = (state.session.tierCatches[species.tier] || 0) + 1;
-    state.session.speciesSeen[species.id] = true;
+    state.session.speciesSeen[species.id] = (state.session.speciesSeen[species.id] ?? 0) + 1;
+    // The guided round is only for learning: its score counts for no place.
+    if (!state.guide) for (const best of [st.bestAt, state.session.bestAt]) best[state.location] = Math.max(best[state.location] ?? 0, state.round.score);
     if ((kg || 0) > state.session.heaviest) state.session.heaviest = kg || 0;
 
     // A trophy makes a bigger commotion than a runt of the same species —
@@ -366,9 +372,10 @@ export function resolveCatch(
       addSplash(state.hook.x, CONFIG.WATER_TOP, Math.round(18 * splashMult), Math.round(190 * splashMult));
       addRipple(state.hook.x, CONFIG.WATER_TOP, splashMult);
     }
-    if (golden || boss) addSparkle(state.hook.x, CONFIG.WATER_TOP, SPARKLE_COUNT * (boss ? 3 : 1));
-    sfxLand(species, golden, boss || sizeFactor({ kg, species }) >= TROPHY_SIZE_THRESHOLD);
+    if (look || boss) addSparkle(state.hook.x, CONFIG.WATER_TOP, SPARKLE_COUNT * (boss ? 3 : 1));
+    sfxLand(species, !!look, boss || sizeFactor({ kg, species }) >= TROPHY_SIZE_THRESHOLD);
     buzzLand();
+    if (!state.guide) checkPlaceGoals();
     checkAchievements();
     checkSessionChallenges();
     dailyCatch(species, kg, clean, state.round.score);
@@ -385,6 +392,8 @@ export function loseFish(species: Species | null, title: string, sub: string, sn
     state.round.catches.push({ speciesId: species.id, name: species.name, points: 0, landed: false });
     state.round.combo = 0;
     state.stats.lost++;
+    const rec = speciesStat(species.id);
+    if (!species.junk && (rec.missed = Math.min(TIRED_MAX, (rec.missed ?? 0) + 1)) && HARD_TIERS.includes(species.tier)) state.banner.sub = "It is worn out: easier next time";
     checkAchievements();
     checkSessionChallenges();
     persist();
@@ -401,14 +410,15 @@ function startReel(fish: RoamingFish): void {
   const s = fish.species;
   const t = fish.sizeT || 0;                       // heavier = harder, per individual
   const stormMult = isStorm() ? CONFIG.STORM_FIGHT_MULT : 1;  // storm risk: faster zone on whatever bites
-  const zw = gear.zoneWidth(s.zoneWidth * (1 - 0.10 * (isBoss(s) ? 0 : t)));
+  const worn = isBoss(s) ? 0 : Math.min(TIRED_MAX, state.stats.species[s.id]?.missed ?? 0);   // it lost some strength each time it got away
+  const zw = (1 + TIRED_WIDTH * worn) * gear.zoneWidth(s.zoneWidth * (1 - 0.10 * (isBoss(s) ? 0 : t)));
   const zs = s.zoneSpeed * (1 + 0.06 * (isBoss(s) ? 0 : t)) * stormMult;
   state.reel = {
     marker: 0.18, vel: 0,
     zone: 0.5, zoneDir: rng() < 0.5 ? -1 : 1,
     zoneWidth: zw, baseWidth: zw,
     zoneSpeed: zs, baseSpeed: zs,
-    pull: gear.pull(s.pull * (1 - 0.15 * (isBoss(s) ? 0 : t))), grip: gear.grip(s.grip * (1 + 0.15 * (isBoss(s) ? 0 : t))),
+    pull: gear.pull(s.pull * (1 - 0.15 * (isBoss(s) ? 0 : t))), grip: (1 - TIRED_GRIP * worn) * gear.grip(s.grip * (1 + 0.15 * (isBoss(s) ? 0 : t))),
     progress: 0, strain: 0, inZoneT: 0,
     lungeIn: s.lungeEvery, lungeT: 0, flash: 0,
     neverStrained: true, fightTime: 0
@@ -940,15 +950,15 @@ export function update(dt: number): void {
       if (r.progress >= 1) {
         const mult = comboMult();
         const clean = r.neverStrained && !s.junk;
-        const base = pointsFor(fish) * (fish.golden ? CONFIG.GOLDEN_MULT : 1);
+        const base = pointsFor(fish) * lookMult(fish.look);
         const pts = Math.round(base * (s.junk ? 1 : mult) * (clean ? CONFIG.CLEAN_CATCH_MULT : 1));
         const title = r.boss ? "Giant landed!"
                     : s.junk ? "Junk!"
-                    : fish.golden ? "Golden catch!"
+                    : fish.look ? RARE[fish.look].title
                     : (fish.sizeT >= TROPHY_SIZE_THRESHOLD ? "Trophy catch!" : "Landed!");
         resolveCatch(s, true, title,
           s.junk ? "Worth nothing" : "",
-          pts, fish.kg, clean, fish.golden, r.fightTime);
+          pts, fish.kg, clean, fish.look, r.fightTime);
       } else if (r.strain >= 1 && !tryIronGrip()) {
         loseFish(s, r.boss ? "It got away" : "Line snapped!",
                  r.boss ? "Nothing lost but the fight" : "Keep the yellow mark on the fish", true);

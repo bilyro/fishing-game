@@ -17,6 +17,7 @@ import { drawGuide } from "./render-guide";
 import {
   C, ui, lakeToUi, glass, box, panel, buttonFace, well, meter, icon, label, lakeLabel, row, rowWidth, pill, word, sign, button, goFace, creature
 } from "./ui";
+import { RARE, lookMult } from "./rares";
 import type { Bit } from "./ui";
 import { drawBossCall, drawBossCard, drawBossHeader, drawZoneFish } from "./render-boss";
 import { clamp, lerp } from "./util";
@@ -268,12 +269,12 @@ function drawFight(): void {
   const sp = fish.species, c = fightColors(), x = fightX(), y = 92;
 
   // What is on the line
-  const cx = ui.W / 2, gold = fish.golden, pts = Math.round(pointsFor(fish) * (gold ? CONFIG.GOLDEN_MULT : 1));
+  const cx = ui.W / 2, look = fish.look, pts = Math.round(pointsFor(fish) * lookMult(look));
   if (r.boss) drawBossHeader(r, fish);
   else if (!r.jump) {                          // a leap has the sky to itself
   panel(cx - 135, 12, 270, 58);
-  creature(sp, cx - 87, 41, 76, 44, { phase: state.time * 6, golden: gold ? 0.5 : 0 });
-  label(sp.name, cx - 40, 31, 16, gold ? C.gold : C.white, "left", 165);
+  creature(sp, cx - 87, 41, 76, 44, { phase: state.time * 6, look });
+  label(sp.name, cx - 40, 31, 16, look ? RARE[look].color : C.white, "left", 165);
   row([word(fmtKg(fish.kg), 13.5, C.dim), word("+" + pts, 13.5, C.green), word(sp.tier, 13.5, tierColor(sp.tier))], cx - 40, 52);
 
   if (state.round.wanted && !state.round.wanted.done && state.round.wanted.id === sp.id) pill([word("WANTED  +" + state.round.wanted.reward, 12, C.ink)], cx, 62, 22, "center", 10, C.gold);
@@ -287,7 +288,7 @@ function drawFight(): void {
   ctx.save(); ctx.globalAlpha = featSeen();
   box(gx + 3, zoneY, gw - 6, zoneH, on ? c.zone : c.off, 8, on ? c.edge : "rgba(200,225,245,0.6)", 2);
   if (r.boss) drawZoneFish(sp, gx + gw / 2, zoneY + zoneH / 2, zoneH - 6);
-  else creature(sp, gx + gw / 2, zoneY + zoneH / 2, 34, Math.min(28, zoneH - 6), { phase: state.time * 12, puff: 1 });
+  else creature(sp, gx + gw / 2, zoneY + zoneH / 2, 34, Math.min(28, zoneH - 6), { phase: state.time * 12, puff: 1, look: fish.look, halo: 0 });
   ctx.restore();
   drawFeatGauge(gx, gy, gw, gh, zoneY + zoneH / 2);
   box(gx - 6, gy + gh * (1 - r.marker) - 5, gw + 12, 10, "#ffd34d", 5, "#4a2c14", 1.5);
@@ -330,8 +331,8 @@ function drawCatchCard(b: Banner): void {
     else if (b.medal) tags.unshift(medalTag(b.medal));
     else if (b.news) tags.unshift(word("BIGGEST YET", 14, C.gold));
     panel(cx - 180, y, 360, tags.length ? 236 : 204);
-    label(b.title.toUpperCase(), cx, y + 24, 15, b.golden ? C.gold : C.green, "center");
-    creature(sp, cx, y + 82, 190, 84, { phase: state.time * 6, golden: b.golden ? 0.5 : 0 });
+    label(b.title.toUpperCase(), cx, y + 24, 15, b.look ? RARE[b.look].color : C.green, "center");
+    creature(sp, cx, y + 82, 190, 84, { phase: state.time * 6, look: b.look });
     label(sp.name, cx, y + 146, 25, C.white, "center", 330);
     row(sp.junk ? [word(b.sub, 17, C.dim)]
                 : [word(fmtKg(b.kg ?? 0), 17, C.dim), word(sp.tier, 17, tierColor(sp.tier)), word("+" + (b.points ?? 0), 19, C.gold)],

@@ -9,7 +9,7 @@ import { closeFish, LOG_TABS } from "./screen-logbook";
 import { closeAsk, SHOP_TABS } from "./screen-shop";
 import { ensureAudio, updateAudio, audio } from "./audio";
 import { loadSave, persist } from "./storage";
-import { pickSessionChallenges } from "./achievements";
+import { visitGoals } from "./achievements";
 import { stockLake } from "./spawn";
 import { leaveTreasure } from "./bonus";
 import { endGuide } from "./guide";
@@ -286,7 +286,7 @@ loadSave().then((save) => {
   state.session.n = save.sessions + 1;
   state.session.started = Date.now();
   state.session.lastPlayed = save.lastPlayed;
-  pickSessionChallenges();
+  visitGoals();
   persist();
 });
 

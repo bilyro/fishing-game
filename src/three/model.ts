@@ -69,7 +69,7 @@ const VERT = /* glsl */`
     vec4 w = modelMatrix * vec4(P, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
   }`;
 const FRAG = /* glsl */`
-  precision highp float; uniform sampler2D uMap; uniform float uTime, uCaustic, uScaly, uFade, uGolden, uAlpha, uDark; varying vec3 vCol; varying float vGlow, vUnder; uniform vec3 uIris;
+  precision highp float; uniform sampler2D uMap; uniform float uTime, uCaustic, uScaly, uFade, uLook, uAlpha, uDark; varying vec3 vCol; varying float vGlow, vUnder; uniform vec3 uIris;
   varying vec2 vUv; varying vec3 vN, vWorld, vEye; varying float vKind, vThin; varying vec2 vAt; ${WATER_GLSL}
   float caustic(vec2 p) { p *= 0.018; float a = sin(p.x * 2.1 + uTime * 0.7 + sin(p.y * 1.7 + uTime * 0.5) * 1.6), b = sin(p.y * 2.4 - uTime * 0.6 + sin(p.x * 1.3 - uTime * 0.4) * 1.7); return pow(1.0 - abs(a + b) * 0.5, 5.0); }
   vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
@@ -94,12 +94,20 @@ const FRAG = /* glsl */`
       col += lin(t.rgb) * caustic(vWorld.xz * 1.6 + vWorld.y) * max(n.y, 0.0) * 0.55;
       col = mix(col, waterAt(), 0.28 * pow(1.0 - abs(n.z), 3.0) * (1.0 - vThin));
     }
-    // A golden one is cast in gold: light and dark stay, its own colours nearly go. sprites.ts does the same to its photo.
-    float lum = pow(dot(col, vec3(0.3, 0.55, 0.15)), 0.4545); vec3 gold = mix(mix(vec3(0.10, 0.034, 0.003), vec3(0.80, 0.36, 0.022), smoothstep(0.0, 0.62, lum)), vec3(1.0, 0.86, 0.40), smoothstep(0.55, 1.0, lum));
-    col = mix(col, gold * (1.0 + 0.18 * sin(uTime * 4.0 + vAt.x * 7.0)), uGolden * 0.94);
+    // A rare colour: light and dark stay, its own colours nearly go. tinted() in sprites.ts does the same to its photo.
+    if (uLook > 0.5) {
+      float lum = pow(dot(max(col, 0.0), vec3(0.3, 0.55, 0.15)), 0.4545); bool eye = vKind > 2.5 && vKind < 3.5;
+      if (uLook < 1.5) { vec3 gold = mix(mix(vec3(0.10, 0.034, 0.003), vec3(0.80, 0.36, 0.022), smoothstep(0.0, 0.62, lum)), vec3(1.0, 0.86, 0.40), smoothstep(0.55, 1.0, lum)); col = mix(col, gold * (1.0 + 0.18 * sin(uTime * 4.0 + vAt.x * 7.0)), 0.94); }
+      else if (uLook < 2.5) { vec3 pale = mix(mix(vec3(0.42, 0.20, 0.19), vec3(0.93, 0.76, 0.72), smoothstep(0.0, 0.55, lum)), vec3(1.0, 0.97, 0.95), smoothstep(0.5, 1.0, lum)); col = eye ? mix(vec3(0.62, 0.02, 0.05), vec3(1.0), smoothstep(0.7, 1.0, lum)) : mix(col, pale, 0.95); }
+      else if (uLook < 3.5) { if (!eye) { vec3 night = mix(mix(vec3(0.003, 0.003, 0.014), vec3(0.050, 0.028, 0.19), smoothstep(0.0, 0.7, lum)), vec3(0.46, 0.34, 1.0), smoothstep(0.6, 1.0, lum)); col = mix(col, night, 0.95) + vec3(0.20, 0.13, 0.75) * pow(1.0 - abs(n.z), 2.0) * (1.0 - vThin); } }
+      else if (!eye) { vec3 hue = 0.5 + 0.5 * cos(6.2832 * (vAt.x * 1.15 + vAt.y * 0.7 - uTime * 0.12 + vec3(0.0, 0.3333, 0.6667))); col = mix(col, pow(hue, vec3(1.6)) * (0.16 + 0.95 * lum) + 0.10 * lum * lum, 0.88); }
+    }
     // Hidden: a dark shape, a little paler where it turns away, so it reads in dark water.
     vec3 dark = vec3(0.0012, 0.0052, 0.0116) * (0.7 + 0.5 * dot(col, vec3(0.33)));
-    dark = mix(dark, waterAt() * 1.35 + vec3(0.05, 0.10, 0.12), 0.5 * pow(1.0 - abs(n.z), 2.5) * (1.0 - vThin)); col = mix(col, dark, uDark);
+    dark = mix(dark, waterAt() * 1.35 + vec3(0.05, 0.10, 0.12), 0.5 * pow(1.0 - abs(n.z), 2.5) * (1.0 - vThin)); 
+    // Over the Deep Channel's black rocks it is the pale one: a dim, cold blue, lighter along its back.
+    vec3 pale = vec3(0.115, 0.31, 0.41) * (0.72 + 0.45 * n.y * (1.0 - vThin)) + vec3(0.10, 0.22, 0.26) * pow(1.0 - abs(n.z), 2.0) * (1.0 - vThin);
+    col = mix(col, mix(dark, pale, step(1.5, uDark)), min(uDark, 1.0));
     float murk = 1.0 - exp(-max(70.0 - vWorld.z, 0.0) / 1000.0); col = mix(col, waterAt(), step(vWorld.y, 0.0) * murk);
     gl_FragColor = vec4(col, a * uFade * uAlpha);
     #include <colorspace_fragment>
@@ -134,7 +142,7 @@ export class FishModel {
   constructor(readonly id: string, length: number) {
     const p = make(id, length), d = this.d = DESIGNS[id]!;
     this.mesh = new Mesh(p.geo, new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: DoubleSide, forceSinglePass: true, transparent: true, depthWrite: true,
-      uniforms: { ...shared, uMap: { value: p.tex }, uYaw: { value: new Vector4() }, uWave: { value: new Vector4() }, uPose: { value: new Vector4() }, uBeat: { value: 0 }, uScaly: { value: d.scaly }, uFade: { value: 1 }, uGolden: { value: 0 }, uDark: { value: 0 }, uAlpha: { value: d.alpha ?? 1 }, uIris: { value: d.eyeColor }, uFlap: { value: 0 }, uTop: { value: d.top ? 1 : 0 } } }));
+      uniforms: { ...shared, uMap: { value: p.tex }, uYaw: { value: new Vector4() }, uWave: { value: new Vector4() }, uPose: { value: new Vector4() }, uBeat: { value: 0 }, uScaly: { value: d.scaly }, uFade: { value: 1 }, uLook: { value: 0 }, uDark: { value: 0 }, uAlpha: { value: d.alpha ?? 1 }, uIris: { value: d.eyeColor }, uFlap: { value: 0 }, uTop: { value: d.top ? 1 : 0 } } }));
     this.mesh.frustumCulled = false;
   }
 }

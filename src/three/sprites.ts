@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Float32BufferAttribute, LinearFilter, Mesh, MeshLambertMaterial, NoColorSpace, PlaneGeometry, Texture } from "three";
-import type { AnySpecies } from "../types";
+import type { AnySpecies, Look } from "../types";
 import { ART } from "./art-data";
 import { PHOTOS } from "./photo-data";
 import { pictureFor } from "./looks";
@@ -132,57 +132,65 @@ function darkShape(id: string): HTMLCanvasElement {
   return c;
 }
 
-const goldens = new Map<string, HTMLCanvasElement>();
+const cast = new Map<string, HTMLCanvasElement>();
 
 const ramp = (a: number, b: number, v: number): number => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const LINEAR = Float32Array.from({ length: 256 }, (_, v) => (v / 255) ** 2.2);
 
-/** One linear colour cast in gold, by the rule the lake's shader uses (model.ts). */
-export function gilded(r: number, g: number, b: number): [number, number, number] {
-  const l = (0.3 * r + 0.55 * g + 0.15 * b) ** 0.4545, p = ramp(0, 0.62, l), q = ramp(0.55, 1, l);
-  const cast = (own: number, dark: number, mid: number, light: number): number => { const m = dark + (mid - dark) * p; return own + (m + (light - m) * q - own) * 0.94; };
-  return [cast(r, 0.10, 0.80, 1), cast(g, 0.034, 0.36, 0.86), cast(b, 0.003, 0.022, 0.40)];
+/** One linear colour in a rare look, by the rule the lake's shader uses (model.ts). `u` and `v`
+    say where on the creature, in body lengths: only a rainbow one cares. */
+export function tinted(look: Look, r: number, g: number, b: number, u = 0, v = 0): [number, number, number] {
+  const l = (0.3 * r + 0.55 * g + 0.15 * b) ** 0.4545, own = [r, g, b];
+  const blend = (dark: number[], mid: number[], light: number[], a: number, z: number, keep: number): [number, number, number] =>
+    own.map((o, i) => { const m = dark[i]! + (mid[i]! - dark[i]!) * ramp(0, a, l), c = m + (light[i]! - m) * ramp(z, 1, l); return o + (c - o) * keep; }) as [number, number, number];
+  if (look === "golden") return blend([0.10, 0.034, 0.003], [0.80, 0.36, 0.022], [1, 0.86, 0.40], 0.62, 0.55, 0.94);
+  if (look === "albino") return blend([0.42, 0.20, 0.19], [0.93, 0.76, 0.72], [1, 0.97, 0.95], 0.55, 0.5, 0.95);
+  if (look === "midnight") return blend([0.003, 0.003, 0.014], [0.050, 0.028, 0.19], [0.46, 0.34, 1], 0.7, 0.6, 0.95);
+  return [0, 1, 2].map((i) => { const hue = 0.5 + 0.5 * Math.cos(6.2832 * (u * 1.15 + v * 0.7 + i / 3)); return own[i]! + (hue ** 1.6 * (0.16 + 0.95 * l) + 0.10 * l * l - own[i]!) * 0.88; }) as [number, number, number];
 }
 
-/** The same picture in gold. */
-function goldShape(id: string): HTMLCanvasElement {
-  let c = goldens.get(id);
+/** The same picture in a rare colour. */
+function castShape(id: string, look: Look): HTMLCanvasElement {
+  let c = cast.get(look + id);
   if (!c) {
     const { image } = sheet(id), a = pictureOf(id);
     c = document.createElement("canvas"); c.width = a.w; c.height = a.h;
     const x = c.getContext("2d")!; x.drawImage(image, 0, 0);
     const px = x.getImageData(0, 0, a.w, a.h), d = px.data;
-    for (let i = 0; i < d.length; i += 4) if (d[i + 3]) gilded(LINEAR[d[i]!]!, LINEAR[d[i + 1]!]!, LINEAR[d[i + 2]!]!).forEach((v, j) => { d[i + j] = 255 * v ** 0.4545; });
-    x.putImageData(px, 0, 0); goldens.set(id, c);
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3]) {
+      const q = i / 4, u = ((q % a.w) - a.w / 2) / a.ppl, v = (a.h / 2 - Math.floor(q / a.w)) / a.ppl;
+      tinted(look, LINEAR[d[i]!]!, LINEAR[d[i + 1]!]!, LINEAR[d[i + 2]!]!, u, v).forEach((w, j) => { d[i + j] = 255 * Math.min(1, w) ** 0.4545; });
+    }
+    x.putImageData(px, 0, 0); cast.set(look + id, c);
   }
   return c;
 }
 
 /** Draws a frame of any picture centred on (0, 0), as large as fits in maxW x maxH.
     `top` keeps only that share of its height, from the top down. */
-export function drawPicture(ctx: CanvasRenderingContext2D, id: string, frame: number, maxW: number, maxH: number, pixelScale: number, dark = false, top = 1, gold = false): void {
+export function drawPicture(ctx: CanvasRenderingContext2D, id: string, frame: number, maxW: number, maxH: number, pixelScale: number, dark = false, top = 1, look: Look | null = null): void {
   const a = pictureOf(id), s = sheet(id), h = Math.round(a.h * top);
   if (!s.ready) return;
   const k = Math.min(maxW / a.w, maxH / h);
   ctx.imageSmoothingEnabled = !!a.webp || k * pixelScale < 2;      // big pixels stay sharp, small pictures stay clean
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(dark ? darkShape(id) : gold ? goldShape(id) : s.image, frame * a.w, 0, a.w, h, -a.w * k / 2, -h * k / 2, a.w * k, h * k);
+  ctx.drawImage(dark ? darkShape(id) : look ? castShape(id, look) : s.image, frame * a.w, 0, a.w, h, -a.w * k / 2, -h * k / 2, a.w * k, h * k);
   ctx.imageSmoothingEnabled = true;
 }
 
 /** A creature, at `phase` of its swim. A fish swings its tail toward you and away, so in a
     photo from the side its back half draws together and spreads again, a slice at a time. */
-export function drawSprite(ctx: CanvasRenderingContext2D, species: AnySpecies, phase: number, maxW: number, maxH: number, puff: number, pixelScale: number, dark: boolean, gold = false): void {
+export function drawSprite(ctx: CanvasRenderingContext2D, species: AnySpecies, phase: number, maxW: number, maxH: number, puff: number, pixelScale: number, dark: boolean, look: Look | null = null): void {
   const id = pictureFor(species, true, puff), style = styleOf(species, id), a = pictureOf(id), s = sheet(id);
   if (dark || !(style === "fish" || style === "shark" || style === "long")) {
     ctx.save();
     if (!dark && style !== "still") { const q = Math.sin(phase) * (style === "jelly" || style === "squid" ? 0.05 : 0.025); ctx.scale(1 - q, 1 + q); }
-    drawPicture(ctx, id, 0, maxW, maxH, pixelScale, dark, 1, gold);
+    drawPicture(ctx, id, 0, maxW, maxH, pixelScale, dark, 1, look);
     ctx.restore();
     return;
   }
   if (!s.ready) return;
-  const image = gold ? goldShape(id) : s.image;
+  const image = look ? castShape(id, look) : s.image;
   const k = Math.min(maxW / a.w, maxH / a.h), W = a.w * k, H = a.h * k, n = maxW > 120 ? 28 : 14, still = 0.45;      // the front stays as it is
   ctx.imageSmoothingQuality = "high";
   let x = W / 2 - W * still;

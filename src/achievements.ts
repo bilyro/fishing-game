@@ -1,8 +1,7 @@
-import { CONFIG, ACHIEVEMENTS, CHALLENGES } from "./config";
+import { ACHIEVEMENTS, CHALLENGES, CHALLENGE_REWARDS } from "./config";
 import { state } from "./state";
 import { persist } from "./storage";
-import { rng } from "./util";
-import type { SpeciesRecord } from "./types";
+import type { Location, SessionChallenge, SpeciesRecord } from "./types";
 
 /* ------------------------- ACHIEVEMENTS & CHALLENGES ---------------------
    checkAchievements()/checkSessionChallenges() are called from the same call
@@ -34,17 +33,16 @@ export function checkAchievements(): void {
 
 export const achievedCount = (): number => ACHIEVEMENTS.filter(a => state.achieved[a.id]).length;
 
-/* Shuffle-and-take-2, using the same seeded rng() everything else in the lake
-   uses. Called once per page load, after boot.ts has stamped state.session. */
-export function pickSessionChallenges(): void {
-  const pool = CHALLENGES.slice();
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    const tmp = pool[i]!; pool[i] = pool[j]!; pool[j] = tmp;
+const picked = new Map<Location, SessionChallenge[]>();
+/** Shows the two goals of this place, picked the first time it is fished in a visit. */
+export function visitGoals(loc: Location = state.location): void {
+  let two = picked.get(loc);
+  if (!two) {
+    // Not the game's own dice: which goals come up must not change which fish do.
+    const pool = CHALLENGES[loc].map((c) => ({ c, k: Math.random() })).sort((a, b) => a.k - b.k);
+    picked.set(loc, two = pool.slice(0, 2).map(({ c }) => ({ ...c, done: false, pays: CHALLENGE_REWARDS[loc] })));
   }
-  state.session.challenges = pool.slice(0, 2).map(c => (
-    { id: c.id, text: c.text, target: c.target, test: c.test, done: false }
-  ));
+  state.session.challenges = two;
 }
 
 /* Same shape as checkAchievements(), checked from the same call sites, but
@@ -56,12 +54,12 @@ export function checkSessionChallenges(): void {
     try { ok = !!c.test(state.session); } catch (e) { ok = false; }
     if (!ok) continue;
     c.done = true;
-    state.coins += CONFIG.CHALLENGE_REWARD;
+    state.coins += c.pays;
     state.stats.challengesCompleted++;
     persist();
     state.unlockQueue.push({
       kind: "challenge",
-      a: { name: "Challenge complete", desc: c.text + "  →  +" + CONFIG.CHALLENGE_REWARD + " coins" },
+      a: { name: "Challenge complete", desc: c.text + "  →  +" + c.pays + " coins" },
       t: 0
     });
   }

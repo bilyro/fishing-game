@@ -1,7 +1,8 @@
 import { rng } from "./util";
+import { LOOKS } from "./rares";
 import type {
   Config, Species, PhantomSpecies, Weighed, Upgrade, Skill, Bait, Achievement, Challenge, Stats,
-  Tier, SeasonName, RodCosmetic, Location, FeatKind,
+  Tier, SeasonName, RodCosmetic, Location, FeatKind, PlaceGoalId
 } from "./types";
 
 /* =========================================================================
@@ -105,7 +106,6 @@ export const CONFIG: Config = {
   BANNER_TAP: 0.5,         // but not in its first moments, when a thumb may still be fighting
   MIN_TOUCH_PX: 48,        // Apple asks 44, Android 48 — take the larger
 
-  CHALLENGE_REWARD: 40,    // coins paid the instant a session challenge completes
   GOALS_SECONDS: 6,        // the goal pills show this long as a round starts
   GOALS_NEWS_SECONDS: 4,   // and this long again when one moves, or the weather turns
 
@@ -118,8 +118,6 @@ export const CONFIG: Config = {
   // hooked only once you start pulling it up. Set false to see the whole lake.
   HIDE_FISH: true,
 
-  GOLDEN_CHANCE: 0.035,    // odds any non-junk spawn rolls golden
-  GOLDEN_MULT: 2.2,        // points multiplier for a golden catch
 
   // Flat, location-independent chance any cast is junk instead of a real
   // species — decided before location/tier weighting even runs (see
@@ -685,7 +683,7 @@ export const GRIP_SAVES = [1, 1, 1, 1, 2];   // Iron Grip: saves/round by level 
    up more or less often for the round ahead — see pickSpecies(), spawn.ts,
    which multiplies each species' spawn weight by tierMult[species.tier]
    (missing entries read as 1, i.e. no change). "gold" instead multiplies
-   CONFIG.GOLDEN_CHANCE in spawnFish(), spawn.ts. BAITS[0] is the neutral
+   the golden odds (rares.ts) in spawnFish(), spawn.ts. BAITS[0] is the neutral
    default state.baitId starts on (state.ts). */
 // Each place has two or three tiers of its own, so what matters is how far
 // apart the numbers of Easy/Fair, Tricky/Tough and Brutal/Monstrous/Abyssal are.
@@ -869,6 +867,12 @@ const count = (have: (s: Stats) => number, need: number): Pick<Achievement, "tes
 /** One that needs each of these creatures landed. */
 const every = (ids: string[]): Pick<Achievement, "test" | "goal"> =>
   count(s => ids.filter(id => (s.species[id]?.count ?? 0) > 0).length, ids.length);
+/* ------------------------------ PLACE GOALS ------------------------------ */
+/** The six long goals of every place (mastery.ts), and what each pays there. */
+export const PLACE_GOAL_IDS: readonly PlaceGoalId[] = ["find", "many", "gold", "rare", "score", "giant"];
+export const PLACE_GOAL_COINS = { dock: 150, reef: 400, channel: 800, ice: 1200 } as const;
+export const PLACE_SCORES = { dock: 600, reef: 1800, channel: 3500, ice: 6000 } as const;
+
 const ofTier = (tier?: Tier): string[] =>
   SPECIES.filter(sp => !sp.junk && (!tier || sp.tier === tier)).map(sp => sp.id);
 
@@ -881,8 +885,8 @@ export const ACHIEVEMENTS: Achievement[] = [
     ...count(s => s.catches, 100) },
   { id:"collect",  name:"Collector",       desc:"Catch one of every creature.",
     ...every(ofTier()) },
-  { id:"sharks",   name:"Shark Week",      desc:"Land all three sharks.",
-    ...every(["reefshark", "hammer", "white"]) },
+  { id:"sharks",   name:"Shark Week",      desc:"Land every kind of shark.",
+    ...every(SPECIES.filter(s => s.shape === "shark").map(s => s.id)) },
   { id:"trophy",   name:"Trophy Hunter",   desc:"Land one near the top of its range.",
     ...count(s => s.trophies, 1) },
   { id:"monster",  name:"Bigger Boat",     desc:"Land a Great White Shark.",
@@ -913,8 +917,8 @@ export const ACHIEVEMENTS: Achievement[] = [
     ...count(s => s.goldenCatches, 10) },
   { id:"surgeon",  name:"Surgeon's Hands", desc:"Land 50 catches with no line strain.",
     ...count(s => s.cleanCatches, 50) },
-  { id:"abyss",    name:"Into the Abyss",  desc:"Catch all four Deep Channel creatures.",
-    ...every(["lantern_ghost", "channel_squid", "void_ray", "abyssal_leviathan"]) },
+  { id:"abyss",    name:"Into the Abyss",  desc:"Catch every Deep Channel creature.",
+    ...every(SPECIES.filter(s => s.location === "channel").map(s => s.id)) },
   { id:"highroller", name:"High Roller",   desc:"Land a catch worth 500 points.",
     ...count(s => s.bestCatchPoints, 500) },
   { id:"marathon", name:"Marathon",        desc:"Survive a 15-second fight.",
@@ -936,7 +940,12 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id:"rays",      name:"Ray of Sunshine", desc:"Land both the Stingray and the Manta Ray.",
     ...every(["stingray", "ray"]) },
   { id:"icebreaker", name:"Ice Breaker",    desc:"Catch every Frozen Lake creature.",
-    ...every(SPECIES.filter(s => s.location === "ice").map(s => s.id)) }
+    ...every(SPECIES.filter(s => s.location === "ice").map(s => s.id)) },
+  { id:"colors",    name:"True Colors",     desc:"Land a golden, albino, midnight and rainbow fish.",
+    ...count(s => LOOKS.filter(l => Object.values(s.species).some(r => r?.looks?.[l])).length, LOOKS.length) },
+  ...([["dock", "Dock"], ["reef", "Reef"], ["channel", "Deep Channel"], ["ice", "Frozen Lake"]] as const).map(([loc, name]) => ({
+    id: "master_" + loc, name: "Master of the " + name, desc: "Finish all six goals of the " + name + ".",
+    ...count(s => PLACE_GOAL_IDS.filter(id => s.placeGoals[loc + "-" + id]).length, PLACE_GOAL_IDS.length) }))
 ];
 
 /* Cosmetic-only rod/line color unlocks, each tied to one achievement above —
@@ -965,7 +974,15 @@ export const ROD_COSMETICS: RodCosmetic[] = [
   { id:"leviathan", achievementId:"tonne",     name:"Leviathan",
     rodColor:"#2c4a5e", lineColor:"rgba(140, 205, 232, 0.85)" },
   { id:"frost",     achievementId:"icebreaker", name:"Frost",
-    rodColor:"#a9e4f7", lineColor:"rgba(214, 245, 255, 0.9)" }
+    rodColor:"#a9e4f7", lineColor:"rgba(214, 245, 255, 0.9)" },
+  { id:"harbor",    achievementId:"master_dock", name:"Harbor",
+    rodColor:"#2f8f5b", lineColor:"rgba(168, 240, 190, 0.9)" },
+  { id:"coral",     achievementId:"master_reef", name:"Coral",
+    rodColor:"#ff7a5c", lineColor:"rgba(255, 190, 170, 0.9)" },
+  { id:"starlight", achievementId:"master_channel", name:"Starlight",
+    rodColor:"#7a5cff", lineColor:"rgba(190, 175, 255, 0.95)" },
+  { id:"aurora",    achievementId:"master_ice", name:"Aurora",
+    rodColor:"#3fe0b0", lineColor:"rgba(150, 255, 214, 0.95)" }
 ];
 
 /** Resolves an id (state.rodCosmetic) to its ROD_COSMETICS entry, defensively
@@ -1005,7 +1022,7 @@ export function blankStats(): Stats {
     heaviest: 0, heaviestName: "", goldenCatches: 0,
     bestCatchPoints: 0, bestCatchName: "", longestFight: 0, longestFightName: "",
     fastestClean: 0, fastestCleanName: "",
-    phantomsSpooked: 0, challengesCompleted: 0,
+    phantomsSpooked: 0, challengesCompleted: 0, bestAt: {}, placeGoals: {},
     species: {}                      // id -> { count, heaviest, kg }
   };
 }
@@ -1014,46 +1031,60 @@ export function blankStats(): Stats {
 export const DAILY_REWARD = 150;
 
 /* ------------------------------ CHALLENGES ------------------------------- */
-/* Two of these are picked at random every time the page loads (see
-   pickSessionChallenges() in achievements.ts, called from boot.ts) and live
-   only in state.session.challenges — never saved, never carried between
-   visits. Unlike ACHIEVEMENTS they test against state.session (this sitting
-   only), and each picked copy also carries its own `test` function and a
-   plain `done` flag instead of a lifetime id->bool map, since none of this
-   is persisted. */
-export const TOUGH_OR_HARDER = ["Tough", "Brutal", "Monstrous"];
-export const BRUTAL_OR_HARDER = ["Brutal", "Monstrous", "Abyssal"];
+/* Every place has its own list. Two are picked for a place the first time it is
+   fished in a visit (visitGoals() in achievements.ts) and live only in
+   state.session, never saved. They test this visit alone, not the logbook. */
+export const HARD_TIERS: readonly Tier[] = ["Tough", "Brutal", "Monstrous", "Abyssal"];
+export const CHALLENGE_REWARDS = { dock: 40, reef: 100, channel: 200, ice: 300 } as const;
 
-export const CHALLENGES: Challenge[] = [
-  { id:"catches3", text:"Land 3 catches",              target:3,
-    test: s => s.catches >= 3 },
-  { id:"catches6", text:"Land 6 catches",              target:6,
-    test: s => s.catches >= 6 },
-  { id:"score150", text:"Score 150 points this session", target:150,
-    test: s => s.points >= 150 },
-  { id:"score400", text:"Score 400 points this session", target:400,
-    test: s => s.points >= 400 },
-  { id:"tough",    text:"Land a Tough-tier fish or harder", target:1,
-    test: s => TOUGH_OR_HARDER.some(t => (s.tierCatches[t] || 0) > 0) },
-  { id:"brutal",   text:"Land a Brutal-tier fish or harder", target:1,
-    test: s => BRUTAL_OR_HARDER.some(t => (s.tierCatches[t] || 0) > 0) },
-  { id:"variety2", text:"Catch 2 different species",   target:2,
-    test: s => Object.keys(s.speciesSeen).length >= 2 },
-  { id:"variety4", text:"Catch 4 different species",   target:4,
-    test: s => Object.keys(s.speciesSeen).length >= 4 },
-  { id:"heavy10",  text:"Land a fish over 10 kg",       target:10,
-    test: s => s.heaviest >= 10 },
-  { id:"heavy50",  text:"Land a fish over 50 kg",       target:50,
-    test: s => s.heaviest >= 50 },
-  { id:"kg20",     text:"Land 20 kg of fish this session", target:20,
-    test: s => s.kg >= 20 },
-  { id:"junker",   text:"Reel in a piece of junk",      target:1,
-    test: s => !!(s.speciesSeen.boot || s.speciesSeen.can) },
-  { id:"rounds2",  text:"Play 2 full rounds",           target:2,
-    test: s => s.rounds >= 2 },
-  { id:"rounds3",  text:"Play 3 full rounds",           target:3,
-    test: s => s.rounds >= 3 }
-];
+const seen = (id: string): Pick<Challenge, "target" | "test"> => ({ target: 1, test: s => !!s.speciesSeen[id] });
+const seenOf = (n: number, ids: string[]): Pick<Challenge, "target" | "test"> =>
+  ({ target: n, test: s => ids.reduce((sum, id) => sum + (s.speciesSeen[id] ?? 0), 0) >= n });
+const kindsOf = (n: number, loc: Location): Pick<Challenge, "target" | "test"> =>
+  ({ target: n, test: s => SPECIES.filter(sp => !sp.junk && sp.location === loc && s.speciesSeen[sp.id]).length >= n });
+const roundOf = (n: number, loc: Location): Pick<Challenge, "target" | "test"> => ({ target: n, test: s => (s.bestAt[loc] ?? 0) >= n });
+const idsAt = (loc: Location, tiers?: readonly Tier[]): string[] =>
+  SPECIES.filter(sp => !sp.junk && sp.location === loc && (!tiers || tiers.includes(sp.tier))).map(sp => sp.id);
+
+export const CHALLENGES: Record<Location, Challenge[]> = {
+  dock: [
+    { id:"dock-six",    text:"Land 6 fish at the Dock",        ...seenOf(6, idsAt("dock")) },
+    { id:"dock-kinds",  text:"Catch 4 kinds of fish here",     ...kindsOf(4, "dock") },
+    { id:"dock-crab",   text:"Pull up a crab",                 ...seenOf(1, ["crab", "hermitcrab"]) },
+    { id:"dock-clown",  text:"Land a Coral Clownfish",         ...seen("clown") },
+    { id:"dock-junk",   text:"Clean up a piece of junk",       ...seenOf(1, ["boot", "can"]) },
+    { id:"dock-round",  text:"Score 300 in one round here",    ...roundOf(300, "dock") }
+  ],
+  reef: [
+    { id:"reef-shark",  text:"Land a shark at the Reef",       ...seenOf(1, ["reefshark", "tigershark"]) },
+    { id:"reef-kinds",  text:"Catch 5 kinds of Reef fish",     ...kindsOf(5, "reef") },
+    { id:"reef-spines", text:"Land a pufferfish or a lionfish", ...seenOf(1, ["puffer", "lionfish"]) },
+    { id:"reef-eels",   text:"Land an eel or a moray",         ...seenOf(1, ["eel", "moray"]) },
+    { id:"reef-arms",   text:"Land a squid or an octopus",     ...seenOf(1, ["squid", "reefoctopus"]) },
+    { id:"reef-round",  text:"Score 900 in one round here",    ...roundOf(900, "reef") }
+  ],
+  channel: [
+    { id:"deep-rays",   text:"Land a manta or a void ray",     ...seenOf(1, ["ray", "void_ray"]) },
+    { id:"deep-glow",   text:"Land a fish that glows",         ...seenOf(1, ["angler", "lantern_ghost", "channel_squid"]) },
+    { id:"deep-marlin", text:"Land a Blue Marlin",             ...seen("marlin") },
+    { id:"deep-shark",  text:"Land a shark from the deep",     ...seenOf(1, ["hammer", "white"]) },
+    { id:"deep-kinds",  text:"Catch 4 kinds of deep fish",     ...kindsOf(4, "channel") },
+    { id:"deep-round",  text:"Score 1800 in one round here",   ...roundOf(1800, "channel") }
+  ],
+  ice: [
+    { id:"ice-pike",    text:"Land a Northern Pike",           ...seen("northern_pike") },
+    { id:"ice-hard",    text:"Land a Tough fish or harder",    ...seenOf(1, idsAt("ice", HARD_TIERS)) },
+    { id:"ice-kinds",   text:"Catch 5 kinds of ice fish",      ...kindsOf(5, "ice") },
+    { id:"ice-crab",    text:"Pull up a crab from the ice",    ...seen("ice_crab") },
+    { id:"ice-six",     text:"Land 8 fish at the Frozen Lake", ...seenOf(8, idsAt("ice")) },
+    { id:"ice-round",   text:"Score 3500 in one round here",   ...roundOf(3500, "ice") }
+  ]
+};
+
+/* ------------------------------- LOST ONES ------------------------------- */
+/** A fish that got away is worn out: each lost fight widens its zone and calms the
+    line for the next, up to this many times, until one of its kind is landed. */
+export const TIRED_MAX = 5, TIRED_WIDTH = 0.045, TIRED_GRIP = 0.04;
 
 /* ------------------------------ SURFACE FX -------------------------------- */
 // Surface ripple rings — fired alongside addSplash() wherever something

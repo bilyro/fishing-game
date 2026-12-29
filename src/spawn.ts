@@ -6,6 +6,8 @@ import {
 } from "./config";
 import { state, currentSeason, isNight } from "./state";
 import { currentBait } from "./gear";
+import { MASTERED_LUCK, lookFor } from "./rares";
+import { mastered } from "./mastery";
 import { rng, rand } from "./util";
 import type { Species, RoamingFish, PhantomFish, Particle } from "./types";
 
@@ -116,14 +118,13 @@ function makeFishBase(x: number, y: number, dir: number) {
 }
 
 export function spawnFish(offscreen: boolean, s: Species = pickSpecies()): RoamingFish {
-  // The "gold" Tackle Box flavor multiplies the golden roll itself, on top of
-  // whatever tier weighting already happened in pickSpecies() above.
-  const golden = !s.junk && rng() < CONFIG.GOLDEN_CHANCE * (currentBait().goldMult ?? 1);
+  // The Gold Spinner multiplies the golden odds, a mastered place all of them.
+  const look = s.junk ? null : lookFor(rng(), currentBait().goldMult ?? 1, mastered(s.location) ? MASTERED_LUCK : 1);
   const { dir, x, y } = rollEntry(s.range, s.depth, s.length, offscreen);
   const f: RoamingFish = {
     species: s,
-    kg: golden ? rollGoldenWeight(s) : rollWeight(s),
-    golden: golden,
+    kg: look === "golden" ? rollGoldenWeight(s) : rollWeight(s),
+    look,
     speed: s.speed * rand(0.82, 1.18),
     cruise: s.speed * rand(0.82, 1.18),
     ...makeFishBase(x, y, dir)
@@ -196,7 +197,7 @@ export function addRipple(x: number, y: number, scale: number = 1): void {
 /* Celebratory gold flecks for a golden catch — same shape as addBubbles()
    (rising, `float: true`) but brighter, slower to fade, and drifting instead
    of shooting straight up, so it reads as sparkle rather than another splash.
-   Called only from resolveCatch() (update.ts) when the landed fish is golden. */
+   Called only from resolveCatch() (update.ts) when the landed fish has a rare colour. */
 export function addSparkle(x: number, y: number, count: number): void {
   for (let i = 0; i < count; i++) {
     state.particles.push({

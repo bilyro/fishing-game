@@ -8,7 +8,9 @@ import type { IconName } from "./ui-icons";
 import { ART } from "./three/art-data";
 import { manPicture } from "./outfits";
 import { drawPicture, drawSprite } from "./three/sprites";
-import type { AnySpecies } from "./types";
+import { haloOf } from "./rares";
+import { state } from "./state";
+import type { AnySpecies, Look } from "./types";
 
 /* --------------------------------- UI -------------------------------------
    The toolkit every menu and the HUD are drawn with: colours, text, panels,
@@ -256,18 +258,18 @@ export function angler(hat: string, coat: string, x: number, y: number, h: numbe
 
 /* ------------------------------ CREATURES -------------------------------- */
 
-export interface CreatureLook { dir?: number; phase?: number; puff?: number; golden?: number; shape?: boolean; alpha?: number; }
+export interface CreatureLook { dir?: number; phase?: number; puff?: number; /** A rare colour, and how strong the glow round it is. */ look?: Look | null; halo?: number; shape?: boolean; alpha?: number; }
 
 /** A creature centred on (x, y), as large as fits in w x h. `shape` hides it as a dark
-    outline; `golden` turns it to gold, with a halo this strong. */
+    outline; `look` paints it in a rare colour, with a halo. */
 export function creature(s: AnySpecies, x: number, y: number, w: number, h: number, o: CreatureLook = {}): void {
   ctx.save(); ctx.translate(x, y); ctx.globalAlpha *= o.alpha ?? 1;
-  if (o.golden) {
-    const r = w * 0.7, g = ctx.createRadialGradient(0, 0, w * 0.08, 0, 0, r);
-    g.addColorStop(0, "rgba(255, 214, 90, " + o.golden + ")"); g.addColorStop(1, "rgba(255, 214, 90, 0)");
+  if (o.look) {
+    const r = w * 0.7, rgb = haloOf(o.look, state.time), g = ctx.createRadialGradient(0, 0, w * 0.08, 0, 0, r);
+    g.addColorStop(0, "rgba(" + rgb + "," + (o.halo ?? 0.5) + ")"); g.addColorStop(1, "rgba(" + rgb + ",0)");
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
   }
   if ((o.dir ?? 1) < 0) ctx.scale(-1, 1);
-  drawSprite(ctx, s, o.phase ?? 0, w, h, o.puff ?? 0, ui.scale, !!o.shape, !!o.golden);
+  drawSprite(ctx, s, o.phase ?? 0, w, h, o.puff ?? 0, ui.scale, !!o.shape, o.look ?? null);
   ctx.restore();
 }

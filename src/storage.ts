@@ -1,4 +1,5 @@
-import { UPGRADES, SKILLS, MAX_LEVEL, SKILL_MAX_LEVEL, ACHIEVEMENTS, BOSS_IDS, SPECIES, blankStats, ROD_COSMETICS } from "./config";
+import { UPGRADES, SKILLS, MAX_LEVEL, SKILL_MAX_LEVEL, ACHIEVEMENTS, BOSS_IDS, SPECIES, blankStats, ROD_COSMETICS, LOCATIONS, PLACE_GOAL_IDS, TIRED_MAX } from "./config";
+import { LOOKS } from "./rares";
 import { state, HUD_SCALE_STEPS } from "./state";
 import { HATS, COATS, PETS } from "./outfits";
 import type { Outfit } from "./outfits";
@@ -101,6 +102,11 @@ async function readSave(): Promise<SaveData> {
       if (typeof D.bestCatchName === "string") S.bestCatchName = D.bestCatchName.slice(0, 40);
       if (typeof D.longestFightName === "string") S.longestFightName = D.longestFightName.slice(0, 40);
       if (typeof D.fastestCleanName === "string") S.fastestCleanName = D.fastestCleanName.slice(0, 40);
+      const best = (D.bestAt && typeof D.bestAt === "object" ? D.bestAt : {}) as Record<string, unknown>, goals = (D.placeGoals && typeof D.placeGoals === "object" ? D.placeGoals : {}) as Record<string, unknown>;
+      for (const l of LOCATIONS) {
+        const v = best[l]; if (isPositiveFiniteNumber(v)) S.bestAt[l] = Math.floor(v);
+        for (const id of PLACE_GOAL_IDS) if (goals[l + "-" + id] === true) S.placeGoals[l + "-" + id] = true;
+      }
       if (D.species && typeof D.species === "object") {
         const dSpecies = D.species as Record<string, unknown>;
         for (const sp of SPECIES) {
@@ -111,6 +117,9 @@ async function readSave(): Promise<SaveData> {
             heaviest: isPositiveFiniteNumber(r.heaviest) ? r.heaviest : 0,
             kg:       isPositiveFiniteNumber(r.kg)       ? r.kg : 0
           };
+          const rec = S.species[sp.id]!, looks = (r.looks && typeof r.looks === "object" ? r.looks : {}) as Record<string, unknown>;
+          if (isPositiveFiniteNumber(r.missed)) rec.missed = clamp(Math.floor(r.missed), 0, TIRED_MAX);
+          for (const l of LOOKS) { const n = looks[l]; if (isPositiveFiniteNumber(n)) (rec.looks ??= {})[l] = Math.floor(n); }
         }
       }
     }

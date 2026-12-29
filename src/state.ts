@@ -65,8 +65,9 @@ export const state: GameState = {
     n: 1, started: Date.now(), lastPlayed: 0, rounds: 0, catches: 0, points: 0, kg: 0,
     heaviest: 0,          // heaviest single catch landed this session
     tierCatches: {},      // tier name -> count landed this session
-    speciesSeen: {},      // species id -> true, landed this session
-    challenges: []        // two picked at boot by pickSessionChallenges()
+    speciesSeen: {},      // species id -> count landed this session
+    bestAt: {},           // best score of a round in each place this session
+    challenges: []        // two for this place, set by visitGoals()
   },
   particles: [],
   popups: [],

@@ -113,7 +113,7 @@ export const sfxCast        = (): void => play("cast");
 export const sfxSplash      = (): void => play("splash");
 export const sfxJig         = (): void => play("jig");
 export const sfxBite        = (): void => play("bite");
-export const sfxLand        = (s: Species, golden: boolean, trophy: boolean): void => play(catchKind(s, golden, trophy));
+export const sfxLand        = (s: Species, rare: boolean, trophy: boolean): void => play(catchKind(s, rare, trophy));
 export const sfxSnap        = (): void => play("snap");
 export const sfxWhiff       = (): void => play("whiff");
 export const sfxSpook       = (): void => play("spook");

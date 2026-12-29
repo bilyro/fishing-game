@@ -8,20 +8,22 @@ import {
 import { state } from "./state";
 import { getRodTip, LURE_HANG, LURE_RING } from "./rod";
 import { clamp } from "./util";
+import { haloOf } from "./rares";
+import type { Look } from "./types";
 import { C, box, lakeToUi } from "./ui";
 
 /* ------------------------- CREATURES, 2D SIDE -----------------------------
    The creatures in the lake are drawn by three/creatures.ts. What stays
-   here is what sits on top of them: mood markers, the golden glow and the line. */
+   here is what sits on top of them: mood markers, the glow of a rare one and the line. */
 
-/* The golden tell: a soft pulsing halo. Warm enough to notice, subtle enough
+/* A rare colour's tell, on a fish not known yet too: a soft pulsing halo. Warm enough to notice, subtle enough
    not to read as a number on the fish. */
-function drawGoldenGlow(L: number, phase: number, alpha: number): void {
+function drawGlow(look: Look, L: number, phase: number, alpha: number): void {
   const pulse = 0.5 + Math.sin(state.time * 3 + phase) * 0.5;
-  const glowR = L * 0.95;
+  const glowR = L * 0.95, rgb = haloOf(look, state.time);
   const grad = ctx.createRadialGradient(0, 0, L * 0.1, 0, 0, glowR);
-  grad.addColorStop(0, "rgba(255, 214, 90, " + (0.22 + pulse * 0.18).toFixed(3) + ")");
-  grad.addColorStop(1, "rgba(255, 214, 90, 0)");
+  grad.addColorStop(0, "rgba(" + rgb + "," + (0.22 + pulse * 0.18).toFixed(3) + ")");
+  grad.addColorStop(1, "rgba(" + rgb + ",0)");
   ctx.save();
   ctx.globalAlpha *= alpha;
   ctx.fillStyle = grad;
@@ -32,8 +34,8 @@ function drawGoldenGlow(L: number, phase: number, alpha: number): void {
 /** Glow and mood markers over the 3D creatures. */
 export function drawFishMarkers(): void {
   for (const f of state.fish) {
-    if (f.golden) {
-      ctx.save(); ctx.translate(f.x, f.y); drawGoldenGlow(f.species.length, f.bodyPhase, 0.8); ctx.restore();
+    if (f.look) {
+      ctx.save(); ctx.translate(f.x, f.y); drawGlow(f.look, f.species.length, f.bodyPhase, 0.8); ctx.restore();
     }
     // A creature that has noticed the lure stirs the water. You can read that
     // something is coming, and roughly where, but never what it is.

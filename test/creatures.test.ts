@@ -8,7 +8,7 @@ import { PHOTOS } from "../src/three/photo-data";
 import { DESIGNS } from "../src/three/designs";
 import { Parts } from "../src/three/fishkit";
 import { SHADOWS, pictureFor, puffScale } from "../src/three/looks";
-import { frameAt, gilded } from "../src/three/sprites";
+import { frameAt, tinted } from "../src/three/sprites";
 
 for (const s of [...SPECIES, ...BOSSES]) {
   test(`${s.id} has its own model and photo`, () => {
@@ -62,7 +62,16 @@ test("only a pufferfish switches picture when it swells", () => {
 
 test("whatever its colour, a golden one is gold", () => {
   for (const c of [[0.02, 0.1, 0.8], [0.3, 0.02, 0.6], [0.02, 0.6, 0.5], [0.4, 0.4, 0.4], [0.9, 0.95, 1], [0.05, 0.05, 0.06]] as const) {
-    const [r, g, b] = gilded(...c); assert.ok(r > g && g > b, c.join()); assert.ok(r <= 1);
+    const [r, g, b] = tinted("golden", ...c); assert.ok(r > g && g > b, c.join()); assert.ok(r <= 1);
+  }
+});
+
+test("rare colours are nothing like the usual ones, on any fish", () => {
+  for (const c of [[0.02, 0.1, 0.8], [0.3, 0.02, 0.6], [0.02, 0.6, 0.5], [0.05, 0.05, 0.06], [0.9, 0.3, 0.05]] as const) {
+    assert.ok(Math.min(...tinted("albino", ...c)) > 0.15, "pale " + c);
+    const [r, g, b] = tinted("midnight", ...c); assert.ok(b > r && b > g && g < 0.3, "dark " + c);
+    const hues = new Set([-0.4, -0.15, 0.1, 0.35].map((u) => { const q = tinted("rainbow", ...c, u); return q.indexOf(Math.max(...q)); }));
+    assert.ok(hues.size > 1, "one colour " + c);
   }
 });
 

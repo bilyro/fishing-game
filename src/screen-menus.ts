@@ -34,12 +34,12 @@ export function sheetFrame(title: string, back: () => void, badge: Bit[]): void 
   });
 }
 
-export function tabs<T extends string>(list: readonly [T, string][], on: T, pick: (t: T) => void): void {
+export function tabs<T extends string>(list: readonly [T, string][], on: T, pick: (t: T) => void, step = 126): void {
   list.forEach(([id, name], i) => {
-    const x = 80 + i * 126;
-    if (id === on) card(x, 78, 118, 38, true); else box(x, 78, 118, 38, C.button, 16, "rgba(255,255,255,0.2)");
-    label(name, x + 59, 97, 15, id === on ? C.gold : C.white, "center");
-    tappable("tab-" + id, x, 78, 118, 38, () => pick(id));
+    const x = 80 + i * step, w = step - 8;
+    if (id === on) card(x, 78, w, 38, true); else box(x, 78, w, 38, C.button, 16, "rgba(255,255,255,0.2)");
+    label(name, x + w / 2, 97, 15, id === on ? C.gold : C.white, "center");
+    tappable("tab-" + id, x, 78, w, 38, () => pick(id));
   });
 }
 

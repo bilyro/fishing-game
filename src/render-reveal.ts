@@ -2,6 +2,7 @@ import { ctx, tierColor } from "./render-scene";
 import { C, ui, cover, box, label, lakeLabel, row, pill, word, icon, creature } from "./ui";
 import type { Bit } from "./ui";
 import { REVEAL_STAMP as STAMP, REVEAL_TURN as TURN, SPECIES, fmtKg } from "./config";
+import { RARE } from "./rares";
 import { state } from "./state";
 import { MEDAL_COLORS, MEDAL_NAMES } from "./medals";
 import { isCoarsePointer } from "./input";
@@ -26,6 +27,7 @@ export function catchTags(b: Banner): Bit[] {
   const tags: Bit[] = [];
   if ((b.mult ?? 1) > 1) tags.push(word("COMBO x" + b.mult, 14, C.gold));
   if (b.clean) tags.push(word("CLEAN CATCH", 14, C.green));
+  if (b.newLook) tags.push(word("NEW COLOR", 14, RARE[b.look!].color));
   if (b.wanted) tags.push(word("WANTED +" + b.wanted, 14, C.coin));
   return tags;
 }
@@ -40,7 +42,7 @@ export function drawReveal(b: Banner): void {
     for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(300, -34); ctx.lineTo(300, 34); ctx.fill(); }
     ctx.restore();
     halo(cx, fy, 210, "255,236,170", 0.55);
-    creature(sp, cx, fy, 320 * k, 150 * k, { phase: state.time * 5, golden: b.golden ? 0.5 : 0 });
+    creature(sp, cx, fy, 320 * k, 150 * k, { phase: state.time * 5, look: b.look });
     if (t < TURN + 0.25) {
       ctx.save(); ctx.globalAlpha = 1 - (t - TURN) / 0.25; ctx.fillStyle = "#fff";
       ctx.beginPath(); ctx.ellipse(cx, fy, 190, 95, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
@@ -51,7 +53,7 @@ export function drawReveal(b: Banner): void {
     creature(sp, cx + Math.sin(t * 22) * 6 * (t / TURN), fy, 320 * k, 150 * k, { shape: true, phase: state.time * 9 });
   }
 
-  lakeLabel(shown ? "A NEW FISH!" : "WHAT IS IT?", cx, cy - 184, 24, shown ? C.gold : C.white);
+  lakeLabel(shown ? b.look ? "A NEW FISH, AND " + RARE[b.look].name.toUpperCase() + "!" : "A NEW FISH!" : "WHAT IS IT?", cx, cy - 184, 24, shown ? C.gold : C.white);
   if (t > TURN + 0.2) {
     const tags = catchTags(b);
     if (tags.length) pill(tags, cx, cy - 160, 28, "center", 14, C.panel, 16);

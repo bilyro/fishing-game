@@ -49,6 +49,8 @@ MAKE IT YOURS
 • Dress your fisherman in hats and coats, from a straw hat to a gold crown.
 • Bring a pet along: a cat, a dog, a duck or a penguin.
 • Win awards to earn new rod colors.
+• Hunt for rare golden, albino, midnight and rainbow fish.
+• Finish six big goals in each place to win its own rod.
 • Fill your logbook with every fish you catch, and see them swim in your tank.
 • Land bigger ones to win a bronze, silver and gold medal for each fish.
 

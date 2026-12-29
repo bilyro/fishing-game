@@ -228,7 +228,7 @@ function ghosts(m: Feat): void {
   for (const side of [-1, 1]) {
     const lit = side === m.dir ? swap : 1 - swap, away = FEAT_GHOST * ease(m.t, 0.05, 0.5), x = m.x + side * away, y = m.y + Math.sin(m.t * 3 + side) * 10;
     glow(x - L * 0.42, y + L * 0.24, 110, "255,206,96", a * lit); glow(x - L * 0.42, y + L * 0.24, 34, "255,250,214", a * lit);
-    ctx.globalAlpha = 1; creature(s, x, y, L, L * 0.8, { dir: -1, phase: m.t * 6 + side, alpha: a * (0.45 + 0.55 * lit), golden: state.hook.fish!.golden ? 0.3 : 0 });
+    ctx.globalAlpha = 1; creature(s, x, y, L, L * 0.8, { dir: -1, phase: m.t * 6 + side, alpha: a * (0.45 + 0.55 * lit), look: state.hook.fish!.look, halo: 0.3 });
   }
 }
 
