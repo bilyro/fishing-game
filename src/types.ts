@@ -793,7 +793,7 @@ export interface GameState {
       purchases persist. Defaults to ROD_COSMETICS[0]'s (neutral,
       always-unlocked) id. Read by currentRodCosmetic() (config.ts) at the two
       hardcoded-color sites it replaces: three/dock.ts and
-      drawLineAndHook() (render-creatures.ts). Set on the
+      drawLineAndHook() (render-line.ts). Set on the
       logbook's Awards tab, only for entries whose achievement is
       already unlocked. */
   rodCosmetic: string;

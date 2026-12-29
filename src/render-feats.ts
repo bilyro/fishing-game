@@ -4,7 +4,7 @@ import { fightCall } from "./render-calls";
 import { chevron } from "./render-runs";
 import { CONFIG, FEAT_BEAT, FEAT_CALM, FEAT_GHOST, FEAT_HOLD, FEAT_STEPS } from "./config";
 import { beatOf, featOver, holeOut } from "./feats";
-import { getRodTip } from "./rod";
+import { onLine as pointOnLine } from "./render-line";
 import { isCoarsePointer } from "./input";
 import { state } from "./state";
 import { clamp, lerp, smooth } from "./util";
@@ -46,12 +46,7 @@ function star(x: number, y: number, r: number, c: string): void {
   for (let j = 0; j < 8; j++) { const a = j * Math.PI / 4, q = j % 2 ? r * 0.3 : r; ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
   ctx.fill();
 }
-/** A point on the fishing line: 0 at the fish, 1 at the rod. Follows drawLineAndHook. */
-function onLine(k: number): [number, number] {
-  const h = state.hook, tip = getRodTip(state.rodBend), q = 1 - k, d = Math.hypot(h.x - tip.x, h.y - tip.y), reach = Math.min(clamp(d * 0.35, 20, 90), d * 0.5);
-  const cx = tip.x + tip.dirX * reach, cy = tip.y + tip.dirY * reach, a = (1 - q) ** 2, b = 2 * q * (1 - q), c = q * q;
-  return [a * tip.x + b * cx + c * h.x, a * tip.y + b * cy + c * h.y];
-}
+const onLine = (k: number): [number, number] => { const p = pointOnLine(k); return [p.x, p.y]; };
 
 /* ---- on the lake, in lake units ---- */
 

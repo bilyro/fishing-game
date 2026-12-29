@@ -2,6 +2,7 @@ import { Group } from "three";
 import { CONFIG, BITE_WRIGGLE_BODY_RATE, BITE_WRIGGLE_FIN_RATE, CRAB_DANCE_AMP, CRAB_DANCE_DURATION, CRAB_DANCE_FREQ,
          SPOOK_FLINCH_DURATION, SPOOK_FLINCH_SCALE } from "../config";
 import { state } from "../state";
+import { mouth } from "../rod";
 import { runPose } from "../runs";
 import { jumpPose } from "../jumps";
 import { movePose } from "../moves";
@@ -31,6 +32,11 @@ const FRONT = 30;
 const BEHIND_CATCH = -12;             // the nearest any other fish comes while one is on the line
 const FRONTAL = new Set(["crab", "ice_crab", "seastar", "jelly", "boxjelly"]);   // seen from the front, so they never turn round
 const LEVEL = new Set(["crab", "jelly", "boot", "can"]);
+/** Where the line holds, if not at the front end of the body: under a bill or a hammer, a crab's shell, the top of a bell, a sneaker's ankle. */
+const MOUTH: Record<string, [number, number]> = {
+  marlin: [0.29, -0.012], hammer: [0.4, -0.03], angler: [0.45, -0.05], reefoctopus: [0.3, 0.02], jelly: [0, 0.3], boxjelly: [0, 0.57],
+  crab: [0, 0.09], ice_crab: [0, 0.1], hermitcrab: [0.12, 0.08], seastar: [0, 0.42], boot: [-0.2, 0.2], can: [0, 0.24]
+};
 
 export const creatureLength = (s: AnySpecies, sizeT: number): number => s.length * (0.82 + 0.36 * sizeT) * SIZE;
 
@@ -51,6 +57,7 @@ export class Creatures {
 
   update(dt: number, eyeX: number, eyeY: number): void {
     for (const b of this.live.values()) b.seen = false;
+    mouth.on = false;
     const h = state.hook, reeling = state.phase === "reeling";
     const front = reeling || state.phase === "resolving" ? BEHIND_CATCH : FRONT;
     for (const f of state.fish) {
@@ -104,6 +111,20 @@ export class Creatures {
     }
     this.todo = [];
     return false;
+  }
+
+  /** Where the line goes in: the same bends as the model's shader (three/model.ts), for the one point at its lips. */
+  private findMouth(m: FishModel, eyeX: number, eyeY: number): void {
+    const row = m.d.body[m.d.body.length - 1], at = MOUTH[m.id] ?? (row && [row[0] - 0.012, (row[1] + row[2]) / 2]);
+    if (!at) return;
+    const { uYaw, uWave, uPose } = m.mesh.material.uniforms, tail: number = uYaw!.value.x, b: number = uYaw!.value.y - tail, w = uWave!.value, o = uPose!.value, [px, py] = at;
+    const s = px + 0.5, d = 1 - s, yaw = tail + b * s, mid = tail + b / 2, even = Math.abs(b) < 0.01, side = w.y * (0.12 + 0.88 * d * d) * Math.sin(w.x - w.z * d), off = side + py * Math.sin(o.y);
+    const X = (even ? (s - 0.5) * Math.cos(yaw) : (Math.sin(yaw) - Math.sin(mid)) / b) - off * Math.sin(yaw), Y0 = py * Math.cos(o.y) + side * w.w * 0.35 + o.x * d * d;
+    const Z0 = (even ? (s - 0.5) * Math.sin(yaw) : (Math.cos(mid) - Math.cos(yaw)) / b) + off * Math.cos(yaw), Y = Y0 * Math.cos(o.z) - Z0 * Math.sin(o.z), Z = Z0 * Math.cos(o.z) + Y0 * Math.sin(o.z);
+    const { position: p, scale: k, rotation: r } = m.mesh, c = Math.cos(r.z), n = Math.sin(r.z), near = EYE_Z / (EYE_Z - p.z - Z * k.z);
+    mouth.x = eyeX + (p.x + X * k.x * c - Y * k.y * n - eyeX) * near + CONFIG.VW / 2;
+    mouth.y = CONFIG.WATER_TOP - eyeY - (p.y + X * k.x * n + Y * k.y * c - eyeY) * near;
+    mouth.on = true;
   }
 
   private drop(b: Body): void {
@@ -179,6 +200,8 @@ export class Creatures {
     mesh.rotation.z = tilt * Math.cos(half);
     mesh.position.set(p.x, p.y + bend.lift * k, b.z);
     mesh.scale.set(size * bend.wide, size * bend.tall, size * bend.wide);
+
+    if (onLine) this.findMouth(b.model!, eyeX, eyeY);
 
     u.uLook!.value = f.look ? LOOKS.indexOf(f.look) + 1 : 0;
     u.uDark!.value = shown ? 0 : state.location === "channel" ? 2 : 1;

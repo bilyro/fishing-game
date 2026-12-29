@@ -776,7 +776,7 @@ export const SPOOK_FLINCH_SCALE = 0.22;       // squash/stretch magnitude at the
 // A hooked fish's on-screen thrash tracks the fight's live STRAIN
 // (state.reel.strain) instead of animating at a flat rate — see the
 // "reeling" case in update() (advances fish.bodyPhase/finPhase by these
-// rates) and drawLineAndHook(), render-creatures.ts (reads them back).
+// rates) and drawLineAndHook(), render-line.ts (reads them back).
 export const REEL_WRIGGLE_BODY_BASE = 11;         // rad/s at zero strain
 export const REEL_WRIGGLE_BODY_STRAIN_MULT = 15;  // extra rad/s at strain 1
 export const REEL_WRIGGLE_FIN_BASE = 15;
@@ -838,7 +838,7 @@ export const SHAKE_DECAY = 30;            // px/sec the offset falls by
 
 /* ------------------------- ROD & LINE TENSION FX -------------------------- */
 // The rod tip and the line both react to fight tension — see
-// rod.ts's getRodTip() (bend) and render-creatures.ts's drawLineAndHook() (vibration).
+// rod.ts's getRodTip() (bend) and render-line.ts's drawLineAndHook() (vibration).
 // state.rodBend is the only smoothed value; strain itself already eases via
 // STRAIN_RATE/STRAIN_RECOVER above, so the vibration amplitude reads it directly.
 
@@ -854,7 +854,6 @@ export const ROD_BEND_EASE = 5;           // ease rate (1/s) state.rodBend chase
 export const LINE_VIBE_STRAIN_START = 0.35; // strain below this: a dead-calm line
 export const LINE_VIBE_MAX_AMP = 3.2;       // px of perpendicular jitter at strain 1
 export const LINE_VIBE_FREQ = 42;           // jitter oscillation speed (rad/s-ish)
-export const LINE_VIBE_SEGMENTS = 22;       // polyline samples used only while jittering
 
 /* ---------------------------- THE LOGBOOK ------------------------------- */
 /* Lifetime stats and achievements. Stats are the raw record — what you caught,
@@ -951,9 +950,9 @@ export const ACHIEVEMENTS: Achievement[] = [
 /* Cosmetic-only rod/line color unlocks, each tied to one achievement above —
    picking one changes nothing about how a round plays, just how the rod and
    line look while fishing (the two hardcoded strokeStyle sites this replaces:
-   three/dock.ts, and drawLineAndHook(), render-creatures.ts).
+   three/dock.ts, and drawLineAndHook(), render-line.ts).
    ROD_COSMETICS[0] is the always-available neutral default (achievementId:
-   null), reusing the original hardcoded colors exactly, so every save — even
+   null), so every save — even
    one with nothing unlocked — has a valid pick. Seven trophy picks chosen for
    feeling like a natural showing-off moment rather than an arbitrary grind
    gate: a landmark single-species catch (Predator), a golden catch (Gilded),
@@ -962,7 +961,7 @@ export const ACHIEVEMENTS: Achievement[] = [
    holds the selected id; currentRodCosmetic() below resolves it defensively. */
 export const ROD_COSMETICS: RodCosmetic[] = [
   { id:"classic",   achievementId:null,        name:"Classic",
-    rodColor:"#b5602a", lineColor:"rgba(232, 244, 255, 0.85)" },
+    rodColor:"#b5602a", lineColor:"#f4e3bd" },
   { id:"predator",  achievementId:"monster",   name:"Predator",
     rodColor:"#6b7580", lineColor:"rgba(198, 214, 226, 0.85)" },
   { id:"gilded",    achievementId:"goldrush",  name:"Gilded",

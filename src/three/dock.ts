@@ -8,7 +8,7 @@ import { baitTaken, currentBait } from "../gear";
 import { state } from "../state";
 import { clamp, lerp } from "../util";
 import type { Location } from "../types";
-import { getRodTip, LURE_HANG, LURE_RING, ROD_CTRL } from "../rod";
+import { floatPose, getRodTip, LURE_HANG, LURE_RING, ROD_CTRL, rodLine } from "../rod";
 import { toWorldX, toWorldY } from "./projection";
 import { GeoBuilder } from "./geo";
 import { placeSteps } from "./pier";
@@ -37,6 +37,8 @@ const FIGHT_LEAN = 0.16;
 const CHEST_SIZE = 62;
 const ROD_LENGTH = 115, ROD_STEPS = 24;          // the rod picture's length: art/tackle.ts
 const REEL_AT = 36;                            // how far up the rod the reel hangs
+// Where the line runs along the rod, and how far under it: off the reel, then through each ring (art/tackle.ts).
+const LINE_VIA = [[REEL_AT + 5, 5.5], ...[0.48, 0.62, 0.75, 0.87].map((k) => [k * ROD_LENGTH, 3.9 - 1.3 * k]), [ROD_LENGTH, 0]] as [number, number][];
 const BAIT_SIZE = 1.3;
 
 /** Stands a picture on the deck by its lowest pixel, so it never floats or sinks. */
@@ -140,8 +142,9 @@ export class DockScene {
     const inWater = state.phase === "sinking" || state.phase === "waiting" || state.phase === "biting" || state.phase === "treasure";
     const biting = state.phase === "biting";
     this.float.visible = inWater;
-    this.float.position.set(toWorldX(h.x), 8 - (biting ? Math.sin(t * 30) * 6 : Math.sin(t * 2.2) * 2), 0);
-    this.float.rotation.set(0, 0, biting ? Math.sin(t * 21) * 0.35 : Math.sin(t * 1.6) * 0.12);
+    const float = floatPose(t, biting);
+    this.float.position.set(toWorldX(h.x), toWorldY(float.y), 0);
+    this.float.rotation.set(0, 0, float.tilt);
     const idle = state.phase === "ready" || state.phase === "shop" || state.phase === "over";
     // The bait hangs by its hook's ring, trails behind when it is moved and jumps when jigged.
     const drag = state.phase !== "waiting" ? 0 : clamp((h.x - h.targetX) * 0.012, -0.45, 0.45), jig = h.jigT > 0 ? Math.sin(t * 26) * 0.3 : 0;
@@ -177,6 +180,8 @@ export class DockScene {
     };
     const id = currentRodCosmetic(state.rodCosmetic).id, seat = along(REEL_AT);
     this.rod.place("rod_" + id, 3, along);
+    rodLine.length = 0;
+    for (const [d, below] of LINE_VIA) { const p = along(d); rodLine.push({ x: p.x + p.dy * below + CONFIG.VW / 2, y: CONFIG.WATER_TOP - p.y + p.dx * below }); }
     const turn = state.phase === "reeling" ? state.time * 11 : 0;
     this.reel.place("reel_" + id, frameAt(turn, ART["reel_" + id]!.n), seat.x, seat.y, 3.5, 1, 1, Math.atan2(seat.dy, seat.dx));
   }

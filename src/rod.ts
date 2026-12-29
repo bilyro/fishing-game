@@ -21,3 +21,14 @@ export function getRodTip(bend: number): { x: number; y: number; dirX: number; d
 export const LURE_RING = 16;
 /** Where that ring hangs between casts: the bait stays just clear of the water. */
 export const LURE_HANG = CONFIG.WATER_TOP - 54;
+
+/** The float's middle, and how far it leans: it rocks on the water and ducks at a bite. */
+export const floatPose = (t: number, biting: boolean): { y: number; tilt: number } =>
+  ({ y: CONFIG.WATER_TOP - 8 + (biting ? Math.sin(t * 30) * 6 : Math.sin(t * 2.2) * 2), tilt: biting ? Math.sin(t * 21) * 0.35 : Math.sin(t * 1.6) * 0.12 });
+/** How far its top and its foot are from its middle. */
+export const FLOAT_TOP = 19.5, FLOAT_FOOT = 9.5;
+
+/** Where the mouth of the hooked creature is on screen this frame. three/creatures.ts sets it; `on` is false when it has none. */
+export const mouth = { x: 0, y: 0, on: false };
+/** The line along the rod: off the reel, then every ring up to the tip. three/dock.ts sets it. */
+export const rodLine: { x: number; y: number }[] = [];

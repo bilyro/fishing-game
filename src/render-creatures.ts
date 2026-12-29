@@ -1,20 +1,13 @@
-import { baitTaken } from "./gear";
 import { ctx, sceneText } from "./render-scene";
-import {
-  CONFIG, CHUM_RADIUS,
-  LINE_VIBE_STRAIN_START, LINE_VIBE_MAX_AMP, LINE_VIBE_FREQ, LINE_VIBE_SEGMENTS,
-  currentRodCosmetic
-} from "./config";
+import { CONFIG } from "./config";
 import { state } from "./state";
-import { getRodTip, LURE_HANG, LURE_RING } from "./rod";
-import { clamp } from "./util";
 import { haloOf } from "./rares";
 import type { Look } from "./types";
 import { C, box, lakeToUi } from "./ui";
 
 /* ------------------------- CREATURES, 2D SIDE -----------------------------
    The creatures in the lake are drawn by three/creatures.ts. What stays
-   here is what sits on top of them: mood markers, the glow of a rare one and the line. */
+   here is what sits on top of them: mood markers and the glow of a rare one. */
 
 /* A rare colour's tell, on a fish not known yet too: a soft pulsing halo. Warm enough to notice, subtle enough
    not to read as a number on the fish. */
@@ -81,132 +74,5 @@ export function drawBites(): void {
     box(s.x - r, s.y - r, r * 2, r * 2, C.gold, r);
     box(s.x - 3.5, s.y - 11, 7, 14, C.ink, 3.5);
     box(s.x - 4, s.y + 5.5, 8, 8, C.ink, 4);
-  }
-}
-
-/* Traces the rod-tip-to-lineEnd curve into the current path — a plain
-   quadratic when the line is calm, or a jittered polyline that samples the
-   same quadratic and nudges each point sideways when under strain. Both ends
-   of the jitter taper to exactly zero, so however loud the vibration gets,
-   the path still starts precisely at the rod tip (on its own tangent) and
-   ends precisely at lineEndX/Y — no kink, just a live line in between. */
-function traceRodLine(
-  tipX: number, tipY: number, cx: number, cy: number,
-  endX: number, endY: number, amp: number
-): void {
-  ctx.beginPath();
-  if (amp < 0.05) {
-    ctx.moveTo(tipX, tipY);
-    ctx.quadraticCurveTo(cx, cy, endX, endY);
-    return;
-  }
-  for (let i = 0; i <= LINE_VIBE_SEGMENTS; i++) {
-    const t = i / LINE_VIBE_SEGMENTS, mt = 1 - t;
-    const x = mt * mt * tipX + 2 * mt * t * cx + t * t * endX;
-    const y = mt * mt * tipY + 2 * mt * t * cy + t * t * endY;
-    const dx = 2 * mt * (cx - tipX) + 2 * t * (endX - cx);
-    const dy = 2 * mt * (cy - tipY) + 2 * t * (endY - cy);
-    const dlen = Math.hypot(dx, dy) || 1;
-    const nx = -dy / dlen, ny = dx / dlen;             // unit normal, for a sideways jitter
-    const taper = Math.sin(Math.PI * t);               // 0 at both ends — no kink at the tip
-    const noise = Math.sin(state.time * LINE_VIBE_FREQ + t * 21.4) * 0.6 +
-                  Math.sin(state.time * LINE_VIBE_FREQ * 1.7 + t * 11.7) * 0.4;
-    const off = amp * taper * noise;
-    const px = x + nx * off, py = y + ny * off;
-    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-  }
-}
-
-export function drawLineAndHook(): void {
-  const h = state.hook;
-  const biting = state.phase === "biting";
-  const inWater = (state.phase === "sinking" || state.phase === "waiting" || state.phase === "biting");
-
-  // Underwater, the line runs to a float sitting on the surface, not straight
-  // to the lure — a short leader continues from the float down to the hook.
-  // That's what a real bobber rig looks like, and it's why the float used to
-  // read as a separate object: nothing actually drew between it and the lure.
-  const bob = biting ? Math.sin(state.time * 30) * 6 : 0;
-  const floatX = h.x, floatY = CONFIG.WATER_TOP + bob;
-  // Between rounds the line just hangs from the rod.
-  const idle = state.phase === "ready" || state.phase === "shop" || state.phase === "over";
-  const lineEndX = idle ? CONFIG.ROD_X + 3 : inWater ? floatX : h.x;
-  const lineEndY = idle ? LURE_HANG : inWater ? floatY : h.y - (baitTaken() ? 0 : LURE_RING);   // a hooked fish has it in its mouth
-
-  // The rod tip itself may be bent by fight tension (state.rodBend, eased in
-  // update.ts) — read the same live tip/tangent the rod is actually drawn
-  // with (rod.ts) so the line never drifts from it.
-  const tip = getRodTip(state.rodBend);
-
-  // The control point sits along the tip's own tangent, a fraction of the
-  // way to the line's end, so it leaves the tip on the rod's own tangent
-  // instead of kinking off in some unrelated direction — then bends to reach it.
-  const lineDist = Math.hypot(lineEndX - tip.x, lineEndY - tip.y);
-  const reach = Math.min(clamp(lineDist * 0.35, 20, 90), lineDist * 0.5);
-  const cx = tip.x + tip.dirX * reach;
-  const cy = tip.y + tip.dirY * reach;
-
-  // Line vibration: a fast, subtle jitter that grows as STRAIN nears the snap
-  // threshold and disappears once it's low (or nothing is hooked at all).
-  const activeReel = state.phase === "reeling" ? state.reel : null;
-  const strainT = activeReel
-    ? clamp((activeReel.strain - LINE_VIBE_STRAIN_START) / (1 - LINE_VIBE_STRAIN_START), 0, 1)
-    : 0;
-  const vibeAmp = strainT * LINE_VIBE_MAX_AMP;
-
-  // A soft dark under-stroke first, so the thin bright line on top stays
-  // readable against both the pale sky and the dark hills.
-  ctx.strokeStyle = "rgba(4, 10, 18, 0.30)";
-  ctx.lineWidth = 3.2;
-  ctx.lineCap = "round";
-  traceRodLine(tip.x, tip.y, cx, cy, lineEndX, lineEndY, vibeAmp);
-  ctx.stroke();
-
-  // Cosmetic-only: the pale main line stroke follows the same selected
-  // ROD_COSMETICS entry as the rod itself (three/dock.ts), so
-  // the two always change together. The dark under-stroke just above stays
-  // fixed — it exists purely for legibility against sky/water, not as part
-  // of the cosmetic.
-  ctx.strokeStyle = currentRodCosmetic(state.rodCosmetic).lineColor;
-  ctx.lineWidth = 1.6;
-  traceRodLine(tip.x, tip.y, cx, cy, lineEndX, lineEndY, vibeAmp);
-  ctx.stroke();
-
-  // Jig pulses
-  for (const p of state.pulses) {
-    ctx.save();
-    ctx.globalAlpha = (p.big ? 0.55 : 0.4) * (1 - p.t / 0.9);
-    ctx.strokeStyle = p.big ? "#9df3bd" : "#ffe08a";
-    ctx.lineWidth = p.big ? 5 : 3;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, 20 + p.t * (p.big ? CHUM_RADIUS / 0.9 : 240), 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  if (inWater) {
-    // Leader: float straight down to the lure, fading out with depth so it
-    // doesn't read as a second rigid rod through the water.
-    const leaderGrad = ctx.createLinearGradient(floatX, floatY, h.x, h.y - LURE_RING);
-    leaderGrad.addColorStop(0, "rgba(232, 244, 255, 0.55)");
-    leaderGrad.addColorStop(1, "rgba(232, 244, 255, 0.35)");
-    ctx.strokeStyle = leaderGrad;
-    ctx.lineWidth = 1.3;
-    ctx.beginPath();
-    ctx.moveTo(floatX, floatY);
-    ctx.lineTo(h.x, h.y - LURE_RING);
-    ctx.stroke();
-
-
-    ctx.strokeStyle = "rgba(200, 240, 255, 0.30)";
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 2; i++) {
-      const t = (state.time * 0.8 + i * 0.5) % 1;
-      ctx.globalAlpha = 0.35 * (1 - t);
-      ctx.beginPath();
-      ctx.ellipse(floatX, floatY + 2, 16 + t * 46, 5 + t * 12, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
   }
 }

@@ -1,7 +1,8 @@
 import { ctx, canvas, view, text, FONT } from "./render-scene";
 import { dayNight } from "./palette";
 import { drawStage, stageLost, stageReady } from "./three/stage";
-import { drawFishMarkers, drawLineAndHook } from "./render-creatures";
+import { drawFishMarkers } from "./render-creatures";
+import { drawLineAndHook } from "./render-line";
 import { drawRoundOver } from "./screen-over";
 import { drawRunWake } from "./render-runs";
 import { drawJumpSplash } from "./render-jumps";

@@ -894,7 +894,7 @@ export function update(dt: number): void {
 
       // A hooked fish's on-screen wriggle tracks the fight's live STRAIN — more
       // tension reads as more visible struggle, not a flat-rate thrash. Read
-      // back directly in drawLineAndHook(), render-creatures.ts.
+      // back directly in drawLineAndHook(), render-line.ts.
       fish.bodyPhase += dt * (REEL_WRIGGLE_BODY_BASE + r.strain * REEL_WRIGGLE_BODY_STRAIN_MULT);
       fish.finPhase  += dt * (REEL_WRIGGLE_FIN_BASE  + r.strain * REEL_WRIGGLE_FIN_STRAIN_MULT);
 
