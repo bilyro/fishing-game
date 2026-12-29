@@ -21,7 +21,7 @@ type V3 = [number, number, number];
 type Hue = string | ((t: number, a: number) => string);
 export interface Sway { y?: number; z?: number; phase?: number; k?: number; pow?: number }
 const rgb = (h: string): V3 => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
-const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+export const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 /** Solid pieces in plain colours: arms, whiskers, spines, legs, shells. `glow` 0 to 1 keeps its colour in the dark. */
 export class Parts {
   pos: number[] = []; nor: number[] = []; col: number[] = []; sway: number[] = []; idx: number[] = [];
