@@ -7,16 +7,16 @@ import { shared } from "../src/three/materials";
 
 export interface Photo { id: string; w: number; h: number; n: 1; ppl: number; x: number; y: number; webp: string; }
 
-const LONG = 460, ROUND = 330;              // pixels to a body length: a fish, and something about as tall as long
-const TWICE = 2, ROOM = 1.7;                // drawn at twice the size, on a square this many lengths wide
-const LIFT = 50000;                         // far above the waterline, where there is no murk
+const LONG = 560, ROUND = 400;              // pixels to a body length: a fish, and something about as tall as long
+const FINER = 4, ROOM = 1.7;                // drawn at four times the size, on a square this many lengths wide
+const LIFT = 500;                           // far above the waterline, where there is no murk
 let gl: WebGLRenderer | null = null;
 
 /** One model on a clear square, `ppl` pixels to its length. */
 function shoot(id: string, ppl: number): HTMLCanvasElement {
   const px = Math.round(ppl * ROOM), d = DESIGNS[id]!, solid = !d.body.length, f = new FishModel(id, 999), m = f.mesh, u = m.material.uniforms, yaw = (solid ? 0.2 : 0.3) + (d.turn ?? 0);
   gl ??= new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-  gl.setPixelRatio(1); gl.setSize(px * TWICE, px * TWICE); gl.setClearColor(0, 0);
+  gl.setPixelRatio(1); gl.setSize(px * FINER, px * FINER); gl.setClearColor(0, 0);
   shared.uCaustic.value = 0; shared.uWaterTop.value.set("#8fc0cc"); shared.uWaterMid.value.set("#8fc0cc"); shared.uWaterBot.value.set("#8fc0cc");
   u.uYaw!.value.set(yaw - 0.1, yaw + 0.1, 0, 0); u.uWave!.value.set(1.2, solid || d.top ? 0.005 : 0.02, 3.2, 0);
   u.uPose!.value.set(0, d.top ? 0.75 : 0.08, d.top ? 0.2 : 0.16, 1); u.uFlap!.value = (d.flap ?? 0) * 0.5; u.uBeat!.value = 1;

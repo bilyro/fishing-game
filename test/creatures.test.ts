@@ -84,9 +84,10 @@ test("frames loop for any phase", () => {
 
 
 test("3D code never draws from the seeded game RNG", () => {
-  for (const f of fs.readdirSync("src/three")) {
+  for (const f of fs.readdirSync("src/three", { recursive: true }) as string[]) {
+    if (!f.endsWith(".ts")) continue;
     const src = fs.readFileSync("src/three/" + f, "utf8");
-    for (const m of src.matchAll(/import \{([^}]*)\} from "\.\.\/util"/g)) assert.doesNotMatch(m[1]!, /\b(rng|rand|initSeed)\b/, f);
+    for (const m of src.matchAll(/import \{([^}]*)\} from "(?:\.\.\/)+util"/g)) assert.doesNotMatch(m[1]!, /\b(rng|rand|initSeed)\b/, f);
   }
 });
 

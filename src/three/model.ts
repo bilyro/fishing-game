@@ -14,10 +14,10 @@ function build(d: Design): BufferGeometry {
   const put = (p: number[], n: number[], t: number[], k: number, h = [0, 0, 0], l = [0, 0, 0, 0]) => { pos.push(...p); nor.push(...n); uv.push(...t); kind.push(k); hinge.push(...h); loc.push(...l); return pos.length / 3 - 1; };
   const zs = d.top ? 0.35 / d.top : 1, U = (x: number, y: number, z: number) => d.top ? uvOf(x, z * zs) : uvOf(x, y);
   // Fins on the middle line: one sheet through the whole painting.
-  if (!d.top && d.body.length) { const nx = 48, ny = 20, o = pos.length / 3; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const x = -0.62 + 1.24 * i / nx, y = -0.35 + 0.7 * j / ny; const e = curve(d.body, Math.max(d.body[0]![0], Math.min(d.body[d.body.length - 1]![0], x))), on = x > d.body[0]![0] + 0.03 && x < d.body[d.body.length - 1]![0]; put([x, y, 0], [0, 0, 1], uvOf(x, y), 1, [0, 0, 0], on ? [e[1] - 0.004, e[2] + 0.004, 1, 0] : [0, 0, 0, 0]); }
+  if (!d.top && d.body.length) { const nx = 110, ny = 20, o = pos.length / 3; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const x = -0.62 + 1.24 * i / nx, y = -0.35 + 0.7 * j / ny; const e = curve(d.body, Math.max(d.body[0]![0], Math.min(d.body[d.body.length - 1]![0], x))), on = x > d.body[0]![0] + 0.03 && x < d.body[d.body.length - 1]![0]; put([x, y, 0], [0, 0, 1], uvOf(x, y), 1, [0, 0, 0], on ? [e[1] - 0.007, e[2] + 0.007, 1, 0] : [0, 0, 0, 0]); }
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = o + j * (nx + 1) + i, b = a + nx + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); } }
   // The body: rings along the spine, a little sharper above and below than an ellipse.
-  if (d.body.length) { const n = 64, m = 28, o = pos.length / 3, x0 = d.body[0]![0], x1 = d.body[d.body.length - 1]![0];
+  if (d.body.length) { const n = 84, m = 36, o = pos.length / 3, x0 = d.body[0]![0], x1 = d.body[d.body.length - 1]![0];
     const at = (i: number, j: number) => { const s = i / n, x = x0 + (x1 - x0) * (1 - (1 - s) ** 1.35), [, t, b, w] = curve(d.body, x), a = j / m * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), mid = (t + b) / 2; return d.top ? [x, mid + (t - b) / 2 * Math.sign(q) * Math.abs(q) ** 2.1, w * c] : [x, mid + (t - b) / 2 * q, w * Math.sign(c) * Math.abs(c) ** 1.18]; };
     for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
       const p = at(i, j), a = at(Math.min(n, i + 0.5), j), b = at(Math.max(0, i - 0.5), j), c = at(i, j + 0.5), e = at(i, j - 0.5);
@@ -43,9 +43,9 @@ function build(d: Design): BufferGeometry {
 const VERT = /* glsl */`
   attribute float aKind; attribute vec3 aHinge; attribute vec4 aLocal;
   uniform vec4 uYaw, uWave; uniform vec4 uPose; uniform float uTime, uBeat, uFlap, uTop; varying vec3 vCol; varying float vGlow, vUnder;   // uPose: bow, lean, pitch, spread
-  varying vec2 vUv; varying vec3 vN, vWorld, vEye; varying float vKind, vThin; varying vec2 vAt;
+  varying vec2 vUv; varying vec3 vN, vTx, vTy, vObj, vWorld, vEye; varying float vKind, vThin; varying vec2 vAt;
   void main() {
-    vUv = uv; vKind = aKind; vEye = aLocal.xyz; vThin = 0.0;
+    vObj = position; vUv = uv; vKind = aKind; vEye = aLocal.xyz; vThin = 0.0;
     vec3 p = position, n = normal; vAt = position.xy; vCol = aHinge; vGlow = 0.0; vUnder = uTop * step(normal.y, -0.02) * step(aKind, 0.5);
     if (aKind > 3.5) { p.y += aLocal.x * sin(uBeat + aLocal.z); p.z += aLocal.y * cos(uBeat * 0.83 + aLocal.z); vGlow = aLocal.w; }
     if (uTop > 0.5) { float q = abs(p.z), w_ = sin(uWave.x - q * 2.4); p.y += uFlap * q * q * w_; n = normalize(n - vec3(0.0, 0.0, sign(p.z) * uFlap * 2.0 * q * w_ * n.y)); }
@@ -63,36 +63,64 @@ const VERT = /* glsl */`
     vec3 P = vec3(along_ - off * sin(yaw), up + side * uWave.w * 0.35 + uPose.x * d * d, deep + off * cos(yaw));
     float cp = cos(uPose.z), sp = sin(uPose.z); P.yz = vec2(P.y * cp - P.z * sp, P.z * cp + P.y * sp);
     float look = yaw - atan(slope) * 0.85; vec3 across = vec3(-sin(look), 0.0, cos(look));
-    vec3 N = n.x * vec3(cos(look), 0.0, sin(look)) + n.y * (vec3(0.0, cl, 0.0) + across * sl) + n.z * (across * cl - vec3(0.0, sl, 0.0));
-    N.yz = vec2(N.y * cp - N.z * sp, N.z * cp + N.y * sp);
-    vec2 t = normalize(modelMatrix[0].xy); vN = vec3(N.x * t.x - N.y * t.y, N.x * t.y + N.y * t.x, N.z);
+    vec2 t = normalize(modelMatrix[0].xy);
+    vec3 X_ = vec3(cos(look), 0.0, sin(look)), Y_ = vec3(0.0, cl, 0.0) + across * sl, Z_ = across * cl - vec3(0.0, sl, 0.0);
+    mat3 turn = mat3(t.x, t.y, 0.0, -t.y, t.x, 0.0, 0.0, 0.0, 1.0) * mat3(1.0, 0.0, 0.0, 0.0, cp, sp, 0.0, -sp, cp) * mat3(X_, Y_, Z_); vN = turn * n; vTx = turn[0]; vTy = turn[1];
     vec4 w = modelMatrix * vec4(P, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
   }`;
 const FRAG = /* glsl */`
-  precision highp float; uniform sampler2D uMap; uniform float uTime, uCaustic, uScaly, uFade, uLook, uAlpha, uDark; varying vec3 vCol; varying float vGlow, vUnder; uniform vec3 uIris;
-  varying vec2 vUv; varying vec3 vN, vWorld, vEye; varying float vKind, vThin; varying vec2 vAt; ${WATER_GLSL}
+  precision highp float; uniform sampler2D uMap; uniform float uTime, uCaustic, uFade, uLook, uAlpha, uDark, uGrain, uTop, uRoot; uniform vec4 uSkin; varying vec3 vCol; varying float vGlow, vUnder; uniform vec3 uIris;   // uSkin: scaly, gloss, silver, scales to a length
+  varying vec2 vUv; varying vec3 vN, vTx, vTy, vObj, vWorld, vEye; varying float vKind, vThin; varying vec2 vAt; ${WATER_GLSL}
   float caustic(vec2 p) { p *= 0.018; float a = sin(p.x * 2.1 + uTime * 0.7 + sin(p.y * 1.7 + uTime * 0.5) * 1.6), b = sin(p.y * 2.4 - uTime * 0.6 + sin(p.x * 1.3 - uTime * 0.4) * 1.7); return pow(1.0 - abs(a + b) * 0.5, 5.0); }
   vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+  float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+  float noise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec2 e = vec2(0.0, 1.0);
+    return mix(mix(mix(hash(i), hash(i + e.yxx), f.x), mix(hash(i + e.xyx), hash(i + e.yyx), f.x), f.y), mix(mix(hash(i + e.xxy), hash(i + e.yxy), f.x), mix(hash(i + e.xyy), hash(i + e.yyy), f.x), f.y), f.z); }
+  /** Light from the surface above, the glow of the water all round, and none from the bed. */
+  vec3 lit(vec3 own, vec3 n, float open) { float day = dot(n, normalize(vec3(-0.32, 0.86, 0.40))) * 0.5 + 0.5; return own * mix(vec3(0.30, 0.38, 0.50), vec3(1.22, 1.17, 1.08), smoothstep(0.08, 0.95, day)) * mix(0.80, 1.0, open); }
+  /** What a wet skin throws back: a tight glint, a soft sheen, and the bright surface at a glancing angle. */
+  vec3 wet(vec3 n, float gloss) { float h = max(dot(n, normalize(vec3(-0.22, 0.62, 0.95))), 0.0), rim = pow(1.0 - clamp(n.z, 0.0, 1.0), 3.0); return gloss * (vec3(0.95, 0.98, 1.0) * (0.42 * pow(h, 90.0) + 0.13 * pow(h, 14.0)) + vec3(0.30, 0.42, 0.48) * rim * smoothstep(-0.2, 0.8, n.y)); }
   void main() {
     vec3 n = normalize(vN), L = normalize(vec3(-0.32, 0.86, 0.40)); if (vThin > 0.5 && n.z < 0.0) n = -n;
     if (uFade < 0.99 && vThin < 0.5 && n.z < -0.05) discard;      // see-through: its far side must not show
     vec3 col; float a = 1.0;
     if (vKind > 3.5) {
-      vec3 own = lin(vCol); float day = dot(n, L) * 0.5 + 0.5; col = own * mix(vec3(0.46, 0.56, 0.68), vec3(1.16, 1.12, 1.05), smoothstep(0.10, 0.92, day));
-      col += own * caustic(vWorld.xz * 1.6 + vWorld.y) * max(n.y, 0.0) * 0.55; col += vec3(0.16) * pow(max(dot(n, normalize(vec3(-0.2, 0.6, 0.9))), 0.0), 18.0); col = mix(col, own * 1.25, vGlow);
+      // Solid pieces: skin, shell and horn, a little rough close to.
+      vec3 own = lin(vCol); float near = 1.0 - smoothstep(0.006, 0.022, fwidth(vObj.x) + fwidth(vObj.y)), k = uGrain * near * (1.0 - vGlow), f1 = noise(vObj * 46.0), f2 = noise(vObj * 150.0);
+      if (k > 0.01) { float g = f1 * 0.6 + f2 * 0.4; vec3 d = vec3(dFdx(g), dFdy(g), 0.0) / max(vec3(length(dFdx(vObj)), length(dFdy(vObj)), 1.0), 1e-5) * 0.006; n = normalize(n - d * k * 2.6); own *= 1.0 + (g - 0.5) * 0.55 * k; }
+      col = lit(own, n, 1.0); col += own * caustic(vWorld.xz * 1.6 + vWorld.y) * max(n.y, 0.0) * 0.55; col += wet(n, uSkin.y) * (0.75 + 0.5 * f2 * near); col = mix(col, own * 1.25, vGlow);
     } else if (vKind > 2.5) {
-      float r = length(vEye.xy); col = r < 0.50 ? vec3(0.012, 0.012, 0.02) : r < 0.86 ? uIris * (0.75 + 0.5 * smoothstep(0.86, 0.5, r)) : vec3(0.02, 0.02, 0.03);
-      col *= 0.65 + 0.5 * max(dot(n, L), 0.0); col += vec3(0.95) * smoothstep(0.17, 0.12, length(vEye.xy - vec2(0.20, 0.30))) + vec3(0.25) * smoothstep(0.10, 0.06, length(vEye.xy - vec2(-0.2, -0.25)));
+      // A fish's eye: a black lens in a metal ring, under a wet dome.
+      float r = length(vEye.xy), t = atan(vEye.y, vEye.x), fib = 0.75 + 0.25 * sin(t * 37.0 + sin(t * 11.0) * 2.0) + 0.22 * sin(t * 13.0 + 1.0), rr = length(vEye.xy * vec2(0.93, 1.0) - vec2(0.02, 0.0));
+      vec3 iris = uIris * uIris * (0.55 + 0.75 * fib * smoothstep(0.92, 0.55, r)) * (0.80 + 0.55 * vEye.y); iris = mix(iris, (uIris * 0.6 + vec3(0.42, 0.34, 0.16)) * 1.1, smoothstep(0.60, 0.53, rr) * 0.75);
+      col = mix(vec3(0.004, 0.005, 0.009), iris, smoothstep(0.485, 0.535, rr)); col = mix(col, vec3(0.012, 0.012, 0.018), smoothstep(0.80, 0.93, r));
+      col *= 0.62 + 0.5 * max(dot(n, L), 0.0); col += vec3(0.20, 0.27, 0.31) * smoothstep(0.15, 0.85, vEye.y) * smoothstep(0.98, 0.7, r) * 0.55 + vec3(1.0) * smoothstep(0.155, 0.10, length(vEye.xy - vec2(0.24, 0.34))) + vec3(0.18) * smoothstep(0.12, 0.05, length(vEye.xy - vec2(-0.26, -0.30)));
     } else {
       if (vKind > 0.5 && vKind < 1.5 && vEye.z > 0.98 && vAt.y < vEye.x && vAt.y > vEye.y) discard;
       vec4 t = texture2D(uMap, vUv); if (t.a < 0.35) discard; a = smoothstep(0.35, 0.75, t.a); col = lin(t.rgb); col = mix(col, vec3(0.80, 0.82, 0.84), vUnder * 0.85);
-      if (vKind < 0.5 && uScaly > 0.0) {      // rows of small scales, each catching a little light on its rim
-        vec2 g = vAt * vec2(46.0, 60.0); g.x += 0.5 * mod(floor(g.y), 2.0); vec2 f = fract(g) - vec2(0.5, 0.5); float e = smoothstep(0.30, 0.52, length(f * vec2(1.0, 0.95) + vec2(-0.12, 0.0)));
-        float where = smoothstep(0.30, 0.20, vAt.x) * smoothstep(-0.36, -0.28, vAt.x); col *= 1.0 - 0.20 * e * uScaly * where; }
-      float day = dot(n, L) * 0.5 + 0.5; col *= mix(vec3(0.46, 0.56, 0.68), vec3(1.16, 1.12, 1.05), smoothstep(0.10, 0.92, day));
-      if (vThin > 0.5) col = col * 1.04 + lin(t.rgb) * 0.10;                       // light comes through a fin
-      col += lin(t.rgb) * caustic(vWorld.xz * 1.6 + vWorld.y) * max(n.y, 0.0) * 0.55;
-      col = mix(col, waterAt(), 0.28 * pow(1.0 - abs(n.z), 3.0) * (1.0 - vThin));
+      float fine = 1.0 - smoothstep(0.004, 0.014, fwidth(vAt.x) + fwidth(vAt.y));
+      vec3 dent = vec3(0.0);
+      // Whatever is painted dark lies a little deeper: gill covers, jaws, wrinkles and rays stand out.
+      if (fine > 0.01 && uTop < 0.5) { const vec3 w = vec3(0.3, 0.55, 0.15); vec2 e = vec2(1.6 / 1240.0, 1.6 / 1000.0); float here = dot(t.rgb, w); dent = (vTx * (dot(texture2D(uMap, vUv + vec2(e.x, 0.0)).rgb, w) - here) + vTy * (dot(texture2D(uMap, vUv + vec2(0.0, e.y)).rgb, w) - here)) * fine * 1.7; n = normalize(n - dent); }
+      float glint = 0.0, tone = 0.5;
+      if (vKind < 0.5 && uSkin.x > 0.0) {      // scales, each one lying over the next behind it
+        vec2 g = vAt * vec2(uSkin.w, uSkin.w * 1.12); float k = uSkin.x * (1.0 - smoothstep(0.18, 0.55, fwidth(g.x) + 0.5 * fwidth(g.y))) * smoothstep(0.315, 0.235, vAt.x) * smoothstep(-0.375, -0.30, vAt.x);
+        if (k > 0.01) { vec2 at = vec2(0.0); float id = 0.0; bool got = false; float c0 = floor(g.x);
+          for (int i = 2; i >= -1; i--) { if (got) break; float cx = c0 + float(i), off = mod(cx, 2.0) * 0.5, cy = floor(g.y - off + 0.5) + off; vec2 q = vec2(g.x - cx, g.y - cy); if (q.x < 0.62 && length(q * vec2(0.78, 1.0) - vec2(0.18, 0.0)) < 0.735) { at = q; id = hash(vec3(cx, cy * 2.0, 7.0)); got = true; } }
+          float r = length(at * vec2(0.78, 1.0) - vec2(0.18, 0.0)) / 0.735, edge = smoothstep(0.80, 1.0, r), ridge = sin(r * 26.0) * 0.5; tone = id;
+          n = normalize(n - (vTx * (0.34 * at.x + 0.10 + 0.05 * ridge) - vTy * at.y * 0.30) * k * 0.55); col *= 1.0 + k * ((id - 0.5) * 0.20 + 0.16 * smoothstep(0.55, 0.80, r) * (1.0 - edge) - 0.42 * edge); glint = k * (0.35 + 0.65 * id); } }
+      vec3 own = col; col = lit(own, n, 1.0);
+      vec3 thin = lit(own, vThin > 0.5 ? n : normalize(vec3(0.0, 0.0, 1.0) - dent), 1.0) * 0.92 + own * 0.26;       // light comes through a fin
+      if (vThin > 0.5) col = thin + wet(n, uSkin.y) * 0.25;
+      else {
+        float lum = dot(own, vec3(0.3, 0.55, 0.15)), pale = smoothstep(0.10, 0.42, lum) * smoothstep(0.75, 0.30, (max(own.r, max(own.g, own.b)) - min(own.r, min(own.g, own.b))) / max(lum, 0.05) * 0.6);
+        vec3 back = reflect(vec3(0.0, 0.0, -1.0), n); float sky = smoothstep(-0.55, 0.75, back.y + 0.10 * sin(vAt.x * 21.0 + tone * 3.0)), film = n.y * 1.3 + vAt.x * 0.9 + tone * 0.35;
+        vec3 mirror = mix(vec3(0.16, 0.24, 0.30), vec3(1.12, 1.14, 1.12), sky) * (0.35 + 0.75 * sqrt(max(own, 0.0))) * (1.0 + 0.16 * cos(6.2832 * (film + vec3(0.0, 0.33, 0.67))));
+        col = mix(col, mirror, uSkin.z * pale * 0.80); col += wet(n, uSkin.y) * (0.65 + 0.9 * glint);
+        if (uTop < 0.5) col = mix(thin, col, smoothstep(uRoot + 0.004, uRoot + 0.085, vAt.x));      // the body runs out into the tail
+      }
+      col += own * caustic(vWorld.xz * 1.6 + vWorld.y) * max(n.y, 0.0) * 0.55;
+      col = mix(col, waterAt(), 0.22 * pow(1.0 - abs(n.z), 3.0) * (1.0 - vThin));
     }
     // A rare colour: light and dark stay, its own colours nearly go. tinted() in sprites.ts does the same to its photo.
     if (uLook > 0.5) {
@@ -142,7 +170,7 @@ export class FishModel {
   constructor(readonly id: string, length: number) {
     const p = make(id, length), d = this.d = DESIGNS[id]!;
     this.mesh = new Mesh(p.geo, new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: DoubleSide, forceSinglePass: true, transparent: true, depthWrite: true,
-      uniforms: { ...shared, uMap: { value: p.tex }, uYaw: { value: new Vector4() }, uWave: { value: new Vector4() }, uPose: { value: new Vector4() }, uBeat: { value: 0 }, uScaly: { value: d.scaly }, uFade: { value: 1 }, uLook: { value: 0 }, uDark: { value: 0 }, uAlpha: { value: d.alpha ?? 1 }, uIris: { value: d.eyeColor }, uFlap: { value: 0 }, uTop: { value: d.top ? 1 : 0 } } }));
+      uniforms: { ...shared, uMap: { value: p.tex }, uYaw: { value: new Vector4() }, uWave: { value: new Vector4() }, uPose: { value: new Vector4() }, uBeat: { value: 0 }, uSkin: { value: new Vector4(d.scaly, d.gloss ?? 0.45, d.silver ?? 0, d.scales ?? 46) }, uGrain: { value: d.grain ?? 0.5 }, uRoot: { value: d.body[0]?.[0] ?? -9 }, uFade: { value: 1 }, uLook: { value: 0 }, uDark: { value: 0 }, uAlpha: { value: d.alpha ?? 1 }, uIris: { value: d.eyeColor }, uFlap: { value: 0 }, uTop: { value: d.top ? 1 : 0 } } }));
     this.mesh.frustumCulled = false;
   }
 }
