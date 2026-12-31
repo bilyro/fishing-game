@@ -85,12 +85,12 @@ export function swim(g: Gait, m: Swimmer, dt: number): Bend {
     }
     default: {
       const long = m.style === "long", shark = m.style === "shark", u = (g.clock / (2.1 + m.seed % 1.3)) % 1;
-      const busy = hooked || turning || long || shark || m.effort > 1.25, beating = busy || u < 0.55;
-      g.power = lerp(g.power, beating ? 1 : 0.08, ease(beating ? 9 : 3.5, dt));
+      const busy = hooked || turning || long || shark || m.effort > 1.25, beating = busy || u < 0.68;
+      g.power = lerp(g.power, beating ? 1 : 0.2, ease(beating ? 9 : 3.5, dt));
       const rate = clamp(12.5 / Math.sqrt(big), 5, 13) * (hooked ? 1.25 + m.fight! * 0.8 : clamp(0.75 + m.effort * 0.25, 0.8, 1.6));
       g.phase += dt * rate * (0.2 + 0.8 * g.power);
-      b.side = (long ? 0.05 : shark ? 0.15 : 0.17) * g.power * (hooked ? 1.35 : turning ? 1.3 : 1);
-      b.wave = long ? 5.6 : shark ? 3.9 : 3.2; if (long) b.rise = 1;
+      b.side = (long ? 0.062 : shark ? 0.165 : 0.185) * g.power * (hooked ? 1.25 : turning ? 1.2 : 1);
+      b.wave = long ? 5.6 : shark ? 3.9 : 3.2; b.rise = long ? 1.1 : 0.85;      // seen from a little above, so some of the beat shows as up and down
     }
   }
   b.bow = clamp((m.tilt - g.lag) * 0.9, -0.3, 0.3);

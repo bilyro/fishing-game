@@ -492,6 +492,13 @@ function clampPitch(f: Fish, maxPitch: number): void {
   f.dir = Math.cos(f.angle) < 0 ? -1 : 1;
 }
 
+/** Brings it about to face the other way. It has little way on while its body comes round (three/swim.ts). */
+const TURN_TIME = 0.5;
+function turnRound(f: Fish): void {
+  f.angle = Math.PI - f.angle; if (f.angle > Math.PI) f.angle -= Math.PI * 2;
+  f.dir = -f.dir; f.turnT = TURN_TIME;
+}
+
 /** Crabs never leave the bed, so a lure high above one is out of its reach. */
 const canReach = (s: AnySpecies, y: number): boolean => s.shape !== "crab" || y > s.depth[0] - CONFIG.STRIKE_DISTANCE;
 
@@ -575,8 +582,8 @@ function updateFish(dt: number): void {
       drive = (Math.max(CONFIG.APPROACH, (s as Species).junk ? 0 : CONFIG.APPROACH_MIN / f.speed) + (h.jigT > 0 ? 0.75 : 0)) * (d < 90 ? 0.7 : 1);
       f.interestT += dt;
 
-      // A giant only has to get its mouth to the lure, and it always takes it.
-      if (d < CONFIG.STRIKE_DISTANCE + (boss ? s.length * 0.45 : 0) && f.interestT >= gear.interestDelay()) {
+      // A giant only has to get its mouth to the lure, and it always takes it. Only one can: two may reach it in the same instant.
+      if (!h.fish && d < CONFIG.STRIKE_DISTANCE + (boss ? s.length * 0.45 : 0) && f.interestT >= gear.interestDelay()) {
         // Phantom fish never reach mood "interested" while the lure is live
         // (jig()'s phantom branch only ever sets "spooked" — see spawnPhantom's
         // comment), so `s` here is always a real Species and `f` a RoamingFish.
@@ -663,7 +670,8 @@ function updateFish(dt: number): void {
       drive *= SHARK_DRIVE_BASE + Math.sin(f.bodyPhase) * SHARK_DRIVE_AMP;        // relentless, barely varying
     }
 
-    const v = f.speed * drive;
+    f.turnT = Math.max(0, (f.turnT ?? 0) - dt);
+    const v = f.speed * drive * (1 - 0.9 * f.turnT / TURN_TIME);
     f.x += Math.cos(f.angle) * v * dt;
     f.y += Math.sin(f.angle) * v * dt;
 
@@ -671,18 +679,15 @@ function updateFish(dt: number): void {
     f.y = clamp(f.y, CONFIG.WATER_TOP + 22, CONFIG.VH - 18);
     if (boss) { f.y = bossDepth(s as Species, f.y); continue; }   // it may swim in and out at the sides
 
-    const margin = s.length + 80;
-    const xMin = s.range[0] * CONFIG.VW - margin, xMax = s.range[1] * CONFIG.VW + margin;
-    if (f.x < xMin || f.x > xMax) {
-      if (f.phantom) { state.fish.splice(i, 1); continue; }   // drifted through — gone
-      if (state.fish.length > CONFIG.FISH_COUNT) { state.fish.splice(i, 1); continue; }   // the wanted fish made one too many
-      if (f.mood === "spooked" || rng() < 0.5) {
-        state.fish[i] = spawnFish(true);
-      } else {
-        f.x = clamp(f.x, xMin + 4, xMax - 4);
-        newWaypoint(f);
-        f.angle = Math.atan2(f.wanderY - f.y, f.wanderX - f.x);   // turn back inward
-      }
+    // At the edge of where it lives it turns round. Nothing comes or goes in plain sight:
+    // one is replaced only once it has left the screen and still heads away.
+    const out = f.x < 0 ? -f.x : f.x - CONFIG.VW;
+    const past = f.x < s.range[0] * CONFIG.VW - s.length - 80 ? -1 : f.x > s.range[1] * CONFIG.VW + s.length + 80 ? 1 : 0;
+    if (past && past === f.dir && out <= s.length + 60) {
+      if (f.mood !== "spooked" && !f.phantom) { turnRound(f); newWaypoint(f); }
+    } else if (out > s.length + 60 && (f.x < 0 ? -1 : 1) === f.dir) {
+      if (f.phantom || state.fish.length > CONFIG.FISH_COUNT) { state.fish.splice(i, 1); continue; }   // drifted through, or the wanted fish made one too many
+      if (f.mood === "spooked" || rng() < 0.5) state.fish[i] = spawnFish(true); else { turnRound(f); newWaypoint(f); }
     }
   }
 

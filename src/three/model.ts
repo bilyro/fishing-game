@@ -1,4 +1,4 @@
-import { BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, LinearFilter, LinearMipmapLinearFilter, Mesh, NoColorSpace, ShaderMaterial, Vector4 } from "three";
+import { BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, LinearFilter, LinearMipmapLinearFilter, Mesh, NoColorSpace, ShaderMaterial, Vector2, Vector4 } from "three";
 import { DESIGNS } from "./designs";
 import { CY, H, PX, Parts, W, curve, paint } from "./fishkit";
 import type { Design } from "./fishkit";
@@ -43,12 +43,16 @@ function build(d: Design): BufferGeometry {
 
 const VERT = /* glsl */`
   attribute float aKind; attribute vec3 aHinge; attribute vec4 aLocal;
-  uniform vec4 uYaw, uWave; uniform vec4 uPose; uniform float uTime, uBeat, uFlap, uTop; varying vec3 vCol; varying float vGlow, vUnder;   // uPose: bow, lean, pitch, spread
+  uniform vec4 uYaw, uWave; uniform vec4 uPose; uniform float uTime, uBeat, uFlap, uTop; uniform vec2 uStep; varying vec3 vCol; varying float vGlow, vUnder;   // uPose: bow, lean, pitch, spread
   varying vec2 vUv; varying vec3 vN, vTx, vTy, vObj, vWorld, vEye; varying float vKind, vThin; varying vec2 vAt;
   void main() {
     vObj = position; vUv = uv; vKind = aKind; vEye = aLocal.xyz; vThin = 0.0;
     vec3 p = position, n = normal; vAt = position.xy; vCol = aHinge; vGlow = 0.0; vUnder = uTop * step(normal.y, -0.02) * step(aKind, 0.5);
-    if (aKind > 3.5) { p.y += aLocal.x * sin(uBeat + aLocal.z); p.z += aLocal.y * cos(uBeat * 0.83 + aLocal.z); vGlow = aLocal.w; }
+    if (aKind > 3.5) {
+      if (aLocal.y < -0.5) { p.y += uStep.y * aLocal.x * max(sin(uBeat + aLocal.z), -0.15); p.x += uStep.x * aLocal.x * 1.1 * cos(uBeat + aLocal.z); }   // a walking leg: lifted forward, set down, pushed back
+      else { p.y += aLocal.x * sin(uBeat + aLocal.z); p.z += aLocal.y * cos(uBeat * 0.83 + aLocal.z); }
+      vGlow = aLocal.w;
+    }
     if (uTop > 0.5) { float q = abs(p.z), w_ = sin(uWave.x - q * 2.4); p.y += uFlap * q * q * w_; n = normalize(n - vec3(0.0, 0.0, sign(p.z) * uFlap * 2.0 * q * w_ * n.y)); }
     if (aKind > 1.5 && aKind < 2.5) {
       float sd = aLocal.w, tip = aLocal.z, th = aHinge.y + aHinge.z * uPose.w * sin(uBeat + (sd > 0.0 ? 0.0 : 0.5) - tip * 1.1);
@@ -182,7 +186,7 @@ export class FishModel {
   constructor(readonly id: string, length: number) {
     const p = make(id, length), d = this.d = DESIGNS[id]!;
     this.mesh = new Mesh(p.geo, new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: DoubleSide, forceSinglePass: true, transparent: true, depthWrite: true,
-      uniforms: { ...shared, uMap: { value: p.tex }, uYaw: { value: new Vector4() }, uWave: { value: new Vector4() }, uPose: { value: new Vector4() }, uBeat: { value: 0 }, uSkin: { value: new Vector4(d.scaly, d.gloss ?? 0.45, d.silver ?? 0, d.scales ?? 46) }, uGrain: { value: d.grain ?? 0.5 }, uRoot: { value: d.body[0]?.[0] ?? -9 }, uFade: { value: 1 }, uLook: { value: 0 }, uDark: { value: 0 }, uAlpha: { value: d.alpha ?? 1 }, uIris: { value: d.eyeColor }, uFlap: { value: 0 }, uTop: { value: d.top ? 1 : 0 } } }));
+      uniforms: { ...shared, uMap: { value: p.tex }, uYaw: { value: new Vector4() }, uWave: { value: new Vector4() }, uPose: { value: new Vector4() }, uBeat: { value: 0 }, uStep: { value: new Vector2() }, uSkin: { value: new Vector4(d.scaly, d.gloss ?? 0.45, d.silver ?? 0, d.scales ?? 46) }, uGrain: { value: d.grain ?? 0.5 }, uRoot: { value: d.body[0]?.[0] ?? -9 }, uFade: { value: 1 }, uLook: { value: 0 }, uDark: { value: 0 }, uAlpha: { value: d.alpha ?? 1 }, uIris: { value: d.eyeColor }, uFlap: { value: 0 }, uTop: { value: d.top ? 1 : 0 } } }));
     this.mesh.frustumCulled = false;
   }
 }

@@ -193,6 +193,8 @@ export interface CreatureDrawable {
       real swimming Fish always carries them, and config.ts's "IDLE PERSONALITY
       & REACTION TUNING" banner for what drives each one. */
   flinchT?: number;
+  /** Seconds left of coming about, while it hardly moves. */
+  turnT?: number;
   idleTicT?: number;
   idleSpin?: number;
 }

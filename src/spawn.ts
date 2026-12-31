@@ -75,13 +75,13 @@ export function pickSpecies() {
 /* Rolls the direction, x, and y a freshly spawned fish enters at. When
    `offscreen` is false the fish can appear anywhere within its species'
    horizontal range (stockLake()'s initial fill only); every other spawn —
-   including every phantom — enters from just off one edge, migrating into
-   view rather than popping into existence mid-lake. */
+   including every phantom — swims in from beyond an edge of the screen. One
+   that lives far out always comes from the open side, not from under the dock. */
 function rollEntry(range: [number, number], depth: [number, number], length: number, offscreen: boolean): { dir: number; x: number; y: number } {
-  const dir = rng() < 0.5 ? -1 : 1;
+  const dir = rng() < 0.5 && !(offscreen && range[0] > 0.1) ? 1 : -1;
   const xMin = range[0] * CONFIG.VW, xMax = range[1] * CONFIG.VW;
-  const x = offscreen ? (dir === 1 ? xMin - length - rand(20, 260)
-                                    : xMax + length + rand(20, 260))
+  const x = offscreen ? (dir === 1 ? -length - rand(20, 140)
+                                    : CONFIG.VW + length + rand(20, 140))
                        : rand(xMin, xMax);
   const y = rand(depth[0], depth[1]);
   return { dir, x, y };

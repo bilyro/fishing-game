@@ -47,7 +47,28 @@ export const isKnown = (f: { species: AnySpecies; phantom?: boolean }): boolean 
 /** While the round is stopped the lake stands still, as the rules do. */
 const held = (): boolean => state.phase === "paused" || state.logOpen || state.settingsOpen || state.needsRotate;
 
-interface Body { model: FishModel | null; beat: number; z: number; gait: Gait | null; seed: number; seen: boolean; fresh: boolean; }
+/** Hides the seams between one kind of moving and the next (nosing the lure, hooked, running, leaping, landed): whatever
+    part of a frame's change is too quick to be swimming is kept as a slip, which then closes smoothly from a standstill. */
+interface Slip { at: number; off: number; vel: number; }
+const slip = (): Slip => ({ at: 0, off: 0, vel: 0 });
+const CLOSE = 16;
+const CLOSE_CATCH = 7;                 // a landed one swings in slower
+function glide(s: Slip, to: number, most: number, dt: number, fresh: boolean, rate = CLOSE): number {
+  if (fresh) { s.at = to; s.off = s.vel = 0; return to; }
+  if (dt > 0) {
+    const jump = to - s.at, push = s.vel + rate * s.off, e = Math.exp(-rate * dt), cap = most * dt * 60;
+    s.off = (s.off + push * dt) * e; s.vel = (s.vel - rate * push * dt) * e;
+    s.off -= jump - clamp(jump, -cap, cap);
+    s.at = to;
+  }
+  return to + s.off;
+}
+
+/** One that got off the hook, or was lifted off it, on its way out of sight. */
+interface Runaway { key: object; shape: CreatureDrawable; shown: boolean; x: number; y: number; t: number; boss: boolean; landed: boolean; }
+const RUNAWAY = 1.3;
+
+interface Body { x: Slip; y: Slip; tilt: Slip; size: Slip; walk: number; fade: number; model: FishModel | null; beat: number; z: number; gait: Gait | null; seed: number; seen: boolean; fresh: boolean; }
 
 export class Creatures {
   readonly group = new Group();
@@ -65,6 +86,7 @@ export class Creatures {
       this.place(f, f, !CONFIG.HIDE_FISH || isKnown(f), calm, f.x, f.y, dt, eyeX, eyeY, front);
     }
 
+    this.letGo(dt, eyeX, eyeY);
     if (h.fish && (reeling || state.phase === "biting")) {
       const f = h.fish, shown = reeling || !CONFIG.HIDE_FISH || isKnown(f);
       const level = shown && LEVEL.has(f.species.shape);
@@ -79,16 +101,52 @@ export class Creatures {
         finPhase: reeling ? f.finPhase : state.time * BITE_WRIGGLE_FIN_RATE
       };
       const x = level ? h.x : h.x - Math.cos(heading) * L * 0.44, y = level ? h.y + 16 + L * 0.36 : h.y - Math.sin(heading) * L * 0.44 + 8;
-      this.place(f, shape, shown, false, x, boss ? bossDepth(f.species, y) : y, dt, eyeX, eyeY, FRONT, grow);
+      const vy = boss ? bossDepth(f.species, y) : y;
+      this.place(f, shape, shown, false, x, vy, dt, eyeX, eyeY, FRONT, grow);
+      this.last = { key: f, shape, shown, x, y: vy, t: 0, boss, landed: false };
     } else if (state.phase === "resolving" && state.banner?.landed && !state.banner.boss && state.banner.species && h.y < CONFIG.WATER_TOP + 200) {
       // The catch swings up out of the water on the line.
-      const s = state.banner.species, L = creatureLength(s, 0.5);
-      const shape: CreatureDrawable = { x: 0, y: 0, dir: -1, angle: Math.PI + 1.2, species: s, sizeT: 0.5, look: state.banner.look,
+      const s = state.banner.species, sizeT = this.caught, L = creatureLength(s, sizeT);
+      const shape: CreatureDrawable = { x: 0, y: 0, dir: -1, angle: Math.PI + 1.2, species: s, sizeT, look: state.banner.look,
                                         bodyPhase: state.time * 9, finPhase: state.time * 12 };
-      this.place(state.banner, shape, true, false, h.x + L * 0.16, h.y + L * 0.42, dt, eyeX, eyeY);
+      const x = h.x + L * 0.16, y = h.y + L * 0.42;
+      this.place(state.banner, shape, true, false, x, y, dt, eyeX, eyeY);
+      this.hung = { key: state.banner, shape, shown: true, x, y, t: RUNAWAY * 0.45, boss: false, landed: true };
     }
 
     for (const [key, b] of this.live) if (!b.seen) { if (b.model) b.model.mesh.visible = false; this.live.delete(key); this.spare.push(b); }
+  }
+
+  private last: Runaway | null = null;
+  private hung: Runaway | null = null;
+  private away: Runaway[] = [];
+  private caught = 0.5;                // how big the one now swinging in is
+
+  /** When the hook empties: the same body swings up with the line if it was landed, and otherwise swims off. */
+  private letGo(dt: number, eyeX: number, eyeY: number): void {
+    const o = this.last, h = state.hook, b = state.banner;
+    if (o && h.fish !== o.key) {
+      this.last = null;
+      const body = this.live.get(o.key);
+      if (body && state.phase === "resolving" && b) {
+        this.caught = o.shape.sizeT ?? 0.5;
+        if (b.landed && !b.boss) { this.live.delete(o.key); this.live.set(b, body); }
+        else { o.landed = !!b.landed; this.away.push(o); }
+      }
+    }
+    if (this.hung && (state.phase !== "resolving" || state.banner !== this.hung.key)) { this.away.push(this.hung); this.hung = null; }   // lifted off, and fades
+    if (state.phase === "ready") this.away.length = 0;
+    for (let i = this.away.length - 1; i >= 0; i--) {
+      const r = this.away[i]!, s = r.shape.species, step = held() ? 0 : dt, sinks = (s as Species).junk || s.shape === "crab";
+      r.t += step;
+      if (r.t >= RUNAWAY) { this.away.splice(i, 1); continue; }
+      const v = r.landed ? 30 : sinks ? 40 : Math.min(1, r.t * 4) * (r.boss ? 330 : 430) * (1 - 0.35 * r.t / RUNAWAY);
+      const down = r.landed ? -Math.PI / 2 : r.boss ? 0 : sinks ? 1.35 : 0.42;
+      if (!r.landed) r.shape.angle = sinks ? Math.PI : down; r.shape.dir = 1; r.shape.puff = 0; r.shape.speed = 2; r.shape.cruise = 1;
+      r.x += Math.cos(down) * v * step; r.y += Math.sin(down) * v * step * (sinks ? 4 : 1);
+      if (!r.boss && !r.landed) r.y = clamp(r.y, CONFIG.WATER_TOP + 40, CONFIG.VH - 40);
+      this.place(r.key, r.shape, r.shown, false, r.x, r.y, dt, eyeX, eyeY, FRONT, 1, 1 - clamp((r.t - RUNAWAY * 0.45) / (RUNAWAY * 0.5), 0, 1));
+    }
   }
 
   private place_: Location | null = null;
@@ -137,7 +195,7 @@ export class Creatures {
     if (!b) {
       b = this.spare.pop();
       if (!b) {
-        b = { model: null, beat: 0, z: 0, gait: null, seed: 0, seen: true, fresh: true };
+        b = { x: slip(), y: slip(), tilt: slip(), size: slip(), walk: 0, fade: 1, model: null, beat: 0, z: 0, gait: null, seed: 0, seen: true, fresh: true };
       }
       b.seed = (this.nextSeed++ * 2.399) % (Math.PI * 2); b.beat = b.seed; b.fresh = true; b.gait = null;
       this.live.set(key, b);
@@ -145,10 +203,12 @@ export class Creatures {
     return b;
   }
 
-  private place(key: object, f: CreatureDrawable, shown: boolean, roams: boolean, vx: number, vy: number, dt: number, eyeX: number, eyeY: number, front = FRONT, grow = 1): void {
+  private place(key: object, f: CreatureDrawable, shown: boolean, roams: boolean, vx: number, vy: number, dt: number, eyeX: number, eyeY: number, front = FRONT, grow = 1, seen = 1): void {
     const b = this.take(key), s = f.species, t = state.time;
     b.seen = true;
-    const L = creatureLength(s, f.sizeT ?? 0.5) * grow, x = toWorldX(vx), y = toWorldY(vy);
+    const step = held() ? 0 : dt, puff = shown ? f.puff || 0 : 0, first = b.fresh, body = creatureLength(s, f.sizeT ?? 0.5);
+    const L = Math.max(0, glide(b.size, body * grow * puffScale(s, puff), body * 0.05, step, first)), far = Math.max(12, body * 0.1), was = b.x.at, rate = key === state.banner ? CLOSE_CATCH : CLOSE;
+    const x = glide(b.x, toWorldX(vx), far, step, first, rate), y = glide(b.y, toWorldY(vy), far, step, first, rate);
 
     let z = 0;
     if (roams) {
@@ -168,23 +228,24 @@ export class Creatures {
       dance = Math.sin(e * CRAB_DANCE_FREQ * Math.PI * 2) * CRAB_DANCE_AMP * Math.sin(Math.PI * clamp(e / CRAB_DANCE_DURATION, 0, 1));
     }
     const p = placeOnRay(x + dance, y, b.z, eyeX, eyeY);
-    const tilt = level ? (s.shape === "jelly" ? Math.sin(f.idleSpin || 0) * 0.3 : Math.sin(t * 0.9 + b.seed) * 0.06)
-                       : -Math.asin(clamp(Math.sin(ang), -1, 1));
+    const tilt = glide(b.tilt, level ? (s.shape === "jelly" ? Math.sin(f.idleSpin || 0) * 0.3 : Math.sin(t * 0.9 + b.seed) * 0.06)
+                       : -Math.asin(clamp(Math.sin(ang), -1, 1)), 0.11, step, first);
 
     // Size is what a player reads off a shape, so it never changes with depth.
-    const puff = shown ? f.puff || 0 : 0;
-    const k = L * (EYE_Z - b.z) / EYE_Z * puffScale(s, puff), flinch = Math.min(1, (f.flinchT || 0) / SPOOK_FLINCH_DURATION) * SPOOK_FLINCH_SCALE;
+    const k = L * (EYE_Z - b.z) / EYE_Z, flinch = Math.min(1, (f.flinchT || 0) / SPOOK_FLINCH_DURATION) * SPOOK_FLINCH_SCALE;
     const id = pictureFor(s, shown, puff);
     const style = styleOf(s, id), onLine = key === state.hook.fish || key === state.banner, stiff = style === "still" || style === "crab";
     // Never quite side-on: a little of its front shows, and how much slowly changes.
     const wander = (0.24 + 0.24 * Math.sin(t * 0.7 + b.seed * 2)) * (stiff ? 0.6 : 1) * (onLine ? 0.3 : 1);
-    const show = wander + (DESIGNS[id]!.turn ?? 0), yaw = left && !frontal ? Math.PI - show : show, step = held() ? 0 : dt;
+    const show = wander + (DESIGNS[id]!.turn ?? 0), yaw = left && !frontal ? Math.PI - show : show;
     const g = b.gait ??= newGait(b.seed, yaw, tilt);
     const bend = swim(g, { style, length: s.length, seed: b.seed, yaw, tilt, effort: f.speed && f.cruise ? f.speed / f.cruise : 1, fight: onLine ? state.reel?.strain ?? 0.3 : null }, step);
 
     if (b.model?.id !== id) { this.drop(b); b.model = new FishModel(id, s.length); this.group.add(b.model.mesh); }
     const { mesh, d } = b.model!, u = mesh.material.uniforms, half = (g.yawHead + g.yawTail) / 2;
-    b.beat += step * (style === "shark" ? 2 : 5 + 7 * (1 - Math.min(1, bend.side / 0.17)));      // side fins work hardest while it glides
+    if (step > 0) b.walk = lerp(b.walk, first ? 0 : clamp((b.x.at - was) / step / 22, -1, 1), 1 - Math.exp(-step * 6));
+    if (style === "crab") u.uStep!.value.set(onLine ? 0.5 : -(frontal ? b.walk : Math.abs(b.walk)), onLine ? 1 : 0.1 + 0.9 * Math.abs(b.walk));      // off the bed its legs kick
+    b.beat += step * (style === "still" ? 1.6 : style === "shark" ? 2 : 5 + 7 * (1 - Math.min(1, bend.side / 0.17)));      // side fins work hardest while it glides
     u.uBeat!.value = b.beat;
     u.uYaw!.value.set(g.yawTail, g.yawHead, 0, 0);
     if (d.top) {                       // a flat one leans over, so its back shows, and beats its wings
@@ -213,6 +274,8 @@ export class Creatures {
     const over = Math.max(-vx, vx - CONFIG.VW, 0), slack = isBoss(s) ? L * 0.4 : 0;
     fade *= clamp(1 - (over - slack) / 60, 0, 1);
     if (key === state.hook.fish) fade *= featSeen();
+    fade *= seen;
+    b.fade = fade = first ? fade : clamp(fade, b.fade - step * 8, b.fade + step * 8);
     u.uFade!.value = fade;
     mesh.visible = fade > 0.02;
   }
