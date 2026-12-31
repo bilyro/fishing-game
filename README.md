@@ -204,7 +204,8 @@ Everything worth changing lives near the top of `src/config.ts`:
 - **`BOSS_*`** — the giants: how often they come, how they fight and what they pay.
 - **`src/outfits.ts`** — pets, hats, coats and their prices, and the list of rods.
 - **`src/three/designs.ts`** — the 3D shape and paint of every creature.
-- **`src/three/man.ts`** and **`man-pose.ts`** — the fisherman's 3D model with his clothes, and how he moves.
+- **`src/three/man.ts`**, **`man-limbs.ts`** and **`man-pose.ts`** — the fisherman's 3D model with his clothes, his
+  jointed arms, hands and legs, and how he moves (`man-clay.ts` is what he is built with).
 - **`art/`** — the drawing of the pets, tackle and chest (see `art/README.md`).
 - **`src/palette.ts`** — sky and water colours by time of day, season, weather and spot.
 - **`UPGRADES` / `UPGRADE_COSTS`** — passive gear.

@@ -133,7 +133,7 @@ export class Poser {
       lean: a.lean, twist: a.twist, nod: a.nod - a.lean * 0.75, turn: a.turn - a.twist * 0.35, roll: a.roll, gazeX: 0, gazeY: clamp(a.nod * 0.6, -0.25, 0.25), shut: blink, effort: clamp(a.effort, 0, 1), wonder: clamp(a.wonder, 0, 1), mouth: clamp(a.mouth, 0, 1), shrug: a.shrug,
       breath: Math.sin(t * (1.7 + 3 * a.effort)),
       rodHand: { at: this.hand(), axis: [rod.dx, rod.dy, 0], up: [-rod.dy * 0.4, rod.dx, 0.45] },
-      reelHand: { at: [mix(reel.x + reel.r * c, a.fx) + arc, mix(reel.y + reel.r * s, a.fy), mix(reel.z, a.fz) + arc * 1.4], axis: [mix(0.15, 0.9), 0.1, mix(1, 0.5)], up: [mix(0.9, (a.fx + 8) / 40), mix(0.45, (a.fy - 65) / 40), 0] },
+      reelHand: { at: [mix(reel.x + reel.r * c, a.fx) + arc, mix(reel.y + reel.r * s, a.fy), mix(reel.z, a.fz) + arc * 1.4], axis: [mix(-0.15, 0.7), mix(-0.1, 0.1), mix(-1, -0.7)], up: [mix(0.9, (a.fx + 8) / 40), mix(0.45, (a.fy - 65) / 40), 0] },
       feet: [[17 + 5 * a.brace, 0, 0, 0.16 * a.brace + 0.35 * a.lift], [14 + 3 * a.brace, 0, 0, 0.08 * a.brace]]
     };
   }

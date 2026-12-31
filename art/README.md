@@ -3,7 +3,7 @@
 The fisherman's pets and his things are original pixel art, made in code: each
 is sculpted from simple shapes, then `kit.ts` photographs the sculpture and redraws
 it as pixel art. The creatures and the fisherman are 3D models in the game itself
-(`src/three/designs.ts`, `src/three/fish/` and `src/three/man.ts`); `photos.ts` and
+(`src/three/designs.ts`, `src/three/fish/` and `src/three/man*.ts`); `photos.ts` and
 `fisherman.ts` photograph those for the menus.
 
 ```bash

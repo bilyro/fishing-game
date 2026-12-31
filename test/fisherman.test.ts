@@ -1,7 +1,8 @@
 import "./browser";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Mesh } from "three";
+import { Mesh, SkinnedMesh, Vector3 } from "three";
+import type { Bone } from "three";
 import { COATS, HATS } from "../src/outfits";
 import { COAT_IDS, HAT_IDS, Man } from "../src/three/man";
 import { Poser, wish } from "../src/three/man-pose";
@@ -27,7 +28,7 @@ test("there is a model for every hat and coat, and each can be worn", () => {
   assert.deepEqual(HAT_IDS, HATS.map((h) => h.id)); assert.deepEqual(COAT_IDS, COATS.map((c) => c.id));
   let points = 0;
   for (let i = 0; i < 5; i++) { man.dress(HAT_IDS[i]!, COAT_IDS[i]!); points = 0; man.group.traverse((o) => { if (!(o instanceof Mesh)) return; const p = o.geometry.getAttribute("position"); points += p.count; for (const v of [...p.array, ...o.geometry.getAttribute("normal").array]) if (!Number.isFinite(v)) assert.fail("a broken number"); }); }
-  assert.ok(points < 80000, "too heavy: " + points);
+  assert.ok(points < 100000, "too heavy: " + points);
 });
 
 test("his hands stay on the rod and the reel, whatever happens", () => {
@@ -60,4 +61,29 @@ test("he cheers a catch, hangs his head at a loss, and then sits as before", () 
   const end = (e: Moment["end"], since: number) => wish({ ...QUIET, phase: "resolving", end: e, since }, 0), calm = wish({ ...QUIET, phase: "resolving" }, 0);
   assert.ok(end("won", 0.8).free > 0.9 && end("won", 0.8).fy > 90); assert.ok(end("lost", 1.6).nod < calm.nod - 0.2);
   for (const e of ["won", "lost", "odd"] as const) { const w = end(e, 4); for (const k of ["lean", "nod", "turn", "hy", "shrug"] as const) assert.ok(Math.abs(w[k] - calm[k]) < 0.02, e + " " + k); assert.ok(w.free < 0.02); }
+});
+
+test("his wrists stay nearly straight and his skins follow their bones without tearing", () => {
+  const scenes: Record<string, (s: number) => Partial<Moment>> = {
+    waiting: () => ({}), big: fight(1, 0.6), away: fight(0.8, 0.6, { run: 1 }), cast: (s) => s < 1.5 ? { phase: "aiming", power: s / 1.5 } : { phase: "casting", power: 1, cast: Math.min(1, (s - 1.5) / 0.7) },
+    won: (s) => ({ phase: "resolving", end: "won", since: s }), lost: (s) => ({ phase: "resolving", end: "lost", since: s })
+  };
+  const skins: SkinnedMesh[] = []; man.group.traverse((o) => { if (o instanceof SkinnedMesh) skins.push(o); });
+  assert.equal(skins.length, 5);
+  for (const m of skins) { const w = m.geometry.getAttribute("skinWeight"); for (let i = 0; i < w.count; i++) assert.ok(Math.abs(w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) - 1) < 1e-5, "shares that do not add up"); }
+  const a = new Vector3(), b = new Vector3(), up = new Vector3(), last = new Map<string, Vector3>();
+  for (const [name, at] of Object.entries(scenes)) {
+    last.clear();
+    play(4, at, (s) => {
+      man.group.updateMatrixWorld(true);
+      skins.filter((m) => m.skeleton.bones.length === 2 && m.skeleton.boneInverses[1]!.elements[13] === 0).forEach((m, k) => {
+        const [fore, hand] = m.skeleton.bones as [Bone, Bone], t = up.set(0, 1, 0).applyQuaternion(fore.quaternion).angleTo(b.set(0, 1, 0).applyQuaternion(hand.quaternion));
+        assert.ok(t < 0.95, `${name} at ${s.toFixed(2)}: ${k ? "rod" : "reel"} wrist bent ${t.toFixed(2)}`);
+        const now = new Vector3(0, 1, 0).applyQuaternion(hand.quaternion), was = last.get(m.uuid); if (was) assert.ok(was.angleTo(now) < 0.35, `${name} at ${s.toFixed(2)}: a hand spun round`); last.set(m.uuid, now);
+      });
+      if (Math.round(s * 60) % 30) return;
+      // No edge of a skin is pulled out long.
+      for (const m of skins) { const P = m.geometry.getAttribute("position"), I = m.geometry.index!; m.skeleton.update(); for (let i = 0; i < I.count; i += 33) { const p = I.getX(i), q = I.getX(i + 1), was = a.fromBufferAttribute(P, p).distanceTo(b.fromBufferAttribute(P, q)); m.getVertexPosition(p, a); m.getVertexPosition(q, b); assert.ok(a.distanceTo(b) < was * 1.6 + 0.6, `${name} at ${s.toFixed(2)}: a skin tore`); } }
+    });
+  }
 });
