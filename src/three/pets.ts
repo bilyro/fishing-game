@@ -8,7 +8,7 @@ import type { V3 } from "./fish/build";
 import { flip } from "./man-clay";
 import { bend, lay, undo } from "./man-limbs";
 import { sceneMaterial } from "./materials";
-import { PET_BUILDS, TAIL_JOINTS, petEye, petGlint, petLid } from "./pet-build";
+import { PET_BUILDS, TAIL_JOINTS, nape, pelt, petEye, petGlint, petLid } from "./pet-build";
 import type { Build } from "./pet-build";
 import { PetMood, hop } from "./pet-pose";
 import type { PetMoment, PetWish } from "./pet-pose";
@@ -27,7 +27,7 @@ export class Pet {
   private b: Build;
   private whole = new Group();
   private hips = new Bone(); private chest = new Bone(); private neck = new Bone();
-  private head = new Group(); private jaw: Mesh; private tongue: Mesh | null = null;
+  private head = new Bone(); private face = new Group(); private jaw: Mesh; private tongue: Mesh | null = null;
   private ears: Group[] = []; private wings: Group[] = []; private eyes: { all: Group; ball: Mesh; up: Mesh; low: Mesh; glint: Mesh }[] = [];
   private legs: { upper: Bone; lower: Bone; paw: Bone; s: number }[] = [];
   private tail: Bone[] = [];
@@ -35,19 +35,19 @@ export class Pet {
   private skin = sceneMaterial({ smooth: true });       // pieces that bend need one of their own
 
   constructor(readonly id: string) {
-    const b = this.b = PET_BUILDS[id]!, { whole, hips, chest, neck, head } = this, from = (p: V3): Matrix4 => new Matrix4().makeTranslation(-p[0], -p[1], -p[2]);
-    this.group.add(whole); whole.add(hips); hips.add(chest); chest.position.set(...b.spine); chest.add(neck); neck.position.copy(V(b.neck).sub(V(b.spine))); neck.add(head); head.position.set(...b.skull); head.scale.setScalar(b.big);
-    this.bent(b.body(), [hips, chest, neck], [NONE.clone(), from(b.spine), from(b.neck)]);
-    head.add(this.piece(b.head())); this.jaw = this.piece(b.jaw()); this.jaw.position.set(...b.jawAt); head.add(this.jaw); if (b.tongue) { this.tongue = this.piece(b.tongue()); this.jaw.add(this.tongue); }
+    const b = this.b = PET_BUILDS[id]!, { whole, hips, chest, neck, head, face } = this, from = (p: V3): Matrix4 => new Matrix4().makeTranslation(-p[0], -p[1], -p[2]);
+    this.group.add(whole); whole.add(hips); hips.add(chest); chest.position.set(...b.spine); chest.add(neck); neck.position.copy(V(b.neck).sub(V(b.spine))); neck.add(head); head.position.set(...b.skull); head.add(face); face.scale.setScalar(b.big);
+    this.bent(pelt(b), [hips, chest, neck, head], [NONE.clone(), from(b.spine), from(b.neck), from(nape(b))]);
+    if (b.head) face.add(this.piece(b.head())); this.jaw = this.piece(b.jaw()); this.jaw.position.set(...b.jawAt); face.add(this.jaw); if (b.tongue) { this.tongue = this.piece(b.tongue()); this.jaw.add(this.tongue); }
     const pair = (at: V3, on: Group | Bone, g: BufferGeometry): Group[] => [1, -1].map((s) => { const o = new Group(); o.position.set(at[0], at[1], at[2] * s); o.add(this.piece(s > 0 ? g : flip(g))); on.add(o); return o; });
-    if (b.earAt) this.ears = pair(b.earAt, head, b.ear!());
+    if (b.earAt) this.ears = pair(b.earAt, face, b.ear!());
     if (b.wingAt) this.wings = pair([b.wingAt[0] - b.spine[0], b.wingAt[1] - b.spine[1], b.wingAt[2]], chest, b.wing!());
     if (b.stand) pair(b.stand, whole, b.foot!()).forEach((f, i) => { f.rotation.y = (i ? 1 : -1) * 0.22; });
     const e = b.eye, ball = petEye(e.iris, e.rim, e.slit), lid = petLid(e.lid), glint = petGlint();
     if (id === "dog") for (const o of this.ears) o.scale.setScalar(0.88);
     for (const s of [1, -1]) {
       const g = new Group(), up = this.piece(lid), low = this.piece(lid), eye = this.piece(ball), shine = this.piece(glint); g.position.set(e.at[0], e.at[1], e.at[2] * s); g.rotation.y = -e.out * s; g.scale.setScalar(e.r); low.scale.y = -1;
-      g.add(eye, up, low, shine); head.add(g); this.eyes.push({ all: g, ball: eye, up, low, glint: shine });
+      g.add(eye, up, low, shine); face.add(g); this.eyes.push({ all: g, ball: eye, up, low, glint: shine });
     }
     if (b.limb) {
       const [a, m, z] = b.limb, right = b.leg!(), stood = [undo(a, m, SIDE), undo(m, z, SIDE)];
@@ -78,8 +78,8 @@ export class Pet {
     chest.rotation.set(0, w.twist, w.lean - (bird ? 0 : 1.12 * lie), "YZX"); chest.scale.set(1 + 0.012 * breath, 1 + 0.006 * breath, 1 + 0.020 * breath);
     neck.rotation.z = w.neck - (bird ? 0 : 0.25 * lie);
     // Its head keeps its own line, however its back and neck lean.
-    const turn = Math.max(-1.75, Math.min(1.2, w.turn - yaw)); neck.rotation.y = turn * 0.35;
-    head.rotation.set(w.roll, turn * 0.65, w.nod - chest.rotation.z - neck.rotation.z * 0.9, "YZX");
+    const turn = Math.max(-1.75, Math.min(1.2, w.turn - yaw)); neck.rotation.y = turn * 0.42;
+    head.rotation.set(w.roll, turn * 0.58, w.nod - chest.rotation.z - neck.rotation.z * 0.9, "YZX");
     this.jaw.rotation.z = -0.62 * clamp01(w.mouth) * (id === "dog" ? 0.8 + 0.12 * Math.sin(time * 19) : 1);
     if (this.tongue) { const k = clamp01(w.mouth * 1.4); this.tongue.scale.set(0.45 + 0.55 * k, 0.3 + 0.7 * k, 1); this.tongue.visible = k > 0.05; }
     const shut = clamp01(w.shut), open = 1 - shut;

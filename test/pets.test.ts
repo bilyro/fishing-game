@@ -9,6 +9,7 @@ import { state } from "../src/state";
 import { loadSave } from "../src/storage";
 import { PetMood, hop, petWish, type PetMoment } from "../src/three/pet-pose";
 import { Pet } from "../src/three/pets";
+import { PET_BUILDS, nape, pelt } from "../src/three/pet-build";
 import { PHOTOS } from "../src/three/photo-data";
 import type { Banner } from "../src/types";
 
@@ -93,4 +94,21 @@ test("each pet stays on the boards in every pose, and turns its head to the wate
   }
   const up = petWish({ ...moment("cat", "alert", 1), look: { x: 100, y: 200 } }), down = petWish({ ...moment("cat", "alert", 1), look: { x: 100, y: -200 } });
   assert.ok(up.nod > down.nod + 0.5);
+});
+
+test("a pet's head and body are one skin, and its tail stays put when it turns its head", () => {
+  for (const kind of KINDS) {
+    const b = PET_BUILDS[kind]!, g = pelt(b), P = g.getAttribute("position"), I = g.getAttribute("skinIndex"), W = g.getAttribute("skinWeight"), J = nape(b);
+    let shared = 0, face = 0;
+    for (let i = 0; i < P.count; i++) {
+      const of = [0, 0, 0, 0]; let sum = 0;
+      for (let k = 0; k < 4; k++) { const w = W.getComponent(i, k); assert.ok(w >= -1e-6, kind); of[I.getComponent(i, k)]! += w; sum += w; }
+      assert.ok(Math.abs(sum - 1) < 1e-4, kind + " has a spot no bone holds");
+      if (of[3]! > 0.1 && of[3]! < 0.9) shared++;
+      if (of[3]! > 0.99) face++;
+      if (P.getX(i) < b.neck[0] - 10) assert.ok(of[2]! + of[3]! < 0.01, kind + "'s back end follows its neck");
+      if (P.getX(i) > J[0] + 5 * b.big && P.getY(i) > J[1] + b.big) assert.ok(of[3]! > 0.98, kind + "'s face bends");
+    }
+    assert.ok(shared > 300 && face > 1000, `${kind}: ${shared} spots bend at the neck, ${face} are its face`);
+  }
 });
