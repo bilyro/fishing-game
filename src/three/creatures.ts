@@ -53,6 +53,7 @@ interface Slip { at: number; off: number; vel: number; }
 const slip = (): Slip => ({ at: 0, off: 0, vel: 0 });
 const CLOSE = 16;
 const CLOSE_CATCH = 7;                 // a landed one swings in slower
+const CLOSE_SIZE = 9;                  // and one that swells does it gently
 function glide(s: Slip, to: number, most: number, dt: number, fresh: boolean, rate = CLOSE): number {
   if (fresh) { s.at = to; s.off = s.vel = 0; return to; }
   if (dt > 0) {
@@ -207,7 +208,7 @@ export class Creatures {
     const b = this.take(key), s = f.species, t = state.time;
     b.seen = true;
     const step = held() ? 0 : dt, puff = shown ? f.puff || 0 : 0, first = b.fresh, body = creatureLength(s, f.sizeT ?? 0.5);
-    const L = Math.max(0, glide(b.size, body * grow * puffScale(s, puff), body * 0.05, step, first)), far = Math.max(12, body * 0.1), was = b.x.at, rate = key === state.banner ? CLOSE_CATCH : CLOSE;
+    const L = Math.max(0, glide(b.size, body * grow * puffScale(s, puff), body * 0.05, step, first, CLOSE_SIZE)), far = Math.max(12, body * 0.1), was = b.x.at, rate = key === state.banner ? CLOSE_CATCH : CLOSE;
     const x = glide(b.x, toWorldX(vx), far, step, first, rate), y = glide(b.y, toWorldY(vy), far, step, first, rate);
 
     let z = 0;
