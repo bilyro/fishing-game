@@ -29,7 +29,7 @@ export function bend(s: Vector3, e: Vector3, one: number, two: number, pole: Vec
 }
 const vec = (v: V3): Vector3 => new Vector3(...v), arr = (v: Vector3): V3 => [v.x, v.y, v.z];
 /** Where a bone stood when its skin was modelled, undone. */
-const undo = (from: V3, to: V3, side: V3): Matrix4 => { const o = new Object3D(); lay(o, vec(from), vec(to), vec(side)); o.updateMatrix(); return o.matrix.clone().invert(); };
+export const undo = (from: V3, to: V3, side: V3): Matrix4 => { const o = new Object3D(); lay(o, vec(from), vec(to), vec(side)); o.updateMatrix(); return o.matrix.clone().invert(); };
 
 /** Slow lumps, for the shape of cloth: quicker than `rough`. */
 const soft = grit;

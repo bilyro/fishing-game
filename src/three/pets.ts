@@ -1,33 +1,134 @@
-import { CylinderGeometry, Group, Mesh, MeshBasicMaterial } from "three";
-import { petFrame, petLift, petPose } from "../pets";
+import { Bone, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, Skeleton, SkinnedMesh, Vector3 } from "three";
+import type { BufferGeometry } from "three";
+import { CONFIG } from "../config";
+import { petPose } from "../pets";
 import { isNight, state } from "../state";
 import { DECK_Y } from "./dock";
-import { toWorldX } from "./projection";
-import { Sprite } from "./sprites";
+import type { V3 } from "./fish/build";
+import { flip } from "./man-clay";
+import { bend, lay, undo } from "./man-limbs";
+import { sceneMaterial } from "./materials";
+import { PET_BUILDS, TAIL_JOINTS, petEye, petGlint, petLid } from "./pet-build";
+import type { Build } from "./pet-build";
+import { PetMood, hop } from "./pet-pose";
+import type { PetMoment, PetWish } from "./pet-pose";
+import { toWorldX, toWorldY } from "./projection";
 
 /* ------------------------------- THE PET ---------------------------------
-   Whoever is out sits on the boards behind the fisherman.                  */
+   Whoever is out sits on the boards behind the fisherman: a solid little
+   animal of pet-build.ts, moved by its joints.                             */
 
-const PET_X = toWorldX(155), PET_Z = 6;        // between the red tackle box and his seat
+const YAW = -0.55, PET_X = toWorldX(155), PET_Z = 6;        // between the red tackle box and his seat
+const V = (v: V3): Vector3 => new Vector3(...v), SIDE: V3 = [0, 0, 1], POLE = new Vector3(), NONE = new Matrix4();
+const HEIGHT: Record<string, number> = { cat: 8, dog: 7, duck: 6, penguin: 3.5 };       // of a hop
+
+export class Pet {
+  readonly group = new Group();
+  private b: Build;
+  private whole = new Group();
+  private hips = new Bone(); private chest = new Bone(); private neck = new Bone();
+  private head = new Group(); private jaw: Mesh; private tongue: Mesh | null = null;
+  private ears: Group[] = []; private wings: Group[] = []; private eyes: { all: Group; ball: Mesh; up: Mesh; low: Mesh; glint: Mesh }[] = [];
+  private legs: { upper: Bone; lower: Bone; paw: Bone; s: number }[] = [];
+  private tail: Bone[] = [];
+  private mat = sceneMaterial({ smooth: true });
+  private skin = sceneMaterial({ smooth: true });       // pieces that bend need one of their own
+
+  constructor(readonly id: string) {
+    const b = this.b = PET_BUILDS[id]!, { whole, hips, chest, neck, head } = this, from = (p: V3): Matrix4 => new Matrix4().makeTranslation(-p[0], -p[1], -p[2]);
+    this.group.add(whole); whole.add(hips); hips.add(chest); chest.position.set(...b.spine); chest.add(neck); neck.position.copy(V(b.neck).sub(V(b.spine))); neck.add(head); head.position.set(...b.skull); head.scale.setScalar(b.big);
+    this.bent(b.body(), [hips, chest, neck], [NONE.clone(), from(b.spine), from(b.neck)]);
+    head.add(this.piece(b.head())); this.jaw = this.piece(b.jaw()); this.jaw.position.set(...b.jawAt); head.add(this.jaw); if (b.tongue) { this.tongue = this.piece(b.tongue()); this.jaw.add(this.tongue); }
+    const pair = (at: V3, on: Group | Bone, g: BufferGeometry): Group[] => [1, -1].map((s) => { const o = new Group(); o.position.set(at[0], at[1], at[2] * s); o.add(this.piece(s > 0 ? g : flip(g))); on.add(o); return o; });
+    if (b.earAt) this.ears = pair(b.earAt, head, b.ear!());
+    if (b.wingAt) this.wings = pair([b.wingAt[0] - b.spine[0], b.wingAt[1] - b.spine[1], b.wingAt[2]], chest, b.wing!());
+    if (b.stand) pair(b.stand, whole, b.foot!()).forEach((f, i) => { f.rotation.y = (i ? 1 : -1) * 0.22; });
+    const e = b.eye, ball = petEye(e.iris, e.rim, e.slit), lid = petLid(e.lid), glint = petGlint();
+    if (id === "dog") for (const o of this.ears) o.scale.setScalar(0.88);
+    for (const s of [1, -1]) {
+      const g = new Group(), up = this.piece(lid), low = this.piece(lid), eye = this.piece(ball), shine = this.piece(glint); g.position.set(e.at[0], e.at[1], e.at[2] * s); g.rotation.y = -e.out * s; g.scale.setScalar(e.r); low.scale.y = -1;
+      g.add(eye, up, low, shine); head.add(g); this.eyes.push({ all: g, ball: eye, up, low, glint: shine });
+    }
+    if (b.limb) {
+      const [a, m, z] = b.limb, right = b.leg!(), stood = [undo(a, m, SIDE), undo(m, z, SIDE)];
+      for (const s of [1, -1]) {
+        const upper = new Bone(), lower = new Bone(), paw = new Bone(); whole.add(upper, lower, paw); this.legs.push({ upper, lower, paw, s });
+        const back = s > 0 ? stood : [[a, m], [m, z]].map(([p, q]) => undo([p![0], p![1], -p![2]], [q![0], q![1], -q![2]], SIDE));
+        this.bent(s > 0 ? right : flip(right), [upper, lower, paw], [...back, from([z[0], z[1], z[2] * s])]);
+      }
+    }
+    if (b.tailAt) {
+      const part = b.tailLong! / TAIL_JOINTS; let on: Bone = hips;
+      for (let i = 0; i < TAIL_JOINTS; i++) { const j = new Bone(); on.add(j); j.position.set(...(i ? [-part, 0, 0] as V3 : b.tailAt)); this.tail.push(j); on = j; }
+      this.bent(b.tail!(), this.tail, this.tail.map((_, i) => new Matrix4().makeTranslation(i * part, 0, 0)));
+    }
+  }
+  private piece(g: BufferGeometry): Mesh { const m = new Mesh(g, this.mat); m.frustumCulled = false; return m; }
+  private bent(g: BufferGeometry, bones: Bone[], stood: Matrix4[]): void { const m = new SkinnedMesh(g, this.skin); m.frustumCulled = false; this.whole.add(m); m.bind(new Skeleton(bones, stood), new Matrix4()); }
+
+  /** Takes up a pose, `yaw` round from the length of the dock. */
+  pose(w: PetWish, time: number, beat: number, hops: number, yaw: number): void {
+    const { b, whole, hips, chest, neck, head, id } = this, bird = !b.limb, { up, squash } = hop(hops), joy = Math.max(0, w.joy), pant = id === "dog" ? clamp01(w.mouth) : 0;
+    const breath = Math.sin(time * (w.lie > 0.5 ? 1.5 : 2.3)) * (0.7 + 0.5 * w.lie) + 0.7 * pant * Math.sin(time * 19);
+    const q = squash * joy * 0.13; whole.position.y = up * joy * HEIGHT[id]!; whole.scale.set(1 + q * 0.6, 1 - q, 1 + q * 0.6); whole.rotation.set(w.sway, 0, 0);
+    this.group.rotation.y = yaw;
+    // Down for the night: a bird sinks onto its feet, the others stretch out along the boards.
+    const lie = clamp01(w.lie), drop = id === "duck" ? 6.6 * lie : id === "penguin" ? 1.6 * lie : 0;
+    hips.position.y = -drop;
+    chest.rotation.set(0, w.twist, w.lean - (bird ? 0 : 1.12 * lie), "YZX"); chest.scale.set(1 + 0.012 * breath, 1 + 0.006 * breath, 1 + 0.020 * breath);
+    neck.rotation.z = w.neck - (bird ? 0 : 0.25 * lie);
+    // Its head keeps its own line, however its back and neck lean.
+    const turn = Math.max(-1.75, Math.min(1.2, w.turn - yaw)); neck.rotation.y = turn * 0.35;
+    head.rotation.set(w.roll, turn * 0.65, w.nod - chest.rotation.z - neck.rotation.z * 0.9, "YZX");
+    this.jaw.rotation.z = -0.62 * clamp01(w.mouth) * (id === "dog" ? 0.8 + 0.12 * Math.sin(time * 19) : 1);
+    if (this.tongue) { const k = clamp01(w.mouth * 1.4); this.tongue.scale.set(0.45 + 0.55 * k, 0.3 + 0.7 * k, 1); this.tongue.visible = k > 0.05; }
+    const shut = clamp01(w.shut), open = 1 - shut;
+    for (const e of this.eyes) { e.up.rotation.z = (0.78 + 0.30 * w.wide) * open - 0.18 * shut; e.low.rotation.z = -(0.80 + 0.1 * w.wide) * open - 0.22 * shut; e.ball.rotation.z = 0.12 * w.nod; e.glint.visible = shut < 0.6; e.all.scale.x = b.eye.r * (1 - 0.30 * shut); }
+    this.ears.forEach((o, i) => { const s = i ? -1 : 1, back = Math.max(0, -w.ears); o.rotation.set(s * (0.16 + 0.55 * back - 0.10 * Math.max(0, w.ears)), s * (id === "dog" ? 0.35 : -0.30 + 0.4 * back), (id === "dog" ? 0.05 : -0.05) + 0.75 * back - 0.10 * w.ears + (joy > 0.1 ? 0.28 * joy * (up - 0.4) : 0), "YXZ"); });
+    this.wings.forEach((o, i) => { const s = i ? -1 : 1, a = Math.max(0, w.wing); o.rotation.set(-s * (id === "duck" ? 1.35 * a : 0.17 + 1.4 * a), s * (id === "duck" ? 0.75 : 0) * Math.min(1, a * 1.5), id === "duck" ? -0.25 * a : 0.06 - 0.10 * a, "YXZ"); });
+    // Tail: laid round its feet, or up and wagging, each joint a little behind the last.
+    this.tail.forEach((j, i) => {
+      const lift = clamp01(w.tail), cat = id === "cat", wag = w.wag * Math.sin(beat - i * (cat ? 0.75 : 0.35)) * (cat ? 0.05 + 0.055 * i : i ? 0.10 : 0.42), round = (cat ? [0.90, 0.95, 0.70, 0.50, 0.25, 0.10][i]! : [0.25, 0.30, 0.25, 0.15, 0.05, -0.05][i]!) * w.curl;
+      j.rotation.set(0, round * (1 - lift) + wag, i ? -0.10 * lift + (cat ? 0.22 : -0.13) * lift * Math.sin(i * 1.1) - (cat && i > 3 ? 0.10 * (0.5 + 0.5 * Math.sin(beat * 0.7)) * (1 - lift) : 0) - (cat ? 0 : 0.10 * (1 - lift)) : -1.25 * lift + 0.10 * (1 - lift), "YZX");
+    });
+    if (!b.limb) return;
+    // Front legs, from its shoulders to where its paws are.
+    hips.updateMatrix(); chest.updateMatrix();
+    const [a, m, z] = b.limb, one = V(a).distanceTo(V(m)), two = V(m).distanceTo(V(z));
+    for (const l of this.legs) {
+      const s = l.s, from = new Vector3(a[0] - b.spine[0], a[1] - b.spine[1], a[2] * s).applyMatrix4(chest.matrix).applyMatrix4(hips.matrix), lift = s > 0 ? clamp01(w.paw) : 0, lick = Math.sin(time * 7.5) * 0.9;
+      const foot = new Vector3(z[0] + 13.5 * lie, z[1], z[2] * s * (1 + 0.25 * lie)).lerp(new Vector3(9.6, 22.2 + lick, 1.6 + 0.6 * lick), lift).addScaledVector(new Vector3(-1.6, 1.8, 0), up * joy);
+      POLE.set(-1, 0.12 - 1.4 * lift + 0.7 * lie, 0.25 * lift + 0.9 * s * lie); const mid = bend(from, foot, one, two, POLE);
+      lay(l.upper, from, mid, V(SIDE)); lay(l.lower, mid, foot, V(SIDE));
+      // The paw stays flat on the boards, unless it is lifted.
+      l.paw.position.copy(foot); l.paw.rotation.set(0, 0, 1.75 * lift - 0.35 * up * joy);
+    }
+  }
+}
+const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
 export class PetSprite {
   readonly group = new Group();
-  private pet = new Sprite(true);
+  private pets = new Map<string, Pet>();
+  private moods = new Map<string, PetMood>();
   private shadow: Mesh;
 
   constructor() {
-    // A flat picture throws no proper shadow, so an unseen body does it, as for him.
-    this.shadow = new Mesh(new CylinderGeometry(7, 11, 28, 8), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
-    this.shadow.castShadow = true;
-    this.shadow.position.set(PET_X, DECK_Y + 14, 0);
-    this.group.add(this.shadow, this.pet.mesh);
+    // An unseen plain body throws its shadow, as for him.
+    this.shadow = new Mesh(new CylinderGeometry(5, 9, 28, 8), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+    this.shadow.castShadow = true; this.shadow.position.set(PET_X, DECK_Y + 14, 0); this.group.add(this.shadow);
   }
 
   update(): void {
     const id = state.pets.out;
     this.group.visible = !!id;
     if (!id) return;
-    const pose = petPose({ phase: state.phase, prevPhase: state.prevPhase, banner: state.banner, night: isNight() });
-    this.pet.place("pet_" + id, petFrame(pose, state.time), PET_X, DECK_Y + petLift(pose, state.time), PET_Z, 1, 1, 0);
+    let pet = this.pets.get(id);
+    if (!pet) { this.pets.set(id, pet = new Pet(id)); this.moods.set(id, new PetMood()); pet.group.position.set(PET_X, DECK_Y, PET_Z); this.group.add(pet.group); }
+    for (const p of this.pets.values()) p.group.visible = p === pet;
+    const phase = state.phase === "paused" ? state.prevPhase : state.phase, h = state.hook, mood = this.moods.get(id)!;
+    const m: PetMoment = { kind: id, pose: petPose({ phase: state.phase, prevPhase: state.prevPhase, banner: state.banner, night: isNight() }), time: state.time, busy: phase === "casting" || phase === "sinking" || (phase === "waiting" && h.jigT > 0),
+      look: phase === "ready" || phase === "shop" || phase === "over" ? { x: 300, y: -10 } : { x: toWorldX(h.x) - PET_X, y: toWorldY(Math.min(h.y, CONFIG.VH)) - DECK_Y - 25 } };
+    pet.pose(mood.update(m), state.time, mood.beat, mood.hops, YAW);
   }
 }

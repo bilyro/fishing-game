@@ -2,19 +2,26 @@ import "./browser";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PET_PICTURES, PETS } from "../src/outfits";
-import { buyPet, callPet, PET_FRAMES, petFrame, petLift, petPose, type PetScene } from "../src/pets";
+import { Skeleton, SkinnedMesh, Vector3 } from "three";
+import { buyPet, callPet, petPose, type PetPose, type PetScene } from "../src/pets";
 import { SPECIES } from "../src/config";
 import { state } from "../src/state";
 import { loadSave } from "../src/storage";
-import { ART } from "../src/three/art-data";
+import { PetMood, hop, petWish, type PetMoment } from "../src/three/pet-pose";
+import { Pet } from "../src/three/pets";
+import { PHOTOS } from "../src/three/photo-data";
 import type { Banner } from "../src/types";
 
-const frames = Object.values(PET_FRAMES).flat();
+const KINDS = PETS.map((p) => p.id), POSES: PetPose[] = ["idle", "tilt", "alert", "happy", "sad", "sleep"];
+const moment = (kind: string, pose: PetPose, time: number, busy = false): PetMoment => ({ kind, pose, time, busy, look: { x: 300, y: -60 } });
 
-test("every pet has a picture with all its frames", () => {
+test("every pet has its photographs for the shop, eyes open and shut", () => {
   assert.deepEqual(PET_PICTURES, PETS.map((p) => "pet_" + p.id));
-  for (const id of PET_PICTURES) assert.equal(ART[id]!.n, frames.length, id);
-  assert.deepEqual([...frames].sort((a, b) => a - b), frames.map((_, i) => i));
+  for (const id of PET_PICTURES) {
+    const p = PHOTOS[id]!; assert.equal(p.n, 2, id);
+    assert.ok(p.h / p.ppl > 28 && p.h / p.ppl < 50, id + " is " + p.h / p.ppl + " tall");
+    assert.ok(Math.abs(p.y - p.h / p.ppl / 2) < 2, id + " does not stand on the boards");
+  }
 });
 
 test("buying, too poor, calling and sending home are all saved", async () => {
@@ -48,12 +55,42 @@ test("the pet sits to suit what is happening", () => {
   assert.equal(at({ night: true }), "idle");
 });
 
-test("frames stay inside their pose, and only a happy pet hops", () => {
-  for (const pose of ["idle", "tilt", "alert", "happy", "sad", "sleep"] as const) {
-    const allowed: number[] = [...PET_FRAMES[pose], ...(pose === "idle" ? [...PET_FRAMES.blink, ...PET_FRAMES.habit] : [])];
-    for (let t = 0; t < 30; t += 0.07) {
-      assert.ok(allowed.includes(petFrame(pose, t)), pose);
-      if (pose !== "happy") assert.equal(petLift(pose, t), 0);
+test("a pet goes from one mood to the next without a jump, and only hops for joy", () => {
+  for (const kind of KINDS) {
+    const mood = new PetMood(); let last = { ...mood.update(moment(kind, "idle", 0)) };
+    for (let i = 1; i < 60 * 48; i++) {
+      const t = i / 60, pose = POSES[Math.floor(t / 4) % POSES.length]!, now = mood.update(moment(kind, pose, t, t % 9 < 3));
+      for (const k of Object.keys(now) as (keyof typeof now)[]) {
+        assert.ok(Number.isFinite(now[k]), k);
+        // Lids and wings may be quick; nothing may cross half its range in a sixtieth of a second.
+        assert.ok(Math.abs(now[k] - last[k]) < 0.36, `${kind} ${pose}: ${k} jumps from ${last[k]} to ${now[k]}`);
+      }
+      if (pose !== "happy" && t % 4 > 1.5) assert.ok(now.joy < 0.02, pose + " hops");
+      last = { ...now };
     }
   }
+  for (const pose of POSES) for (const kind of KINDS) assert.equal(petWish(moment(kind, pose, 3)).joy, pose === "happy" ? 1 : 0);
+  for (let u = 0; u < 3; u += 0.01) { const a = hop(u), b = hop(u + 0.01); assert.ok(a.up >= 0 && a.up <= 1); assert.ok(Math.abs(a.up - b.up) < 0.08); }
+});
+
+/** The lowest spot of a pet's bending skin. */
+function lowest(pet: Pet): number {
+  let low = Infinity; const v = new Vector3(); pet.group.updateMatrixWorld(true);
+  pet.group.traverse((o) => { if (!(o instanceof SkinnedMesh)) return; (o.skeleton as Skeleton).update(); const n = o.geometry.getAttribute("position").count; for (let i = 0; i < n; i += 7) { o.getVertexPosition(i, v); low = Math.min(low, v.applyMatrix4(o.matrixWorld).y); } });
+  return low;
+}
+
+test("each pet stays on the boards in every pose, and turns its head to the water", () => {
+  for (const kind of KINDS) {
+    const pet = new Pet(kind);
+    for (const pose of POSES) for (const time of [1, 5.7, 13]) {
+      const w = petWish(moment(kind, pose, time)); pet.pose({ ...w, joy: 0 }, time, time, 0, -0.55);
+      const y = lowest(pet), sits = kind === "cat" || kind === "dog";
+      if (sits) assert.ok(y > -3.2 && y < 1.2, `${kind} ${pose}: lowest at ${y}`); else assert.ok(y > -2.6, `${kind} ${pose}: lowest at ${y}`);
+      pet.group.traverse((o) => { for (const e of o.matrixWorld.elements) if (!Number.isFinite(e)) assert.fail(kind + " " + pose + " has a broken joint"); });
+    }
+    pet.pose({ ...petWish(moment(kind, "happy", 1)), joy: 1 }, 1, 1, 0.54, -0.55); assert.ok(lowest(pet) > 2 || !KINDS.slice(0, 2).includes(kind), kind + " does not leave the boards");
+  }
+  const up = petWish({ ...moment("cat", "alert", 1), look: { x: 100, y: 200 } }), down = petWish({ ...moment("cat", "alert", 1), look: { x: 100, y: -200 } });
+  assert.ok(up.nod > down.nod + 0.5);
 });

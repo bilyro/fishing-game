@@ -206,7 +206,7 @@ Everything worth changing lives near the top of `src/config.ts`:
 - **`src/three/designs.ts`** — the 3D shape and paint of every creature.
 - **`src/three/man.ts`**, **`man-limbs.ts`** and **`man-pose.ts`** — the fisherman's 3D model with his clothes, his
   jointed arms, hands and legs, and how he moves (`man-clay.ts` is what he is built with).
-- **`art/`** — the drawing of the pets, tackle and chest (see `art/README.md`).
+- **`art/`** — the drawing of the tackle and chest, and the photographing of the models (see `art/README.md`).
 - **`src/palette.ts`** — sky and water colours by time of day, season, weather and spot.
 - **`UPGRADES` / `UPGRADE_COSTS`** — passive gear.
 - **`SKILLS` / `SKILL_COSTS`**, plus `CHUM_RADIUS`, `GRIP_SECONDS`, `HAUL_PROGRESS` — active skills.
@@ -231,7 +231,8 @@ The page has two canvases, one on top of the other:
   water, lakebed, dock and tackle as low-poly meshes and the creatures as painted
   models that bend as they swim (`designs.ts`, `model.ts`, `swim.ts`), a jointed
   fisherman who pulls and winds with every fish (`man.ts`, `man-pose.ts`), and
-  stands his pixel-art pets and things round him (`sprites.ts`). Menus show photos of the models.
+  stands his pixel-art things round him (`sprites.ts`). His pets are 3D too: `pet-build.ts` models them, `pet-pose.ts`
+  decides what they do and `pets.ts` moves their joints. Menus show photos of the models.
 - **The overlay** (`#game`) is Canvas 2D: HUD, menus, markers, the fishing line
   and all input.
 

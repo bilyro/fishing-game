@@ -27,7 +27,7 @@ export const MAN_PICTURES: readonly string[] = [...COATS.map((c) => "man_" + c.i
 export const RODS: readonly string[] = ["classic", "predator", "gilded", "abyssal", "crimson", "leviathan", "frost", "harbor", "coral", "starlight", "aurora"];
 export const TACKLE_PICTURES: readonly string[] = [...RODS.flatMap((r) => ["rod_" + r, "reel_" + r]), "worm", "fly", "shrimp", "spinner"];
 
-/** Animals to keep on the dock, only for looks. art/pets.ts draws each as "pet_<id>". */
+/** Animals to keep on the dock, only for looks. three/pet-build.ts models each, and art/pets.ts photographs it as "pet_<id>". */
 export const PETS: readonly Outfit[] = [
   { id: "cat", name: "Ginger Cat", cost: 500 },
   { id: "dog", name: "Brown Dog", cost: 500 },

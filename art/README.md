@@ -20,7 +20,7 @@ playing never do.
   for the trophy board. `puffer_big` is the pufferfish blown up.
 - `fisherman.ts` photographs him for the wardrobe: `man_<coat>` is him bareheaded and
   `hat_<hat>` a hat as it sits on him, so one laid over the other shows any outfit.
-- `pets.ts` is the animals on the dock, at the fisherman's pixel size. Their frames are in the order of `PET_FRAMES`, `src/pets.ts`.
+- `pets.ts` photographs the pets' 3D models (`src/three/pet-build.ts`) for the shop, with their eyes open and shut.
 - `tackle.ts` is the four baits (`picture` in `BAITS`, `src/config.ts`), and a rod and reel for every entry of `RODS` in
   `src/outfits.ts`. The rod is drawn straight; the game bends it.
 - `chest.ts` is the treasure chest, shut and open.

@@ -5,7 +5,7 @@ import { shared } from "../src/three/materials";
 /* Photographs the creatures' 3D models (src/three/designs.ts) for the menus, and
    frames the four giants for the trophy board. */
 
-export interface Photo { id: string; w: number; h: number; n: 1; ppl: number; x: number; y: number; webp: string; }
+export interface Photo { id: string; w: number; h: number; n: number; ppl: number; x: number; y: number; webp: string; }
 
 const LONG = 560, ROUND = 400;              // pixels to a body length: a fish, and something about as tall as long
 const FINER = 4, ROOM = 1.7;                // drawn at four times the size, on a square this many lengths wide
@@ -28,8 +28,8 @@ function shoot(id: string, ppl: number): HTMLCanvasElement {
   return c;
 }
 
-/** Cuts away the empty border. */
-export function trim(id: string, c: HTMLCanvasElement, ppl: number): { c: HTMLCanvasElement; photo: Photo } {
+/** Cuts away the empty border, and says where the rest began. */
+export function trim(id: string, c: HTMLCanvasElement, ppl: number): { c: HTMLCanvasElement; photo: Photo; left: number; top: number } {
   const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
   let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
   for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]! > 8) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
@@ -38,7 +38,7 @@ export function trim(id: string, c: HTMLCanvasElement, ppl: number): { c: HTMLCa
   const w = x1 - x0 + 3, h = y1 - y0 + 3, o = document.createElement("canvas"); o.width = w; o.height = h;
   o.getContext("2d")!.drawImage(c, 1 - x0, 1 - y0);
   const r = (v: number): number => +v.toFixed(4);
-  return { c: o, photo: { id, w, h, n: 1, ppl, x: r(((x0 + x1 + 1) / 2 - c.width / 2) / ppl), y: r(-((y0 + y1 + 1) / 2 - c.height / 2) / ppl), webp: o.toDataURL("image/webp", 0.86).split(",")[1]! } };
+  return { c: o, left: x0 - 1, top: y0 - 1, photo: { id, w, h, n: 1, ppl, x: r(((x0 + x1 + 1) / 2 - c.width / 2) / ppl), y: r(-((y0 + y1 + 1) / 2 - c.height / 2) / ppl), webp: o.toDataURL("image/webp", 0.86).split(",")[1]! } };
 }
 
 const isRound = (id: string): boolean => !DESIGNS[id]!.body.length || !!DESIGNS[id]!.top || id === "puffer_big";

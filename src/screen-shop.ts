@@ -1,4 +1,5 @@
 import { ART } from "./three/art-data";
+import { PHOTOS } from "./three/photo-data";
 import { frameAt } from "./three/sprites";
 import { ctx, roundRect } from "./render-scene";
 import { C, cover, button, box, card, icon, label, row, pill, word, sign, goButton, tappable, creature, picture, angler, anglerPart } from "./ui";
@@ -8,7 +9,7 @@ import { state, setPhase, isLocationUnlocked } from "./state";
 import { ASK_FROM, lvl, upgradeCost, skillLevel, skillCost } from "./gear";
 import { goTo, startRound, buyUpgrade, buySkill, buyPlace, wear } from "./update";
 import { HATS, COATS, PETS } from "./outfits";
-import { buyPet, callPet, petFrame } from "./pets";
+import { buyPet, callPet } from "./pets";
 import type { Location, ShopTab } from "./types";
 
 /* --------------------------------- SHOP ---------------------------------- */
@@ -167,18 +168,18 @@ function drawClothes(): void {
   }));
 }
 
-const PET_BIG = 2.1;                 // one size for all four, so they compare true to life
+const PET_BIG = 2.7;                 // one size for all four, so they compare true to life
 function drawPets(): void {
   PETS.forEach((o, q) => {
     const x = 80 + q * 195, own = !!state.pets.owned[o.id], out = state.pets.out === o.id;
-    const id = "pet_" + o.id, a = ART[id]!, w = a.w * PET_BIG, h = a.h * PET_BIG;
+    const id = "pet_" + o.id, a = PHOTOS[id]!, big = PET_BIG / a.ppl, breath = 1 + 0.008 * Math.sin(state.time * 2.3 + q), t = state.time + q * 1.7, w = a.w * big, h = a.h * big * breath;
     card(x, 130, 187, 206, out);
     box(x + 22, 263, 143, 6, "#a8713f", 3);
-    picture(id, x + 93, 265 - h / 2, w, h, petFrame("idle", state.time + q * 2.1));
+    picture(id, x + 93, 266 - h / 2, w, h, t % 4.6 < 0.13 || t % 11.3 < 0.13 ? 1 : 0);
     label(o.name, x + 93, 287, 18, C.white, "center", 170);
     if (out) pill([sign("check", 15, C.ink), word("ON THE DOCK", 13, C.ink)], x + 93, 299, 30, "center", 14, C.gold, 5);
     else if (own) pill([word("CALL", 13)], x + 93, 299, 30, "center", 22, C.button);
     else row([sign("coin", 20), word(String(o.cost), 16, state.coins >= o.cost ? C.coin : "#e59a9a")], x + 93, 314, "center", 4);
-    tappable("pet-" + o.id, x, 130, 187, 206, () => { if (own) callPet(o.id); else spend(o.name, o.cost, () => { buyPet(o); }, () => picture(id, 466, 148, 130, 120)); });
+    tappable("pet-" + o.id, x, 130, 187, 206, () => { if (own) callPet(o.id); else spend(o.name, o.cost, () => { buyPet(o); }, () => picture(id, 466, 148, 130 * a.w / a.h, 130)); });
   });
 }
