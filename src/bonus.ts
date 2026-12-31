@@ -1,6 +1,7 @@
-import { CONFIG, SPECIES, TREASURE_CHANCE, TREASURE_PRIZES, TREASURE_REACH, TREASURE_SINK, WANTED_BASE, WANTED_POINTS_MULT } from "./config";
+import { CONFIG, SPECIES, TREASURE_CHANCE, TREASURE_PRIZES, TREASURE_REACH, TREASURE_SHOW, TREASURE_SINK, WANTED_BASE, WANTED_POINTS_MULT } from "./config";
 import { state, setPhase } from "./state";
 import { letGo } from "./input";
+import { addCrown } from "./splash";
 import { addBubbles, addPopup, addRipple, addSparkle, addSplash } from "./spawn";
 import { sfxChestSplash, sfxChestOpen, sfxCoins } from "./audio";
 import { buzzChest } from "./haptics";
@@ -60,7 +61,7 @@ export function tickChest(dt: number): void {
   if (r.chestIn !== null && (r.chestIn -= dt) <= 0) {
     r.chestIn = null;
     r.chest = { x: rand(480, 1030), t: 0 };            // clear of the arrows and the JIG button
-    addSplash(r.chest.x, CONFIG.WATER_TOP, 18, 190); addRipple(r.chest.x, CONFIG.WATER_TOP);
+    addCrown(r.chest.x, 1); addSplash(r.chest.x, CONFIG.WATER_TOP, 12, 190); addRipple(r.chest.x, CONFIG.WATER_TOP);
     addPopup(r.chest.x, CONFIG.WATER_TOP - 20, "TREASURE!", "#ffd75e");
     sfxChestSplash();
   }
@@ -80,7 +81,15 @@ export function openChest(i: number): void {
   if (!t || t.pick !== null) return;
   t.pick = i; t.t = 0; state.round.bonus += t.prizes[i]!;
   dailyChest();
-  sfxCoins();
+  sfxChestOpen();
+}
+
+/** The clock of the chests' screen. The coins ring out as they jump. */
+export function tickTreasure(dt: number): void {
+  const t = state.treasure;
+  if (!t) return;
+  const was = t.t; t.t += dt;
+  if (t.pick !== null && was < TREASURE_SHOW.coins && t.t >= TREASURE_SHOW.coins) sfxCoins();
 }
 
 /** Back to fishing, once a chest has been picked. */

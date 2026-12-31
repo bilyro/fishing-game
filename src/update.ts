@@ -25,7 +25,6 @@ import {
   SHAKE_LUNGE_MAG, SHAKE_DECAY,
   ROD_BEND_BASE, ROD_BEND_EASE,
   CATCH_SPLASH_MIN_MULT, CATCH_SPLASH_MAX_MULT, SPARKLE_COUNT,
-  JUNK_SPLASH_COUNT, JUNK_SPLASH_POWER,
   PLACE_COSTS,
   HARD_TIERS, TIRED_GRIP, TIRED_MAX, TIRED_WIDTH } from "./config";
 import { RARE, lookMult } from "./rares";
@@ -36,13 +35,14 @@ import { planRuns, runBend, runPace, tickRun } from "./runs";
 import { planJump, tickJump } from "./jumps";
 import { planMove, tickMove } from "./moves";
 import { medal } from "./medals";
-import { claimWanted, missingWanted, pickWanted, rollChest, tickChest } from "./bonus";
+import { claimWanted, missingWanted, pickWanted, rollChest, tickChest, tickTreasure } from "./bonus";
 import { beginGuide, leaveGuide, tickGuide } from "./guide";
 import { dailyCatch, tickGoals } from "./daily";
 import type { Outfit } from "./outfits";
-import { LURE_HANG, LURE_RING, RELEASE, flight, flyFloat, flying, hangPoint, swing, swingRod } from "./rod";
+import { LURE_HANG, LURE_RING, RELEASE, broken, carryFloat, floatPose, flight, flyFloat, flying, getRodTip, hangPoint, jerk, liftFloat, mouth, swing, swingRod } from "./rod";
+import { addCrown } from "./splash";
 import { gear, lvl, skillLevel, skillCost, upgradeCost, haulBonus } from "./gear";
-import { state, setPhase, comboMult, inRound, revealing, roundOn, toastFits, isStorm } from "./state";
+import { state, setPhase, comboMult, inRound, hauling, revealing, roundOn, toastFits, isStorm } from "./state";
 import { sfxTap, sfxCast, sfxSplash, sfxJig, sfxBite, sfxLand, sfxSnap, sfxWhiff, sfxSpook, sfxLunge, sfxBuy, sfxRoundOver } from "./audio";
 import { buzzBite, buzzLand, buzzSnap, buzzStrain } from "./haptics";
 import { persist } from "./storage";
@@ -58,14 +58,52 @@ const isMood = (m: Mood, target: Mood): boolean => m === target;
 
 /** Swings the lure back to where it hangs from the rod between casts. */
 function hangLure(dt: number): void {
-  const h = state.hook, to = hangPoint(), away = Math.hypot(to.x - h.x, to.y + LURE_RING - h.y);
+  const h = state.hook, b = state.banner, to = hangPoint();
+  // A new bait is let down after the line broke.
+  if (b && broken.on) swing.fresh = 0; else { broken.on = false; swing.fresh = Math.min(1, swing.fresh + dt / 0.4); }
+  if (swing.fresh < 1) { const tip = getRodTip(0); h.x = lerp(tip.x, to.x, swing.fresh); h.y = lerp(tip.y, to.y, swing.fresh) + LURE_RING; home = false; return; }
+  if (b?.landed && !b.boss && h.y > CONFIG.WATER_TOP - 30) {
+    // A catch is hauled to the dock first, then up out of the water: it swings in under the tip.
+    const near = 1 - clamp((h.x - to.x - 40) / 200, 0, 1), was = h.y, fast = 1300 * dt;
+    h.x += clamp((to.x - h.x) * Math.min(1, dt * 6.5), -fast, fast);
+    h.y += clamp((lerp(CONFIG.WATER_TOP + 34, to.y + LURE_RING, near * near) - h.y) * Math.min(1, dt * (4 + 9 * near)), -fast * 0.4, fast * 0.4);
+    if (was >= CONFIG.WATER_TOP && h.y < CONFIG.WATER_TOP) burst(mouth.on ? mouth.x : h.x);
+    return;
+  }
+  const away = Math.hypot(to.x - h.x, to.y + LURE_RING - h.y);
   // Once it is home it stays on its line, wherever the rod swings.
   home = state.phase === "aiming" && (home || away < 1.5);
-  const k = home ? 1 : Math.min(1, dt * (5 + 12 * swing.s));
-  h.x = lerp(h.x, to.x, k);
-  h.y = lerp(h.y, to.y + LURE_RING, k);
+  const k = home ? 1 : Math.min(1, dt * (b?.landed ? 14 : 5 + 12 * swing.s));
+  const most = b?.landed ? 1300 * dt : Infinity;           // a catch swings in, it does not fly
+  h.x += clamp((to.x - h.x) * k, -most, most);
+  h.y += clamp((to.y + LURE_RING - h.y) * k, -most, most);
 }
 let home = false;
+
+let commotion = 1;                      // how much water the last catch throws up
+/** The catch leaves the water. */
+function burst(x: number): void {
+  addCrown(x, commotion); addSplash(x, CONFIG.WATER_TOP, Math.round(16 * commotion), Math.round(170 * commotion)); addRipple(x, CONFIG.WATER_TOP, commotion);
+  swing.hv -= 5; sfxSplash();
+}
+
+const WAITS = ["sinking", "waiting", "biting", "treasure"];
+let floats = false, floatX = 0, floatY = 0;
+/** The float is on the water while the bait is in it. After that it rides up the line, dripping, and is gone. */
+function tendFloat(dt: number): void {
+  const h = state.hook;
+  if (state.phase === "paused") return;
+  if (state.phase !== "aiming" && state.phase !== "resolving") { swing.fresh = 1; broken.on = false; }       // thrown before it was let right down
+  if (WAITS.includes(state.phase)) { floats = true; floatX = h.x; floatY = floatPose(state.time, state.phase === "biting").y; if (flying.on) flying.on = false; return; }
+  if (floats) {
+    floats = false;
+    if (state.phase === "aiming" || state.phase === "reeling" || state.phase === "resolving") { liftFloat(floatX, floatY); addSplash(floatX, CONFIG.WATER_TOP, 5, 60); addRipple(floatX, CONFIG.WATER_TOP, 0.6); }
+  } else if (flying.on && state.phase !== "casting") {
+    // Home, it is wound right up to the tip. In a fight it runs up the tight line.
+    const tip = getRodTip(state.rodBend), up = state.phase === "reeling" ? 0.62 : 1;
+    carryFloat(dt, lerp(h.x, tip.x, up), lerp(h.y - LURE_RING, tip.y + 8, up), up < 1 ? 0.3 : 0.65);
+  }
+}
 
 export function startRound(): void {
   const r = state.round;
@@ -74,6 +112,7 @@ export function startRound(): void {
   r.score = 0; r.catches = []; r.endPending = false; r.started = true; r.combo = 0;
   state.newRecord = false;
   state.hook.x = CONFIG.ROD_X; state.hook.y = LURE_HANG + LURE_RING;
+  floats = flying.on = broken.on = false; swing.fresh = 1;
   state.hook.targetX = 640; state.hook.targetY = CONFIG.DEFAULT_DEPTH;
   state.hook.fish = null; state.hook.cooldown = 0; state.hook.jigT = 0;
   state.reel = null; state.banner = null; state.ink = 0;
@@ -250,7 +289,7 @@ function jig(): void {
   const h = state.hook;
   if (h.cooldown > 0) return;
   h.cooldown = CONFIG.JIG_COOLDOWN; h.stillT = 0;
-  h.jigT = 0.32;
+  h.jigT = 0.32; jerk(4.2);                 // a flick of the rod
   sfxJig();
   state.pulses.push({ x: h.x, y: h.y, t: 0 });
   addBubbles(h.x, h.y, 4);
@@ -366,14 +405,9 @@ export function resolveCatch(
     // A trophy makes a bigger commotion than a runt of the same species —
     // sizeFactor() is 0 at that species' lightest and 1 at its heaviest.
     const splashMult = lerp(CATCH_SPLASH_MIN_MULT, CATCH_SPLASH_MAX_MULT, sizeFactor({ kg, species }));
-    if (species.junk) {
-      // Unglamorous: a sneaker or a can just plops, well below even the lightest real fish.
-      addSplash(state.hook.x, CONFIG.WATER_TOP, JUNK_SPLASH_COUNT, JUNK_SPLASH_POWER);
-      addRipple(state.hook.x, CONFIG.WATER_TOP, 0.6);
-    } else {
-      addSplash(state.hook.x, CONFIG.WATER_TOP, Math.round(18 * splashMult), Math.round(190 * splashMult));
-      addRipple(state.hook.x, CONFIG.WATER_TOP, splashMult);
-    }
+    if (boss) { addSplash(state.hook.x, CONFIG.WATER_TOP, Math.round(18 * splashMult), Math.round(190 * splashMult)); addRipple(state.hook.x, CONFIG.WATER_TOP, splashMult); }
+    else state.banner.t = -CONFIG.HAUL_SECONDS;                      // up it comes: hangLure() splashes as it leaves the water
+    commotion = species.junk ? 0.35 : 0.28 + 0.75 * clamp(Math.log10(1 + kg) / 2.1, 0, 1);                     // a sneaker or a can just plops
     if (look || boss) addSparkle(state.hook.x, CONFIG.WATER_TOP, SPARKLE_COUNT * (boss ? 3 : 1));
     sfxLand(species, !!look, boss || sizeFactor({ kg, species }) >= TROPHY_SIZE_THRESHOLD);
     buzzLand();
@@ -400,7 +434,11 @@ export function loseFish(species: Species | null, title: string, sub: string, sn
     checkSessionChallenges();
     persist();
   }
-  if (snapSound) { sfxSnap(); buzzSnap(); } else sfxWhiff();
+  if (snapSound) {
+    // The line parts: the rod springs up with a loose end, and the rest goes with the fish.
+    sfxSnap(); buzzSnap(); state.banner.t = -CONFIG.SNAP_SECONDS;
+    Object.assign(broken, { on: true, at: state.time, x: state.hook.x, y: state.hook.y, key: null }); jerk(6.5);
+  } else sfxWhiff();
   addSplash(state.hook.x, CONFIG.WATER_TOP, 8, 110);
   addRipple(state.hook.x, CONFIG.WATER_TOP);
   state.hook.fish = null;
@@ -742,7 +780,10 @@ function updateRig(dt: number): void {
   state.rodBend += (target - state.rodBend) * Math.min(1, dt * ROD_BEND_EASE);
   // He draws the rod back as the meter fills, and whips it over as he lets go.
   const p = state.phase === "aiming" ? state.cast.power : 0;
-  swingRod(dt, p > 0 ? 0.3 + 0.7 * p : 0, state.phase === "casting" ? state.hook.castT : null);
+  // A catch is heaved up and then held there, with the rod bowed under it.
+  const b = state.phase === "resolving" && state.banner?.landed && !state.banner.boss ? state.banner : null, heft = b ? clamp(Math.log10(1 + (b.kg ?? 0)) / 2.1, 0, 1) : 0;
+  swingRod(dt, p > 0 ? 0.3 + 0.7 * p : b ? (b.t < 0 ? 0.38 : 0.30) - 0.04 * heft : 0, state.phase === "casting" ? state.hook.castT : null,
+           b ? 0.18 + 0.72 * heft : r ? 0.5 + 0.4 * r.strain : 0);
 }
 
 /* The Phantom's own clock — a rare, oversized shadow with no bite, no stats,
@@ -810,10 +851,10 @@ export function update(dt: number): void {
   updateFish(dt);
   updateEffects(dt);
 
-  if (state.treasure) state.treasure.t += dt;
+  tickTreasure(dt);
   if (!inRound()) { dropEdges(); return; }   // menus: see ui.ts
 
-  if (!state.guide && !revealing()) {      // the clock and the extras wait for the guide, and for a new fish
+  if (!state.guide && !revealing() && !hauling()) {      // the clock and the extras wait for the guide, and for a new fish
     tickTimer(dt);
     tickPhantom(dt);
     tickChest(dt);
@@ -846,8 +887,8 @@ export function update(dt: number): void {
       h.x = at.x; h.y = at.y; flyFloat(h.x, h.y, next.x - at.x, next.y - at.y, t);
       if (t >= 1) {
         h.x = h.targetX; h.y = CONFIG.WATER_TOP;
-        addSplash(h.x, CONFIG.WATER_TOP, 16, 150);
-        addSplash(h.x, CONFIG.WATER_TOP, 8, 60);
+        addCrown(h.x, 0.45);
+        addSplash(h.x, CONFIG.WATER_TOP, 14, 130);
         addRipple(h.x, CONFIG.WATER_TOP);
         sfxSplash(); flying.on = false;
         setPhase("sinking");
@@ -885,7 +926,7 @@ export function update(dt: number): void {
       // Reeled all the way back to the dock — recast.
       if (h.targetX <= CONFIG.CAST_MIN_X - 118) {
         state.cast.power = 0; state.cast.dir = 1;
-        setPhase("aiming");
+        setPhase("aiming"); jerk(5);                       // he lifts it out of the water
       }
       break;
     }
@@ -894,7 +935,7 @@ export function update(dt: number): void {
       state.bite.timer -= dt;
       h.y = h.targetY + Math.sin(state.time * 34) * 8;
       consumeRelease();
-      if (consumePress()) { startReel(h.fish!); break; }
+      if (consumePress()) { startReel(h.fish!); jerk(9); addSplash(h.x, CONFIG.WATER_TOP, 7, 90); break; }      // he strikes, hard
       if (state.bite.timer <= 0) {
         const f = h.fish;
         loseFish(f ? f.species : null, "It got away…", "Too slow on the strike", false);
@@ -988,7 +1029,7 @@ export function update(dt: number): void {
       b.t += dt;
       hangLure(dt);
       if (b.reveal) {
-        if (was < REVEAL_TURN && consumePress()) b.t = REVEAL_TURN;      // the first tap shows it, the next moves on
+        if (was >= 0 && was < REVEAL_TURN && consumePress()) b.t = REVEAL_TURN;      // the first tap shows it, the next moves on
         if (was < REVEAL_STAMP && b.t >= REVEAL_STAMP) sfxTap();
       }
       const stay = b.boss ? BOSS_BANNER_SECONDS : b.stay ?? CONFIG.BANNER_SECONDS;
@@ -1004,6 +1045,7 @@ export function update(dt: number): void {
     }
   }
 
+  tendFloat(dt);
   tickGuide(dt);
   tickGoals(dt);
   dropEdges();

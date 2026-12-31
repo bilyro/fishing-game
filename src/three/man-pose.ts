@@ -84,11 +84,15 @@ export function wish(m: Moment, beat: number): Wish {
     if (m.run < 0) { w.lean += 0.14; w.hx -= 5; w.hy += 4; w.brace = 1; }                                          // takes up the slack
     if (m.leaping) { w.wonder = 1; w.mouth = 0.9; w.effort *= 0.3; w.nod += 0.12; }
   } else if (m.phase === "treasure") { w.lean -= 0.10; w.wonder = 1; w.mouth = 0.6; }
+  // Snatched up at a strike, a jig or a snap, or held up with a catch on it: his hands go with the rod.
+  const up = m.phase === "aiming" || m.phase === "casting" ? 0 : clamp(m.swing ?? 0, 0, 1);
+  w.hx -= 7.5 * up; w.hy += 20.5 * up; if (m.phase === "reeling") { w.lean += 0.7 * up; w.effort = Math.max(w.effort, Math.min(1, up * 3)); w.brace = Math.max(w.brace, Math.min(1, up * 3)); }
   if (m.jig && m.phase === "waiting") { w.hy += 4; w.hx -= 2; w.lean += 0.03; }
   if (m.end === "won") {
     // Fist in the air and a laugh for you, longer for a big one.
-    const long = 1.5 + 1.2 * m.heft, up = step(m.since, 0.05, 0.3) * (1 - step(m.since, long, long + 0.7)), pump = Math.abs(Math.sin(m.since * 6.5)) * (1 - step(m.since, long * 0.6, long));
-    w.free = up; w.fx = -25; w.fy = 96 + 8 * pump; w.fz = 20; w.lean += 0.10 * up + 0.03 * pump; w.twist += 0.15 * up; w.turn -= 0.55 * up; w.nod = w.nod * (1 - up) + 0.14 * up; w.wonder = 0.9 * up; w.mouth = 1.0 * up; w.effort = 0; w.shrug = 0.5 * pump; w.lift = 0.5 * pump; w.hy += 3 * up; w.brace = 0;
+    const long = 1.5 + 1.2 * m.heft, joy = step(m.since, 0.05, 0.3) * (1 - step(m.since, long, long + 0.7)), pump = Math.abs(Math.sin(m.since * 6.5)) * (1 - step(m.since, long * 0.6, long));
+    if (m.since < 0) { const pull = 0.35 + 0.65 * m.heft; w.lean += 0.10 + 0.40 * pull; w.effort = 0.3 + 0.7 * pull; w.brace = pull; w.shrug = 0.7 * pull; w.twist += 0.25 * pull; w.lift = 0.3 * pull; w.hx -= 6 * pull; w.hy += 5 * pull; w.nod -= 0.1; return w; }      // heaving it out
+    w.free = joy; w.fx = -25; w.fy = 96 + 8 * pump; w.fz = 20; w.lean += 0.10 * joy + 0.03 * pump; w.twist += 0.15 * joy; w.turn -= 0.55 * joy; w.nod = w.nod * (1 - joy) + 0.14 * joy; w.wonder = 0.9 * joy; w.mouth = 1.0 * joy; w.effort = 0.35 * m.heft * up * 3; w.shrug = 0.5 * pump; w.lift = 0.5 * pump; w.hy += 3 * joy; w.brace = 0.6 * m.heft;
   } else if (m.end === "lost") {
     // The line goes slack: he rocks back, then sinks and shakes his head.
     const rock = bump(m.since, 0.12, 0.16), sag = step(m.since, 0.4, 0.9) * (1 - step(m.since, 2.6, 3.4)), no = Math.sin((m.since - 0.7) * 7) * bump(m.since, 1.5, 0.6);

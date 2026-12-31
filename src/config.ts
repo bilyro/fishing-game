@@ -103,6 +103,8 @@ export const CONFIG: Config = {
   COMBO_MAX: 4,
   CLEAN_CATCH_MULT: 1.3,   // reward for landing a fish without the line ever straining
   BANNER_SECONDS: 1.5,      // a catch card; a tap closes it sooner
+  HAUL_SECONDS: 0.7,       // a catch swings up out of the water before its card; the clock waits
+  SNAP_SECONDS: 0.45,      // and a line that breaks is seen to break
   BANNER_TAP: 0.5,         // but not in its first moments, when a thumb may still be fighting
   MIN_TOUCH_PX: 48,        // Apple asks 44, Android 48 — take the larger
 
@@ -810,6 +812,8 @@ export const NEW_BANNER_SECONDS = 2.2;   // a first of its kind stays up a littl
 export const BOSS_BANNER_SECONDS = 4.5;   // the catch card stays up longer
 
 // Chests and the wanted fish: see bonus.ts.
+/** Once you pick a chest: it rattles, its lid goes up, its coins jump out, and then the others open. */
+export const TREASURE_SHOW = { lid: 0.35, coins: 0.55, others: 1.5 };
 export const TREASURE_CHANCE = 0.5;       // odds a round has a chest
 export const TREASURE_PRIZES = { dock: [60, 120, 250], reef: [150, 300, 600], channel: [300, 600, 1200], ice: [500, 1000, 2000] } as const;
 export const TREASURE_SINK = 2.4;         // seconds a chest takes to reach the bed
@@ -1108,8 +1112,6 @@ export const SPARKLE_RISE_MIN = 20;       // px/sec upward drift, slow end
 export const SPARKLE_RISE_MAX = 55;       // px/sec upward drift, fast end
 export const SPARKLE_DRIFT = 30;          // px/sec sideways wander
 
-export const JUNK_SPLASH_COUNT = 5;       // a sneaker or a can barely disturbs the water...
-export const JUNK_SPLASH_POWER = 55;      // ...compared to CONFIG's real-catch numbers above
 
 /* ---------------------------------- RUNS --------------------------------- */
 export const RUNNERS: readonly string[] = ["trout", "marlin", "northern_pike"];

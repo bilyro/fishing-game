@@ -67,6 +67,8 @@ export interface Config {
   COMBO_MAX: number;
   CLEAN_CATCH_MULT: number;
   BANNER_SECONDS: number;
+  HAUL_SECONDS: number;
+  SNAP_SECONDS: number;
   BANNER_TAP: number;
   MIN_TOUCH_PX: number;
 
@@ -533,6 +535,7 @@ export interface Banner {
   sub: string;
   species: AnySpecies | null;
   landed: boolean;
+  /** Seconds since the card came up. Below 0 the catch is still being hauled in, or the line is breaking. */
   t: number;
   /** Seconds it stays up, when not the usual time. */
   stay?: number;

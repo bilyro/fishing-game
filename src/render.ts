@@ -3,6 +3,7 @@ import { dayNight } from "./palette";
 import { drawStage, stageLost, stageReady } from "./three/stage";
 import { drawFishMarkers } from "./render-creatures";
 import { drawLineAndHook } from "./render-line";
+import { drawCrowns } from "./render-splash";
 import { drawRoundOver } from "./screen-over";
 import { drawRunWake } from "./render-runs";
 import { drawJumpSplash } from "./render-jumps";
@@ -133,7 +134,7 @@ export function render(): void {
   // Marks on the lake stay inside the 1280x720 play area; the shades do not.
   withEntityClip(drawFishMarkers);
   drawFightShade();
-  withEntityClip(() => { drawLineAndHook(); drawRunWake(); drawJumpSplash(); drawMoveScene(); drawFeatScene(false); drawAim(); });
+  withEntityClip(() => { drawLineAndHook(); drawRunWake(); drawJumpSplash(); drawCrowns(); drawMoveScene(); drawFeatScene(false); drawAim(); });
   drawFeatScene(true); drawFeatFront();
   drawEffects();
 

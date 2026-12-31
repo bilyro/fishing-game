@@ -62,7 +62,7 @@ test("leaps leave the odds much the same, answered or not", () => {
 test("a new fish stops the clock, then goes straight back to casting", () => {
   state.stats.species = {}; fresh(); land("clown", 0.5);
   assert.ok(state.banner!.reveal); assert.equal(toastFits(), false);
-  const left = state.round.timeLeft; step(REVEAL_SECONDS - 0.1);
+  const left = state.round.timeLeft; step(CONFIG.HAUL_SECONDS + REVEAL_SECONDS - 0.1);
   assert.equal(state.round.timeLeft, left); assert.equal(state.phase, "resolving");
   step(0.2); assert.equal(state.phase, "aiming");
   land("clown", 0.4); assert.ok(!state.banner!.reveal, "only the first time");
@@ -70,6 +70,7 @@ test("a new fish stops the clock, then goes straight back to casting", () => {
 
 test("the first tap shows the fish, a later one moves on", () => {
   state.stats.species = {}; fresh(); input.pressed = false; land("clown", 0.5); step(0.2);
+  press(); assert.ok(state.banner!.t < 0, "it is still coming up"); step(CONFIG.HAUL_SECONDS);
   press(); assert.ok(state.banner!.t >= REVEAL_TURN); press(); assert.equal(state.phase, "resolving");
   step(1.5); press(); assert.equal(state.phase, "aiming"); assert.equal(input.pressed, false);
 });

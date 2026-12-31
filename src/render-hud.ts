@@ -1,7 +1,7 @@
 import { LAUNCH, flight } from "./rod";
 import { ctx, sceneText, tierColor, fillScreen, worldBounds } from "./render-scene";
 import { CONFIG, pointsFor, fmtKg, COMBO_POP_SCALE, COMBO_POP_DURATION, SPECIES } from "./config";
-import { state, revealing, toastFits, comboMult, inRound, isNight, isStorm } from "./state";
+import { state, hauling, revealing, toastFits, comboMult, inRound, isNight, isStorm } from "./state";
 import { drawRunCall } from "./render-runs";
 import { drawJumpCall } from "./render-jumps";
 import { drawMoveCall } from "./render-moves";
@@ -78,7 +78,7 @@ const EDGE = 12, TOP = 14;
 export function drawHud(): void {
   if (!inRound() && state.phase !== "paused" && state.phase !== "treasure") return;
   glass(drawFishing);
-  if (revealing()) drawReveal(state.banner!);
+  if (revealing() && !hauling()) drawReveal(state.banner!);
   if (steering()) drawBites();             // last, so the "!" is never covered
 }
 
@@ -235,10 +235,14 @@ function drawDepth(right: number, lure: { x: number; y: number }): void {
   pill(bits, p.x, p.y, 28, "left", 12);
 }
 
+const strike: { fish: unknown; x: number } = { fish: null, x: 0 };
 function drawStrike(): void {
   // Under the float, and beside the bait when that is close to the surface.
   const bait = lakeToUi(state.hook.x, state.hook.y), mid = ui.W / 2, y = 196;
-  const x = bait.y > 280 || Math.abs(bait.x - mid) > 190 ? mid : bait.x + (bait.x < mid ? 190 : -190), k = 1 + Math.sin(state.time * 12) * 0.04;
+  const k = 1 + Math.sin(state.time * 12) * 0.04;
+  // It picks its place once for each bite: the bait is being shaken, and the word must not be.
+  if (strike.fish !== state.hook.fish) { strike.fish = state.hook.fish; strike.x = bait.y > 292 || Math.abs(bait.x - mid) > 190 ? mid : bait.x + (bait.x < mid ? 190 : -190); }
+  const x = strike.x;
   ctx.save(); ctx.translate(x, y); ctx.scale(k, k); lakeLabel("STRIKE!", 0, 0, 68, C.gold); ctx.restore();
   meter(x - 110, y + 46, 220, 12, clamp(state.bite.timer / gear.reactWindow(), 0, 1), "#ffd34d");
 }

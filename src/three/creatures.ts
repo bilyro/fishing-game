@@ -2,7 +2,7 @@ import { Group } from "three";
 import { CONFIG, BITE_WRIGGLE_BODY_RATE, BITE_WRIGGLE_FIN_RATE, CRAB_DANCE_AMP, CRAB_DANCE_DURATION, CRAB_DANCE_FREQ,
          SPOOK_FLINCH_DURATION, SPOOK_FLINCH_SCALE } from "../config";
 import { state } from "../state";
-import { mouth } from "../rod";
+import { broken, mouth } from "../rod";
 import { runPose } from "../runs";
 import { jumpPose } from "../jumps";
 import { movePose } from "../moves";
@@ -105,7 +105,7 @@ export class Creatures {
       const vy = boss ? bossDepth(f.species, y) : y;
       this.place(f, shape, shown, false, x, vy, dt, eyeX, eyeY, FRONT, grow);
       this.last = { key: f, shape, shown, x, y: vy, t: 0, boss, landed: false };
-    } else if (state.phase === "resolving" && state.banner?.landed && !state.banner.boss && state.banner.species && h.y < CONFIG.WATER_TOP + 200) {
+    } else if (state.phase === "resolving" && state.banner?.landed && !state.banner.boss && state.banner.species) {
       // The catch swings up out of the water on the line.
       const s = state.banner.species, sizeT = this.caught, L = creatureLength(s, sizeT);
       const shape: CreatureDrawable = { x: 0, y: 0, dir: -1, angle: Math.PI + 1.2, species: s, sizeT, look: state.banner.look,
@@ -146,6 +146,7 @@ export class Creatures {
       if (!r.landed) r.shape.angle = sinks ? Math.PI : down; r.shape.dir = 1; r.shape.puff = 0; r.shape.speed = 2; r.shape.cruise = 1;
       r.x += Math.cos(down) * v * step; r.y += Math.sin(down) * v * step * (sinks ? 4 : 1);
       if (!r.boss && !r.landed) r.y = clamp(r.y, CONFIG.WATER_TOP + 40, CONFIG.VH - 40);
+      if (broken.on && !r.landed) broken.key = r.key;          // it takes the end of the line along
       this.place(r.key, r.shape, r.shown, false, r.x, r.y, dt, eyeX, eyeY, FRONT, 1, 1 - clamp((r.t - RUNAWAY * 0.45) / (RUNAWAY * 0.5), 0, 1));
     }
   }
@@ -263,7 +264,7 @@ export class Creatures {
     mesh.position.set(p.x, p.y + bend.lift * k, b.z);
     mesh.scale.set(size * bend.wide, size * bend.tall, size * bend.wide);
 
-    if (onLine) this.findMouth(b.model!, eyeX, eyeY);
+    if (onLine || broken.key === key) this.findMouth(b.model!, eyeX, eyeY);
 
     u.uLook!.value = f.look ? LOOKS.indexOf(f.look) + 1 : 0;
     u.uDark!.value = shown ? 0 : state.location === "channel" ? 2 : 1;

@@ -113,6 +113,8 @@ export const inRound = (): boolean =>
 /** True from the first cast until the round is over, held or not. */
 export const roundOn = (): boolean => inRound() || state.phase === "paused" || state.phase === "treasure";
 /** True while a new fish is being shown, full screen. */
+/** A catch is on its way up, or a line is breaking: no card yet, and the clock waits. */
+export const hauling = (): boolean => state.phase === "resolving" && (state.banner?.t ?? 0) < 0;
 export const revealing = (): boolean => state.phase === "resolving" && !!state.banner?.reveal;
 /** False while a message would cover the fish being fought. Messages wait until it is true. */
 export const toastFits = (): boolean => !revealing() && state.phase !== "biting" && state.phase !== "reeling" && state.phase !== "paused" && state.phase !== "over";

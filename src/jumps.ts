@@ -2,8 +2,9 @@ import { CONFIG, JUMPERS, JUMP_AIR, JUMP_CALM, JUMP_GRACE, JUMP_SECONDS, RUN_BON
 import { state } from "./state";
 import { input } from "./input";
 import { addRipple, addSplash } from "./spawn";
+import { addCrown } from "./splash";
 import { sfxBite, sfxSplash } from "./audio";
-import { clamp, lerp, smooth } from "./util";
+import { clamp, lerp, rand, rng, smooth } from "./util";
 import type { Reel, Species } from "./types";
 
 /* -------------------------------- JUMPS ----------------------------------
@@ -20,7 +21,7 @@ export function planJump(r: Reel, s: Species): void {
 }
 
 const splash = (x: number): void => {
-  addSplash(x, CONFIG.WATER_TOP, 34, 260); addRipple(x, CONFIG.WATER_TOP, 2.2); sfxSplash();
+  addCrown(x, 1.25); addSplash(x, CONFIG.WATER_TOP, 18, 230); addRipple(x, CONFIG.WATER_TOP, 2.2); sfxSplash();
 };
 
 /** Moves the leap on. True while it holds the bars still. */
@@ -39,6 +40,8 @@ export function tickJump(r: Reel, dt: number): boolean {
       : u < 1 ? edge - Math.sin(Math.PI * u) * 150
       : lerp(edge, edge + 54, smooth((m.t - down) / (JUMP_SECONDS - down)));
   if (passed(up) || passed(down)) splash(h.x);
+  // Water runs off its back.
+  if (h.y < CONFIG.WATER_TOP - 30 && rng() < dt * 45) state.particles.push({ x: h.x - m.dir * rand(10, 120), y: h.y + rand(-4, 14), vx: m.dir * rand(20, 90), vy: rand(-40, 60), life: rand(0.4, 0.8), max: 0.8, r: rand(1.6, 3.4), color: "#cfeeff" });
 
   if (m.t >= from && was < to && input.pressed) m.held = true;
   if (passed(to) && !m.held) {

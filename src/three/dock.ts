@@ -8,7 +8,7 @@ import { baitTaken, currentBait } from "../gear";
 import { state } from "../state";
 import { clamp, lerp } from "../util";
 import type { Location } from "../types";
-import { floatPose, flying, LURE_HANG, LURE_RING, rodLine, rodShape, swing } from "../rod";
+import { broken, floatPose, flying, LURE_HANG, LURE_RING, rodLine, rodShape, swing } from "../rod";
 import { toWorldX, toWorldY } from "./projection";
 import { GeoBuilder } from "./geo";
 import { placeSteps } from "./pier";
@@ -138,19 +138,19 @@ export class DockScene {
 
     const inWater = state.phase === "sinking" || state.phase === "waiting" || state.phase === "biting" || state.phase === "treasure";
     const biting = state.phase === "biting";
-    const air = state.phase === "casting" && flying.on;
-    this.float.visible = inWater || air;
-    const float = air ? flying : floatPose(t, biting);
-    this.float.position.set(toWorldX(air ? flying.x : h.x), toWorldY(float.y), 0);
-    this.float.rotation.set(0, 0, float.tilt); this.float.scale.setScalar(air ? 0.2 + 0.8 * flying.size : 1);
+    const air = state.phase === "casting" && flying.on, lifted = flying.on && !inWater;
+    this.float.visible = inWater || lifted;
+    const float = lifted ? flying : floatPose(t, biting);
+    this.float.position.set(toWorldX(lifted ? flying.x : h.x), toWorldY(float.y), 0);
+    this.float.rotation.set(0, 0, float.tilt); this.float.scale.setScalar(air ? 0.2 + 0.8 * flying.size : lifted ? Math.max(0.05, flying.size) : 1);
     const idle = state.phase === "ready" || state.phase === "shop" || state.phase === "over";
     // The bait hangs by its hook's ring, trails behind when it is moved and jumps when jigged.
     const drag = state.phase !== "waiting" ? 0 : clamp((h.x - h.targetX) * 0.012, -0.45, 0.45), jig = h.jigT > 0 ? Math.sin(t * 26) * 0.3 : 0;
     this.baitTilt = air ? flying.tilt : lerp(this.baitTilt, drag, 0.15);
     const bait = currentBait().picture, pace = bait === "spinner" ? 9 : 4;
     this.bait.place(bait, frameAt(t * (h.jigT > 0 ? 16 : pace), ART[bait]!.n), toWorldX(idle ? CONFIG.ROD_X + 3 : h.x), toWorldY(idle ? LURE_HANG : h.y - LURE_RING), air ? 0 : -16 * clamp(swing.s * 3, 0, 1),
-                    BAIT_SIZE, idle || state.phase === "aiming" ? -1 : 1, this.baitTilt + jig + Math.sin(t * 1.4) * 0.09);
-    if (baitTaken()) this.bait.mesh.visible = false;          // swallowed
+                    BAIT_SIZE * (0.15 + 0.85 * swing.fresh), idle || state.phase === "aiming" ? -1 : 1, this.baitTilt + jig + Math.sin(t * 1.4) * 0.09);
+    if (baitTaken() || (state.phase === "resolving" && broken.on)) this.bait.mesh.visible = false;          // swallowed, or lost with the line
     const sunk = state.round.chest;
     this.chest.mesh.visible = false;
     if (sunk) this.chest.place("chest", 0, toWorldX(sunk.x), toWorldY(chestY(sunk.t)), 0, CHEST_SIZE, 1, sunk.t < TREASURE_SINK ? Math.sin(sunk.t * 4) * 0.16 : 0);
@@ -160,7 +160,7 @@ export class DockScene {
   private moment(): Moment {
     const h = state.hook, r = state.reel, b = state.banner, phase = state.phase === "paused" ? state.prevPhase : state.phase, t = state.time;
     const end = !b ? null : !b.landed ? "lost" : b.species && "junk" in b.species && b.species.junk ? "odd" : "won";
-    if (end && !this.end) { this.end = end; this.endAt = t - b!.t; }
+    if (end && !this.end) { this.end = end; this.endAt = t - b!.t - (broken.on ? CONFIG.SNAP_SECONDS : 0); }
     // He finishes his cheer or his sulk even once the card is gone, unless there is something to do.
     if (!end && (t - this.endAt > 4 || t < this.endAt || phase === "casting" || phase === "biting" || phase === "reeling" || (phase === "aiming" && state.cast.power > 0.08))) this.end = null;
     const f = h.fish, kg = b?.kg ?? f?.kg ?? 0, big = f ? isBoss(f.species) : !!b?.boss;

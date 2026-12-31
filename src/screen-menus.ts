@@ -1,8 +1,9 @@
 import { ctx } from "./render-scene";
 import { C, ui, at, cover, box, panel, card, icon, label, lakeLabel, row, pill, word, sign, button, goButton, tappable, creature, picture } from "./ui";
+import { pictureOf } from "./three/sprites";
 import type { Bit } from "./ui";
 import type { IconName } from "./ui-icons";
-import { BAITS, speciesById, DAILY_REWARD, TITLE_ENTER_DURATION, fmtKg } from "./config";
+import { BAITS, speciesById, DAILY_REWARD, TITLE_ENTER_DURATION, TREASURE_SHOW, fmtKg } from "./config";
 import { state, setPhase, openLog, nextLocation, HUD_SCALE_STEPS } from "./state";
 import { goTo, startRound, resumeRound, quitRound } from "./update";
 import { canUpgrade, currentBait } from "./gear";
@@ -102,22 +103,35 @@ function drawDaily(x: number, y: number): void {
 
 /* -------------------------------- TREASURE ------------------------------- */
 
+/** The chest with its foot at (x, y), `wide` across. `k` 0 to 1 is how far its lid is up; null is shut. */
+function chestAt(k: number | null, x: number, y: number, wide: number): void {
+  const id = k === null ? "chest" : "chest_open", a = pictureOf(id), n = 7;
+  picture(id, x + a.x * wide, y - a.y * wide, a.w / a.ppl * wide, a.h / a.ppl * wide, k === null ? 0 : Math.min(n - 1, Math.floor(k * n)));
+}
+
 export function drawTreasure(): void {
   const t = state.treasure;
   if (state.phase !== "treasure" || !t) return;
   cover();
   onSheet(() => {
-    const picked = t.pick !== null;
+    const picked = t.pick !== null, { lid, coins, others } = TREASURE_SHOW, shown = picked && t.t > coins;
+    const lidOf = (from: number): number | null => t.t < from ? null : clamp((t.t - from) / 0.34, 0, 1);
     panel(196, 40, 540, 350);
-    label(picked ? "YOU FOUND " + t.prizes[t.pick!] + " COINS!" : "TREASURE!", 466, 78, 28, C.gold, "center");
-    label(picked ? "The others are open too, so you can look." : "Pick one chest. It is free.", 466, 108, 15, C.soft, "center", 0, 600);
+    label(shown ? "YOU FOUND " + t.prizes[t.pick!] + " COINS!" : "TREASURE!", 466, 78, 28, C.gold, "center");
+    label(picked && t.t > others ? "The others are open too, so you can look." : picked ? "" : "Pick one chest. It is free.", 466, 108, 15, C.soft, "center", 0, 600);
     t.prizes.forEach((prize, i) => {
-      const x = 216 + i * 170, mine = t.pick === i, open = picked && (mine || t.t > 0.6);
-      ctx.save(); if (picked && !mine) ctx.globalAlpha *= 0.6;
+      const x = 216 + i * 170, mine = t.pick === i, k = !picked ? null : lidOf(mine ? lid : others), open = k !== null, late = clamp((t.t - (mine ? coins : others + 0.2)) / 0.25, 0, 1);
+      ctx.save(); if (picked && !mine) ctx.globalAlpha *= 1 - 0.4 * clamp(t.t / 0.3, 0, 1);
       card(x, 130, 160, 170, mine);
-      if (mine) goldGlow(x + 80, 206);
-      picture(open ? "chest_open" : "chest", x + 80, 204 + (picked ? 0 : Math.sin(state.time * 3 + i) * 3), 124, 104);
-      if (open) row([sign("coin", 22), word(String(prize), 20, C.coin)], x + 80, 280, "center", 5);
+      ctx.save(); ctx.translate(x + 80, 254);
+      if (mine) {
+        // It rattles harder and harder, squashes, and springs open.
+        const shake = t.t < lid ? t.t / lid : 0, pop = Math.exp(-Math.max(0, t.t - lid) * 7) * Math.sin(Math.max(0, t.t - lid) * 26) * 0.12;
+        if (open) shine(clamp((t.t - lid) / 0.4, 0, 1));
+        ctx.rotate(Math.sin(t.t * 62) * 0.075 * shake); ctx.translate(Math.sin(t.t * 47) * 3 * shake, -Math.abs(Math.sin(t.t * 31)) * 5 * shake); ctx.scale(1 - pop, 1 + pop);
+      } else if (!picked) { const hop = Math.max(0, Math.sin(state.time * 1.7 - i * 1.1) - 0.9) * 10; ctx.rotate(Math.sin(state.time * 40) * 0.04 * hop); }     // now and then one stirs
+      chestAt(k, 0, 0, 104); ctx.restore();
+      if (open && late > 0) { ctx.save(); ctx.globalAlpha *= late; ctx.translate(x + 80, 278); ctx.scale(0.7 + 0.3 * late, 0.7 + 0.3 * late); row([sign("coin", 22), word(String(mine ? Math.round(prize * clamp((t.t - coins) / 0.7, 0, 1)) : prize), 20, C.coin)], 0, 0, "center", 5); ctx.restore(); }
       else if (!picked) label("OPEN", x + 80, 280, 15, C.white, "center");
       ctx.restore();
       // A finger still tapping JIG must not choose a chest.
@@ -125,13 +139,42 @@ export function drawTreasure(): void {
     });
     if (picked) goButton("on", 330, 316, 272, 56, [sign("play", 24, C.ink), word("KEEP FISHING", 22, C.ink)], () => { if (t.t > 0.4) leaveTreasure(); });
     else label("The clock is stopped. Take your time.", 466, 344, 14, C.dim, "center", 0, 600);
+    if (picked) fountain(296 + t.pick! * 170, 196, t.t - coins + 0.08, 14 + Math.round(clamp(t.prizes[t.pick!]! / 25, 0, 16)));
   });
 }
 
-function goldGlow(x: number, y: number): void {
-  const g = ctx.createRadialGradient(x, y, 8, x, y, 78);
-  g.addColorStop(0, "rgba(255, 220, 100, 0.75)"); g.addColorStop(1, "rgba(255, 220, 100, 0)");
-  ctx.fillStyle = g; ctx.fillRect(x - 78, y - 74, 156, 150);
+/** Light out of the open chest, its mouth 58 above (0, 0): a glow, and slow beams. */
+function shine(k: number): void {
+  const y = -58, r = 88 * k;
+  if (r < 2) return;
+  ctx.save(); ctx.translate(0, y);
+  const g = ctx.createRadialGradient(0, 0, 2, 0, 0, r); g.addColorStop(0, "rgba(255, 240, 176, 0.95)"); g.addColorStop(0.45, "rgba(255, 214, 92, 0.45)"); g.addColorStop(1, "rgba(255, 206, 80, 0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+  for (let i = 0; i < 9; i++) {
+    const a = -Math.PI / 2 + (i - 4) * 0.33 + Math.sin(state.time * 0.9 + i * 2.1) * 0.09, w = 0.05 + 0.035 * Math.sin(state.time * 1.7 + i * 1.3), long = r * (0.9 + 0.22 * Math.sin(i * 2.7));
+    const b = ctx.createRadialGradient(0, 0, 4, 0, 0, long); b.addColorStop(0, "rgba(255, 246, 200, 0.75)"); b.addColorStop(1, "rgba(255, 230, 140, 0)");
+    ctx.fillStyle = b; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, long, a - w, a + w); ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Coins that jump out at (x, y), turn over in the air and drop away. `t` seconds since the first. */
+function fountain(x: number, y: number, t: number, count: number): void {
+  if (t < 0 || t > 2.2) return;
+  for (let i = 0; i < count; i++) {
+    const a = Math.sin(i * 12.9898) * 43758.5453, r1 = a - Math.floor(a), b = Math.sin(i * 78.233 + 4) * 24634.6345, r2 = b - Math.floor(b), k = t - i * 0.028;
+    if (k < 0) continue;
+    const vx = (r1 - 0.5) * 230, px = x + (r2 - 0.5) * 30 + vx * k, py = y - (230 + 150 * r2) * k + 320 * k * k, seen = clamp((372 - py) / 40, 0, 1) * clamp(k / 0.05, 0, 1);
+    if (seen <= 0) continue;
+    const turn = k * (8 + 7 * r1) + i, face = Math.cos(turn), R = 8.5 + 3 * r2, thick = Math.abs(Math.sin(turn)) * 3.2, wide = Math.max(0.6, Math.abs(face) * R);
+    ctx.save(); ctx.globalAlpha *= seen; ctx.translate(px, py); ctx.rotate((r1 - 0.5) * 1.4);
+    ctx.fillStyle = "#a86a0c"; ctx.beginPath(); ctx.ellipse(thick, 0, wide, R, 0, 0, Math.PI * 2); ctx.ellipse(0, 0, wide, R, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(0, -R, thick, R * 2);
+    const g = ctx.createLinearGradient(-wide, -R, wide, R); g.addColorStop(0, "#fff2b0"); g.addColorStop(0.45, face > 0 ? "#ffcf45" : "#f2b52e"); g.addColorStop(1, "#d9921a");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, wide, R, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(160, 100, 12, 0.65)"; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.ellipse(0, 0, wide * 0.7, R * 0.7, 0, 0, Math.PI * 2); ctx.stroke();
+    if (Math.abs(face) > 0.93) { ctx.fillStyle = "rgba(255, 255, 255, 0.85)"; ctx.beginPath(); ctx.ellipse(-wide * 0.35, -R * 0.4, R * 0.24, R * 0.13, -0.7, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
 }
 
 /* --------------------------------- PAUSE --------------------------------- */

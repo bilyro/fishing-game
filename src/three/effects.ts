@@ -39,7 +39,7 @@ export class Effects {
       this.color.copy(solid(p.color));
       if (p.ring) {
         if (r >= MAX) continue;
-        this.at.position.set(toWorldX(p.x), toWorldY(p.y) + 5, 0);
+        this.at.rotation.z = 0; this.at.position.set(toWorldX(p.x), toWorldY(p.y) + 5, 0);
         this.at.scale.setScalar(p.r * 1.5);
         this.at.updateMatrix();
         this.rings.setMatrixAt(r, this.at.matrix);
@@ -47,7 +47,8 @@ export class Effects {
       } else {
         if (d >= MAX) continue;
         this.at.position.set(toWorldX(p.x), toWorldY(p.y), (((p.max * 9973) % 1) - 0.5) * 60);
-        this.at.scale.setScalar(p.r * (0.35 + 0.75 * Math.sqrt(a)));
+        const size = p.r * (0.35 + 0.75 * Math.sqrt(a)), long = p.float ? 1 : 1 + Math.min(1.2, Math.hypot(p.vx, p.vy) / 260);
+        this.at.scale.set(size * long, size / Math.sqrt(long), size / Math.sqrt(long)); this.at.rotation.z = p.float ? 0 : Math.atan2(-p.vy, p.vx);
         this.at.updateMatrix();
         this.drops.setMatrixAt(d, this.at.matrix);
         this.drops.setColorAt(d++, this.color);
