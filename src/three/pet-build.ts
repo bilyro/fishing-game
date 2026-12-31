@@ -29,7 +29,9 @@ export interface Build {
   /** Hangs out as the mouth opens. */
   tongue?(): BufferGeometry;
   ear?(): BufferGeometry;
+  /** A front leg on its two bones and its paw, and a hind foot lying flat. */
   leg?(): BufferGeometry;
+  hind?(): BufferGeometry;
   foot?(): BufferGeometry;
   wing?(): BufferGeometry;
   tail?(): BufferGeometry;
@@ -110,10 +112,9 @@ const catBody: Field = (x, y, z) => {
   d = melt(d, egg(x, y, z, [2.6, 17.2, 0], [4.4, 5.4, 4.5]), 3);
   d = melt(d, bar(x, y, z, [1.2, 18.4, 0], [3.8, 25.4, 0], 5.0, 4.7), 3);
   d = melt(d, bar(x, y, a, [2.8, 17.6, 2.6], [2.9, 12.8, 2.9], 2.5, 2.1), 1.8);
-  // The folded hind leg: a round thigh, the knee, and a long foot flat on the boards.
+  // The folded hind leg: a round thigh, the knee, and where the foot joins on.
   let leg = egg(x, y, a, [-1.6, 7.0, 5.0], [6.0, 6.1, 2.9], 0.5); leg = melt(leg, bar(x, y, a, [1.8, 5.4, 6.2], [-2.6, 1.9, 6.4], 2.0, 1.6), 2);
-  leg = melt(leg, bar(x, y, a, [-3.6, 1.45, 6.4], [5.0, 1.3, 6.9], 1.35, 1.35), 1.0); leg = melt(leg, egg(x, y, a, [5.7, 1.35, 6.9], [2.0, 1.4, 1.75]), 0.7);
-  leg += 0.30 * gauss(a - 6.45, 0.17) * step01(5.4, 6.8, x) + 0.30 * gauss(a - 7.40, 0.17) * step01(5.4, 6.8, x);
+  leg = melt(leg, bar(x, y, a, [-3.4, 1.4, 6.3], [2.6, 1.3, 6.7], 1.15, 1.1), 1.0);
   d = melt(d, leg, 0.9);
   return d - 0.16 * (rough(x * 0.7, y * 0.7, z * 0.9) - 0.5);
 };
@@ -136,6 +137,7 @@ const catSkull: Field = (x, y, z) => {
   d = melt(d, egg(x, y, a, [3.6, 1.6, 2.6], [2.6, 2.2, 2.2]), 1.6);                       // cheeks
   d = melt(d, bar(x, y, z, [4.6, 4.4, 0], [7.0, 2.7, 0], 1.7, 0.95), 1.3);                  // nose
   d = melt(d, egg(x, y, a, [6.45, 1.35, 0.95], [1.5, 1.15, 1.25]), 0.55);                   // whisker pads
+  d = melt(d, egg(x, y, a, [0.9, 6.4, 2.75], [1.6, 1.3, 1.9]), 1.4);                         // where the ears stand
   d += 0.55 * gauss(Math.hypot(x - 5.9, (y - 4.0) * 1.1, a - 2.55), 1.15);                   // sockets
   d += 0.12 * gauss(a, 0.16) * step01(5.8, 6.6, x) * step01(2.2, 1.6, y);                    // the split lip
   return d - 0.10 * (rough(x, y, z) - 0.5);
@@ -154,16 +156,19 @@ const catFace = (q: V3, n: V3): V3 => {
   for (const [Y, Z] of [[1.6, 1.3], [1.2, 1.7], [1.7, 1.9]] as const) c = mix(c, RUST, 0.7 * gauss(Math.hypot(y - Y, a - Z), 0.14) * step01(6, 6.6, x));
   return c;
 };
-/** A pointed ear on its cat: fur behind, bare and pink inside, long hairs across it. */
+/** How far a spot is from a cat's ear standing at the origin and open toward +x: a tall hollow cone with a thick rim, flared where it joins the head. */
+const earCone = (x: number, y: number, z: number, thin: number): number => { const t = Math.min(1, Math.max(0, (y + 1.6) / 5.9)), root = 1 - 0.62 * step01(1.1, -1.4, y), w = 2.75 * root * (1 - t) ** 0.62 * (1 + 0.10 * Math.sin(t * Math.PI)) + 0.16 - thin, d = 1.75 * root * (1 - t) ** 0.72 + 0.16 - thin, k = Math.hypot((x + 0.45 * t * t) / Math.max(0.05, d), (z - 0.42 * t) / Math.max(0.05, w)); return Math.max((k - 1) * Math.min(d, w), y - 4.35 + thin * 1.5, -1.6 - y); };
+const catLug: Field = (x, y, z) => { const hollow = earCone(x - 0.95 - 0.12 * y, y, z, 0.36); return -melt(-earCone(x, y, z, 0), Math.max(hollow, 0.2 - y), 0.16); };
+/** Furred behind and at the rim, bare and pink within, with long pale hairs over the opening. */
 const catEar = (): BufferGeometry => solid((p) => {
-  for (const back of [1, 0]) p.surf(12, 14, (u, v) => {
-    const b = v * 2 - 1, wide = 2.45 * (1 - u) ** 0.72, cup = (0.95 - 0.55 * u) * (1 - b * b), y = 3.7 * u;
-    return { p: [-0.55 * u * u - cup * (back ? 0.95 : 0.72) + 0.30, y - 0.35 * b * b * (1 - u), b * wide + 0.32 * u], c: dye(back ? mix(mix(ORANGE, RUST, 0.35 + 0.55 * step01(0.55, 1, u)), HONEY, 0.25 * grit(u * 9, b * 8, 1)) : mix(mix(PINK, tint("#b5605a"), 0.65 * (1 - b * b) * (1 - u)), ORANGE, step01(0.70, 0.95, Math.max(Math.abs(b), u)))) };
-  });
-  const r = rnd(5); for (let i = 0; i < 22; i++) bristle(p, [0.15, 0.1 + 0.9 * r(), (r() < 0.5 ? -1 : 1) * (0.7 + 0.9 * r())], [0.12, 0.9, -0.2 + 0.4 * r()], 0.9 + 0.7 * r(), 0.11, mix(CREAM, HONEY, 0.4 * r()), 0.05);
+  const inside = (q: V3): number => step01(0.42, 0.05, earCone(q[0] - 0.95 - 0.12 * q[1], q[1], q[2], 0.36)) * step01(-0.35, 0.25, q[0] + 0.45) * step01(0.0, 0.5, q[1]);
+  const hue: Hue = (q, n) => { const t = (q[1] + 1) / 5.3, back = mix(mix(ORANGE, RUST, 0.25 * grit(q[0] * 2, q[1] * 2, q[2] * 2) + 0.60 * step01(0.72, 1, t)), HONEY, 0.45 * step01(0.2, 0.9, n[0])); return mix(back, mix(mix(PINK, tint("#c26b62"), 0.7 * step01(0.55, 0.05, t)), HONEY, 0.35 * step01(0.55, 0.95, t)), inside(q) * step01(0.15, 0.5, n[0] + 0.55 * step01(1, 0, Math.abs(q[2]) / 2))); };
+  mold(p, catLug, [-3, -1.9, -3.6], [3.4, 5, 3.8], 0.25, (q, n, open) => mix(hue(q, n), tint("#6a2f1c"), (1 - open) * 0.45), 0.6);
+  coat(p, catLug, 5, 420, [-3, -1, -3.4], [1, 3.6, 3.4], 0.50, 0.10, (q) => [-0.10, 0.9, -0.38 * Math.sign(q[2] - 0.2)], hue, (q, n) => n[0] < 0.2 && q[1] > -0.8);
+  const r = rnd(5); for (let i = 0; i < 40; i++) { const s = r() < 0.62 ? -1 : 1, y = -0.2 + 1.9 * r(), w = 2.2 * (1 - (y + 1.6) / 5.9) ** 0.62; bristle(p, [0.75 - 0.25 * r(), y, s * w * (0.86 + 0.1 * r())], [0.30, 0.75, -s * (0.35 + 0.35 * r())], 1.1 + 0.9 * r(), 0.10, mix(CREAM, HONEY, 0.45 * r()), 0.02); }
 });
 const CAT: Build = {
-  spine: [-4, 7.5, 0], neck: [1.4, 18.6, 0], skull: [1.5, 4.0, 0], big: 1.34, limb: [[2.9, 15.0, 2.9], [1.7, 8.9, 3.1], [4.3, 1.6, 2.8]], tailAt: [-10.6, 2.6, 0], tailLong: 24, jawAt: [4.6, 1.1, 0], earAt: [1.0, 6.7, 2.95],
+  spine: [-4, 7.5, 0], neck: [1.4, 18.6, 0], skull: [1.5, 4.0, 0], big: 1.34, limb: [[2.9, 15.0, 2.9], [1.7, 8.9, 3.1], [4.3, 1.6, 2.8]], tailAt: [-10.6, 2.6, 0], tailLong: 24, jawAt: [4.6, 1.1, 0], earAt: [0.8, 6.75, 2.9],
   eye: { at: [4.95, 4.0, 2.42], r: 1.42, out: 0.42, iris: "#9fbf3e", rim: "#5c7a1e", slit: 0.42, lid: "#f3bf85" },
   body: catBody, hue: catHue, skull0: catSkull, face: catFace, blend: 3.4, box: [[-14, -0.6, -10], [15.5, 38, 10]], crease: "#5a2a12",
   chest: (x, y, z) => step01(6, 15.5, y + 0.25 * x) * (1 - step01(3.6, 5.2, S(z)) * step01(14, 10, y)),
@@ -179,10 +184,10 @@ const CAT: Build = {
   }),
   ear: catEar,
   leg: () => paw(CAT, (x, y, z) => {
-    let d = melt(bar(x, y, z, [2.9, 15.0, 2.9], [1.7, 8.9, 3.1], 2.35, 1.62), bar(x, y, z, [1.7, 8.9, 3.1], [3.0, 2.4, 2.9], 1.62, 1.28), 0.9); d = melt(d, egg(x, y, z, [4.1, 1.25, 2.8], [2.05, 1.3, 1.65]), 0.8);
-    for (const k of [-0.85, 0, 0.85]) d = melt(d, egg(x, y, z, [5.35 - 0.25 * Math.abs(k), 1.05, 2.8 + k], [0.95, 0.95, 0.52]), 0.18);
+    const d = melt(bar(x, y, z, [2.9, 15.0, 2.9], [1.7, 8.9, 3.1], 2.35, 1.55), bar(x, y, z, [1.7, 8.9, 3.1], [3.1, 2.4, 2.85], 1.55, 1.12), 0.9);
     return d - 0.10 * (rough(x, y, z) - 0.5);
-  }, (q) => { const c = tabby(q, [0, 0, 1], q[1] * 1.25, step01(0.5, 1.5, q[0] - 2.4) * 0.5); return mix(c, CREAM, step01(4.6, 3.4, q[1] + 0.9 * (grit(q[0] * 1.3, 0, q[2] * 1.3) - 0.5))); }),
+  }, (q) => { const c = tabby(q, [0, 0, 1], q[1] * 1.25, step01(0.5, 1.5, q[0] - 2.4) * 0.5); return mix(c, CREAM, step01(4.9, 3.7, q[1] + 1.1 * (grit(q[0] * 1.3, 0, q[2] * 1.3) - 0.5))); }, 1.0, PINK),
+  hind: () => sole(5.0, 6.9, 1.02, (q, n) => mix(catHue(q, n), CREAM, step01(0.4, 2.4, q[0] + 1.4 * (grit(q[0], q[1] * 1.3, q[2] * 1.3) - 0.5))), PINK),
   tail: () => tailed((p) => {
     const r = (t: number): number => (1.75 + 0.25 * Math.sin(t * 5)) * (1 - 0.32 * t), hue = (t: number, a: number): V3 => mix(mix(ORANGE, RUST, 0.8 * step01(0.05, 0.6, Math.sin(t * 44 + 0.8 * grit(a * 2, t * 6, 1)))), CREAM, step01(0.86, 0.91, t + 0.03 * Math.sin(a * 5)));
     limb(p, [[1.5, 0, 0], [-8, 0, 0], [-16, 0, 0], [-24, 0, 0]], [0, 0, 1], (t) => [r(t), r(t)], (t, a) => [mix(hue(t, a), RUST, 0.25 * grit(t * 30, a * 5, 3)), 0.14 * grit(t * 40, a * 6, 2)], 46, 18);
@@ -191,16 +196,39 @@ const CAT: Build = {
 };
 const P = Math.PI / 2;
 
+/** Four round toes on a paw standing at (cx, 0, cz): the middle two in front, clefts between them. */
+const TOES: [out: number, side: number, size: number][] = [[1.42, 0.52, 1], [1.42, -0.52, 1], [0.86, 1.36, 0.92], [0.86, -1.36, 0.92]];
+const toes = (x: number, y: number, z: number, cx: number, cz: number, k: number): number => {
+  if (Math.hypot(x - cx, z - cz) > 6) return Math.hypot(x - cx, z - cz) - 3.5;
+  let d = egg(x, y, z, [cx - 0.35 * k, 1.35 * k, cz], [1.75 * k, 1.30 * k, 1.62 * k]), t = 99;
+  for (const [o, s, n] of TOES) t = melt(t, egg(x, y, z, [cx + o * k, 0.92 * k * n, cz + s * k], [1.12 * k * n, 0.94 * k * n, 0.62 * k * n], -0.12), 0.07);
+  d = melt(d, t, 0.42 * k); return Math.max(d, -y);
+};
+/** The pads under it, where it is seen from below. */
+const pads = (c: V3, q: V3, n: V3, cx: number, cz: number, k: number, pad: V3): V3 => {
+  let p = step01(1.0, 0.75, Math.hypot((q[0] - cx + 0.2 * k) / 1.05, (q[2] - cz) / 1.15) / k); for (const [o, s] of TOES) p = Math.max(p, step01(0.62, 0.42, Math.hypot((q[0] - cx - (o + 0.15) * k) / 1.3, q[2] - cz - s * k) / k));
+  return mix(c, pad, p * step01(-0.55, -0.8, n[1]));
+};
+/** Claws just showing at the ends of its toes. */
+const claws = (p: Parts, cx: number, cz: number, k: number, hue: string): void => { for (const [o, s, n] of TOES) p.spike([cx + (o + 0.86 * n) * k, 0.86 * k * n, cz + s * k], [0.80, -0.60, s * 0.08], 0.62 * k, 0.21 * k, hue); };
+
 /** A front leg over its two bones and its paw. */
-function paw(b: Build, f: Field, hue: (q: V3) => V3): BufferGeometry {
-  const [top, elbow, foot] = b.limb!, lo: V3 = [Math.min(top[0], elbow[0]) - 4, -0.8, top[2] - 4], hi: V3 = [foot[0] + 4, top[1] + 4, top[2] + 4];
-  const wrist = foot[1] + 1.9;
+function paw(b: Build, f: Field, hue: (q: V3) => V3, k: number, pad: V3): BufferGeometry {
+  const [top, elbow, foot] = b.limb!, lo: V3 = [Math.min(top[0], elbow[0]) - 4, -0.5, top[2] - 4], hi: V3 = [foot[0] + 4.4, top[1] + 4, top[2] + 4], wrist = foot[1] + 1.9;
+  const whole: Field = (x, y, z) => y > 5 ? f(x, y, z) : melt(f(x, y, z), toes(x, y, z, foot[0], foot[2], k), 0.8);
   return rig(solid((p) => {
-    mold(p, f, lo, hi, 0.42, (q, _n, open) => mix(hue(q), tint("#4a2414"), (1 - open) * 0.6), 0.8);
-    coat(p, f, 41, 520, lo, hi, 0.95, 0.15, () => [-0.12, -0.95, 0], (q) => hue(q), (q) => q[1] > 2.6 && q[1] < top[1]);
-    for (const k of [-0.85, 0, 0.85]) p.ball([foot[0] + (b === DOG ? 2.35 : 1.95), 0.75, foot[2] + k * 1.05], [0.42, 0.24, 0.17], b === DOG ? "#2b211c" : "#f3dcc8", 0, {}, 6);
-  }), (_x, y) => { const k = step01(elbow[1] + 1.6, elbow[1] - 1.6, y), w = step01(wrist + 0.9, wrist - 0.9, y); return [[0, 1 - k], [1, k * (1 - w)], [2, k * w]]; });
+    mold(p, whole, lo, hi, 0.27, (q, n, open) => mix(pads(hue(q), q, n, foot[0], foot[2], k, pad), tint("#4a2414"), (1 - open) * 0.75), 0.42);
+    coat(p, whole, 41, 620, lo, hi, 0.85, 0.13, () => [-0.10, -0.95, 0], (q) => hue(q), (q) => q[1] > 2.4 * k && q[1] < top[1]);
+    if (b === DOG) claws(p, foot[0], foot[2], k, "#2b211c");
+  }), (_x, y) => { const j = step01(elbow[1] + 1.6, elbow[1] - 1.6, y), w = step01(wrist + 0.9, wrist - 0.9, y); return [[0, 1 - j], [1, j * (1 - w)], [2, j * w]]; });
 }
+/** A long hind foot flat on the boards, heel at x = -4. */
+const sole = (cx: number, cz: number, k: number, hue: Hue, pad: V3, claw?: string): BufferGeometry => solid((p) => {
+  const f: Field = (x, y, z) => melt(Math.max(bar(x, y, z, [-3.6, 1.35, cz - 0.5], [cx - 0.8, 1.40 * k, cz], 1.28, 1.42 * k), -y), toes(x, y, z, cx, cz, k), 0.8);
+  mold(p, f, [-5.6, -0.5, cz - 3.4], [cx + 4.2, 4.2, cz + 3.2], 0.29, (q, n, open) => mix(pads(hue(q, n), q, n, cx, cz, k, pad), tint("#4a2414"), (1 - open) * 0.75), 0.42);
+  coat(p, f, 43, 260, [-5, 1, cz - 3], [cx, 4, cz + 3], 0.8, 0.13, () => [0.85, -0.30, 0], (q, n) => hue(q, n), (q, n) => n[1] > 0);
+  if (claw) claws(p, cx, cz, k, claw);
+});
 
 /* ---------------------------------- dog ---------------------------------- */
 
@@ -213,8 +241,7 @@ const dogBody: Field = (x, y, z) => {
   d = melt(d, bar(x, y, z, [1.6, 20.5, 0], [4.6, 28.6, 0], 5.3, 4.4), 3);
   d = melt(d, bar(x, y, a, [2.8, 19.6, 3.0], [2.7, 14.2, 3.3], 2.7, 2.2), 1.8);
   let leg = egg(x, y, a, [-2.4, 7.6, 4.8], [6.0, 5.6, 2.9], 0.6); leg = melt(leg, bar(x, y, a, [1.6, 6.8, 6.2], [-4.6, 2.6, 6.4], 1.9, 1.35), 1.8);
-  leg = melt(leg, bar(x, y, a, [-4.8, 1.9, 6.4], [4.6, 1.45, 7.0], 1.3, 1.35), 0.9); leg = melt(leg, egg(x, y, a, [5.3, 1.45, 7.0], [2.3, 1.5, 1.85]), 0.7);
-  leg += 0.32 * gauss(a - 6.5, 0.18) * step01(5.4, 6.8, x) + 0.32 * gauss(a - 7.55, 0.18) * step01(5.4, 6.8, x);
+  leg = melt(leg, bar(x, y, a, [-4.6, 1.7, 6.4], [2.4, 1.4, 6.8], 1.2, 1.15), 0.9);
   return melt(d, leg, 0.9) - 0.12 * (rough(x * 0.7, y * 0.7, z * 0.9) - 0.5);
 };
 const dogHue = (q: V3, n: V3): V3 => {
@@ -244,7 +271,7 @@ const dogFace = (q: V3): V3 => {
   return c;
 };
 const DOG: Build = {
-  spine: [-4.8, 8, 0], neck: [1.8, 20.6, 0], skull: [2.0, 5.0, 0], big: 1.30, limb: [[2.8, 17.0, 3.1], [1.4, 10.4, 3.4], [4.4, 1.7, 3.1]], tailAt: [-11.6, 4.0, 0], tailLong: 17, jawAt: [3.6, 0.75, 0], earAt: [0.3, 6.4, 2.9],
+  spine: [-4.8, 8, 0], neck: [1.8, 20.6, 0], skull: [2.0, 5.0, 0], big: 1.30, limb: [[2.8, 17.0, 3.1], [1.4, 10.4, 3.4], [4.4, 1.7, 3.1]], tailAt: [-11.6, 4.0, 0], tailLong: 17, jawAt: [3.6, 0.75, 0], earAt: [-0.2, 6.3, 3.05],
   eye: { at: [4.35, 4.65, 2.02], r: 1.14, out: 0.36, iris: "#6b3a16", rim: "#2f180a", slit: 1, lid: "#b57a48" },
   body: dogBody, hue: dogHue, skull0: dogSkull, face: dogFace, blend: 3.4, box: [[-14.5, -0.6, -10], [19, 40, 10]], crease: "#33190c",
   chest: (x, y, z) => step01(7, 17, y + 0.25 * x) * (1 - step01(3.6, 5.2, S(z)) * step01(15, 11, y)),
@@ -273,20 +300,25 @@ const DOG: Build = {
   tongue: () => solid((p) => {
     limb(p, [[0.8, 0.1, 0], [3.0, 0.35, 0], [5.0, 0.35, 0.1], [6.1, -0.9, 0.25], [6.2, -2.2, 0.35]], [0, 0, 1], (t) => [0.22, 1.12 - 0.25 * t], (t, a, q) => [mix(tint("#e8737c"), tint("#b8434f"), 0.7 * gauss(q[2] - 0.12, 0.16) + 0.2 * grit(q[0] * 3, q[1] * 3, q[2] * 3)), 0], 24, 14);
   }),
-  // Up from the side of its head, then folded forward and down.
+  // A soft ear: out from the top of its head, over, and down beside its cheek.
   ear: () => solid((p) => {
-    const way: V3[] = [[-0.3, -0.9, -0.3], [-0.6, 0.6, 0.35], [-0.35, 1.35, 0.85], [0.15, 1.45, 1.25], [0.7, 0.8, 1.6], [1.15, -0.5, 1.8], [1.5, -2.0, 1.7]], wide = [1.75, 2.0, 2.0, 1.85, 1.55, 1.0, 0.12];
-    for (const side of [0.10, -0.10]) p.surf(26, 14, (u, v) => {
-      const b = v * 2 - 1, q = along(way, u), k = u * 5.999, i = Math.floor(k), w = wide[i]! + (wide[i + 1]! - wide[i]!) * (k - i), inside = side < 0;
-      const s: V3 = [q[0] + b * w * 0.86, q[1] - 0.12 * b * w - 0.40 * b * b * (1 - u), q[2] - b * w * 0.42 + side + 0.45 * (1 - b * b) * (1 - u)];
-      return { p: s, c: dye(inside ? mix(BARK, PINK, 0.30 * (1 - b * b) * step01(0.5, 0.1, u)) : mix(mix(BARK, BROWN, 0.55 * grit(s[0] * 1.5, s[1] * 1.5, s[2] * 1.5)), DARK, 0.30 * step01(0.6, 1, u))) };
-    });
+    const way: V3[] = [[-0.1, -0.7, -0.9], [-0.05, 0.45, 0.05], [0.05, 0.45, 1.05], [0.25, -0.75, 1.75], [0.55, -2.6, 2.0], [0.85, -4.5, 1.95], [1.05, -5.9, 1.7]], wide = [1.5, 1.85, 2.0, 2.15, 2.3, 1.95, 0.9], r = rnd(4);
+    const at = (u: number, a: number, out = 0): V3 => {
+      const q = along(way, u), e = along(way, Math.min(1, u + 0.02)), c = along(way, Math.max(0, u - 0.02)), T: V3 = [e[0] - c[0], e[1] - c[1], e[2] - c[2]], l = Math.hypot(T[1], T[2]) || 1, N: V3 = [0, -T[2] / l, T[1] / l];
+      const k = u * 5.999, i = Math.floor(k), f = k - i, end = Math.sqrt(Math.max(0, 1 - Math.max(0, (u - 0.80) / 0.20) ** 2)), w = (wide[i]! + (wide[i + 1]! - wide[i]!) * f) * end + out, b = Math.cos(a), thick = 0.34 * (1 - 0.35 * u) * end;
+      // Its edges curl in a little, and it is gathered where it leaves the head.
+      const lift = Math.sin(a) * thick + (0.42 - 0.75 * b * b) * (0.35 + 0.65 * u) * 0.75 * end + 0.10 * Math.sin(b * 5 + 1) * (1 - u);
+      return [q[0] + b * w, q[1] - N[1] * lift + 0.16 * b * w, q[2] - N[2] * lift];
+    };
+    const hue = (q: V3, u: number, a: number): V3 => { const c = mix(mix(BARK, BROWN, 0.60 * grit(q[0] * 1.3, q[1] * 1.3, q[2] * 1.3) + 0.25 * step01(0.3, 0, u)), DARK, 0.22 * step01(0.45, 1, u)); return Math.sin(a) < -0.25 ? mix(PINK, BARK, 0.55) : mix(c, [c[0] * 0.7, c[1] * 0.66, c[2] * 0.64], 0.4 * step01(0.5, 0.9, hairs(q, 0.15, 1, 12))); };
+    p.surf(40, 30, (u, v) => { const a = v * TAU, q = at(u, a); return { p: q, c: dye(hue(q, u, a)) }; });
+    for (let i = 0; i < 150; i++) { const u = 0.35 + 0.64 * r(), s = r() < 0.5 ? 0 : Math.PI, q = at(u, s, -0.12); bristle(p, q, [s ? -0.35 : 0.35, -0.9, 0.05], 0.75 + 0.35 * r(), 0.12, mix(BARK, BROWN, 0.5 * r()), 0); }
   }),
   leg: () => paw(DOG, (x, y, z) => {
-    let d = melt(bar(x, y, z, [2.8, 17.0, 3.1], [1.4, 10.4, 3.4], 2.6, 1.72), bar(x, y, z, [1.4, 10.4, 3.4], [3.0, 2.8, 3.1], 1.68, 1.30), 0.9); d = melt(d, egg(x, y, z, [4.3, 1.4, 3.1], [2.35, 1.45, 1.8]), 0.8);
-    for (const k of [-0.95, 0, 0.95]) d = melt(d, egg(x, y, z, [5.75 - 0.3 * Math.abs(k), 1.15, 3.1 + k], [1.1, 1.05, 0.58]), 0.18);
+    const d = melt(bar(x, y, z, [2.8, 17.0, 3.1], [1.4, 10.4, 3.4], 2.6, 1.72), bar(x, y, z, [1.4, 10.4, 3.4], [3.2, 2.8, 3.1], 1.62, 1.20), 0.9);
     return d - 0.08 * (rough(x, y, z) - 0.5);
-  }, (q) => { let c = mix(BROWN, BARK, 0.35 * step01(0.5, 0.8, rough(q[0] * 0.4, q[1] * 0.3, q[2] * 0.4))); c = mix(c, [c[0] * 0.7, c[1] * 0.66, c[2] * 0.64], 0.45 * step01(0.52, 0.9, hairs(q, 0, 1, 3))); return mix(c, MILK, step01(8.2, 6.4, q[1] + 1.6 * (grit(q[0] * 1.1, 0, q[2] * 1.1) - 0.5))); }),
+  }, (q) => { let c = mix(BROWN, BARK, 0.35 * step01(0.5, 0.8, rough(q[0] * 0.4, q[1] * 0.3, q[2] * 0.4))); c = mix(c, [c[0] * 0.7, c[1] * 0.66, c[2] * 0.64], 0.45 * step01(0.52, 0.9, hairs(q, 0, 1, 3))); return mix(c, MILK, step01(8.2, 6.4, q[1] + 1.6 * (grit(q[0] * 1.1, 0, q[2] * 1.1) - 0.5))); }, 1.10, DARK),
+  hind: () => sole(5.0, 7.0, 1.12, (q, n) => mix(dogHue(q, n), MILK, step01(0.2, 2.2, q[0] + 1.6 * (grit(q[0], q[1] * 1.1, q[2] * 1.1) - 0.5))), DARK, "#2b211c"),
   tail: () => tailed((p) => {
     const r = (t: number): number => 1.55 * (1 - 0.62 * t), hue = (t: number): V3 => mix(mix(BROWN, BARK, 0.6), MILK, step01(0.80, 0.90, t));
     limb(p, [[1.5, 0, 0], [-5, 0, 0], [-11, 0, 0], [-17, 0, 0]], [0, 0, 1], (t) => [r(t), r(t)], (t, a) => [mix(hue(t), TAN, 0.3 * grit(t * 26, a * 5, 3)), 0.12 * grit(t * 30, a * 6, 2)], 38, 16);
@@ -321,13 +353,22 @@ function bill(p: Parts, up: number): void {
     return { p: [long * u, y + curve, wide * s], c: dye(hue) };
   });
 }
-/** An orange leg and a webbed foot. */
-const webbed = (tall: number, long: number, hue: V3, dark: V3, claw: string): BufferGeometry => solid((p) => {
-  limb(p, [[0, tall, 0], [-0.4, tall * 0.55, 0], [0, 0.9, 0], [0.5, 0.5, 0]], [0, 0, 1], (t) => [1.0 - 0.35 * Math.sin(t * Math.PI), 0.92 - 0.3 * Math.sin(t * Math.PI)], (t, a) => [mix(hue, dark, 0.55 * step01(0.2, 0.8, Math.sin(t * 46)) * 0.6 + 0.2 * grit(t * 20, a * 3, 1)), 0.05 * Math.sin(t * 46)], 26, 12);
-  const toe = (k: number): V3 => [long * Math.cos(k * 0.52), 0.34, long * Math.sin(k * 0.52)];
-  for (const k of [-1, 0, 1]) { const e = toe(k); limb(p, [[-0.3, 0.75, 0], [e[0] * 0.5, 0.62, e[2] * 0.5], [e[0], 0.38, e[2]]], [0, 1, 0], (t) => [0.62 - 0.18 * t, 0.50 - 0.15 * t], (t, a) => [mix(hue, dark, 0.35 * step01(0.2, 0.8, Math.sin(t * 30)) + 0.2 * grit(t * 9, a, k)), 0], 16, 10); p.spike([e[0] - 0.2, 0.42, e[2]], [Math.cos(k * 0.52), -0.12, Math.sin(k * 0.52)], 0.9, 0.24, claw); }
-  for (const k of [-0.5, 0.5]) p.surf(12, 10, (u, v) => { const a = (k + (v - 0.5)) * 0.52, r = long * u * (0.97 - 0.16 * Math.sin(v * Math.PI)); return { p: [r * Math.cos(a), 0.38 + 0.25 * (1 - u) - 0.14 * Math.sin(v * Math.PI), r * Math.sin(a)], c: dye(mix(mix(hue, dark, 0.30 + 0.25 * grit(u * 9, v * 6, k + 2)), hue, 0.3 * u)) }; });
-  limb(p, [[0, 0.8, 0], [-1.3, 0.45, 0]], [0, 1, 0], (t) => [0.40 - 0.2 * t, 0.34 - 0.15 * t], () => [mix(hue, dark, 0.35), 0], 6, 8);
+/** A bird's scaly leg and its foot: three knuckled toes, skin stretched between them, a small toe behind and blunt claws. `fat` is how thick they are. */
+const webbed = (tall: number, long: number, fat: number, hue: V3, dark: V3, claw: string): BufferGeometry => solid((p) => {
+  const SPREAD = 0.50, h = 0.42 * fat, tip = (k: number): V3 => [long * (k ? 0.93 : 1) * Math.cos(k * SPREAD), h * 0.95, long * (k ? 0.93 : 1) * Math.sin(k * SPREAD)];
+  const f: Field = (x, y, z) => {
+    const r = Math.hypot(x, z), a = Math.atan2(z, x), up = 0.95 * fat * step01(long * 0.62, 0, r);
+    let d = bar(x, y, z, [0, 1.1 * fat, 0], [-0.35, tall, 0], 0.74 * fat, 0.66 * fat); d = melt(d, egg(x, y, z, [-0.05, 1.15 * fat, 0], [1.0 * fat, 0.85 * fat, 0.92 * fat]), 0.7);
+    for (const k of [-1, 0, 1]) { const e = tip(k), s = Math.min(1, r / long); d = melt(d, bar(x, y, z, [0.1, 0.95 * fat, k * 0.25], e, 0.62 * fat, 0.36 * fat) - 0.09 * fat * Math.cos(s * 3 * TAU) * step01(0.2, 0.4, s), 0.28); }
+    d = melt(d, bar(x, y, z, [-0.4, 0.9 * fat, 0], [-1.6 * fat, 0.36 * fat, 0.35], 0.42 * fat, 0.24 * fat), 0.4);
+    const web = Math.max(Math.abs(y - h * 0.80 - up * 0.75) - 0.20, r - long * (0.80 + 0.13 * Math.cos(a / SPREAD * TAU)), (Math.abs(a) - SPREAD) * r);
+    return Math.max(melt(d, web, 0.35), -y);
+  };
+  mold(p, f, [-2.6 * fat, -0.4, -long * 0.62 - 1], [long + 1.2, tall + 1.2, long * 0.62 + 1], 0.29, (q, n, open) => {
+    const r = Math.hypot(q[0], q[2]), a = Math.abs(Math.atan2(q[2], q[0])), toe = q[1] > 1.6 * fat ? 1 : Math.max(gauss(a, 0.17), gauss(a - SPREAD, 0.17), step01(2.0, 1.0, r)), rings = q[1] > 1.6 * fat ? Math.sin(q[1] * 5.2 + 0.8 * n[2]) : Math.sin(r * 6.5);
+    let c = mix(mix(hue, dark, 0.42), hue, toe); c = mix(c, dark, 0.45 * step01(0.55, 0.95, rings) * toe * step01(-0.2, 0.5, Math.max(n[1], n[0])) + 0.18 * grit(q[0] * 2, q[1] * 2, q[2] * 2)); return mix(c, dark, (1 - open) * 0.7);
+  }, 0.5);
+  for (const k of [-1, 0, 1]) { const e = tip(k); p.spike([e[0] - 0.05, e[1] + 0.05, e[2]], [Math.cos(k * SPREAD), -0.35, Math.sin(k * SPREAD)], 0.75 * fat, 0.22 * fat, claw); }
 });
 const DUCK: Build = {
   spine: [0, 13, 0], neck: [6.6, 18.6, 0], skull: [1.5, 6.0, 0], big: 1.24, stand: [0.6, 0, 3.1], jawAt: [4.1, 1.55, 0], wingAt: [3.6, 17.2, 5.6],
@@ -357,7 +398,7 @@ const DUCK: Build = {
     for (let i = 0; i < 9; i++) { const x = -8.2 + i * 1.12, y = -2.7 - 0.9 * Math.sin(i / 8 * Math.PI); feather(p, [x, y, at(x, y)[2] + 0.10 + i * 0.02], [-0.90, -0.38 + wiggle(0.08), -0.10], [0, -0.1, 0.99], 5.2 - i * 0.15, 1.15, SNOW, tint("#b7c5d3")); }
     for (let row = 0; row < 4; row++) for (let i = 0; i < 8 - row; i++) { const x = -8.4 + i * 1.55 + row * 0.62 + wiggle(0.3), y = -1.9 + row * 1.12 + wiggle(0.25), n = face(x, y), q = at(x, y); feather(p, [q[0], q[1], q[2] + 0.12 + row * 0.10], [-0.90, -0.34 + wiggle(0.15), 0.36 * n[0]], n, 3.4 - row * 0.42, 1.15 - row * 0.12, SNOW, mix(SNOW, COOL, 0.75)); }
   }),
-  foot: () => webbed(9.5, 5.2, BILL, BURNT, "#5a3a1c")
+  foot: () => webbed(9.5, 5.2, 0.92, BILL, BURNT, "#5a3a1c")
 };
 
 /* -------------------------------- penguin -------------------------------- */
@@ -401,7 +442,7 @@ const PENGUIN: Build = {
     const f: Field = (x, y, z) => { const t = Math.min(1, Math.max(0, -y / 15.5)), wide = 2.5 + 0.7 * Math.sin(t * 2.6) - 1.5 * step01(0.6, 1, t); return egg(x, y, z, [-1.0 * t * t, Math.max(-15.5, Math.min(0, y)), 0.15], [wide, wide, 0.72 - 0.25 * t]) + (y > 0 ? 0.6 * y : 0) + (y < -15.5 ? -15.5 - y : 0) * 0.6; };
     mold(p, f, [-5.4, -18.4, -2], [4.8, 2.6, 2.4], 0.42, (q, n) => mix(mix(COAL, SLATE, 0.6 * step01(0.45, 0.85, hairs(q, 0.1, 1, 8)) + 0.2 * grit(q[0] * 2, q[1] * 2, 3)), SNOW, n[2] < -0.3 ? 0.85 : 0.9 * step01(-1.75, -2.25, q[0] + 1.0 * (q[1] / 15.5) ** 2 - 0.4 * Math.sin(-q[1] / 15.5 * 2.6)) * step01(-14, -11, q[1])), 0.6);
   }),
-  foot: () => webbed(3.0, 5.6, CORAL, EMBER, "#231a16")
+  foot: () => webbed(3.0, 5.4, 1.32, CORAL, EMBER, "#231a16")
 };
 
 export const PET_BUILDS: Record<string, Build> = { cat: CAT, dog: DOG, duck: DUCK, penguin: PENGUIN };
@@ -409,7 +450,7 @@ export const PET_BUILDS: Record<string, Build> = { cat: CAT, dog: DOG, duck: DUC
 /** An eye that looks along +x, its lid, and the glint on it, for a ball of size 1. */
 export const petEye = (iris: string, rim: string, slit: number): BufferGeometry => solid((p) => {
   const I = tint(iris), D = tint(rim), W = slit < 1 ? 0.95 : 0.62;                        // how far round the colour goes
-  p.surf(26, 32, (u, v) => { const a = u * Math.PI, b = v * TAU, y = Math.sin(a) * Math.sin(b), z = Math.sin(a) * Math.cos(b), in1 = Math.hypot(z / (slit < 1 ? 0.22 : 0.36), y / (slit < 1 ? 0.60 : 0.36)); return { p: [Math.cos(a), y, z], c: dye(a > Math.PI / 2 ? D : mix(mix(mix(I, [1, 1, 0.8], 0.35 * step01(0.2, -0.8, y)), D, step01(W * 0.72, W, a)), DARK, Math.max(step01(1.12, 0.94, in1), step01(W, W + 0.12, a)))) }; });
+  p.surf(44, 56, (u, v) => { const a = u * Math.PI, b = v * TAU, y = Math.sin(a) * Math.sin(b), z = Math.sin(a) * Math.cos(b), in1 = Math.hypot(z / (slit < 1 ? 0.22 : 0.36), y / (slit < 1 ? 0.60 : 0.36)); return { p: [Math.cos(a), y, z], c: dye(a > Math.PI / 2 ? D : mix(mix(mix(I, [1, 1, 0.8], 0.35 * step01(0.2, -0.8, y)), D, step01(W * 0.72, W, a)), DARK, Math.max(step01(1.12, 0.94, in1), step01(W, W + 0.12, a)))) }; });
 });
 export const petGlint = (): BufferGeometry => solid((p) => { p.ball([0.86, 0.42, 0.30], [0.14, 0.24, 0.24], "#ffffff", 0, {}, 10); p.ball([0.90, -0.30, -0.32], [0.08, 0.12, 0.12], "#dfe9f2", 0, {}, 8); });
 /** Half a shell over the eye, its rim along z. */

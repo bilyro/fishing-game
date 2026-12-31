@@ -44,11 +44,11 @@ export class Pet {
     if (b.wingAt) this.wings = pair([b.wingAt[0] - b.spine[0], b.wingAt[1] - b.spine[1], b.wingAt[2]], chest, b.wing!());
     if (b.stand) pair(b.stand, whole, b.foot!()).forEach((f, i) => { f.rotation.y = (i ? 1 : -1) * 0.22; });
     const e = b.eye, ball = petEye(e.iris, e.rim, e.slit), lid = petLid(e.lid), glint = petGlint();
-    if (id === "dog") for (const o of this.ears) o.scale.setScalar(0.88);
     for (const s of [1, -1]) {
       const g = new Group(), up = this.piece(lid), low = this.piece(lid), eye = this.piece(ball), shine = this.piece(glint); g.position.set(e.at[0], e.at[1], e.at[2] * s); g.rotation.y = -e.out * s; g.scale.setScalar(e.r); low.scale.y = -1;
       g.add(eye, up, low, shine); face.add(g); this.eyes.push({ all: g, ball: eye, up, low, glint: shine });
     }
+    if (b.hind) pair([0, 0, 0], hips, b.hind());
     if (b.limb) {
       const [a, m, z] = b.limb, right = b.leg!(), stood = [undo(a, m, SIDE), undo(m, z, SIDE)];
       for (const s of [1, -1]) {
@@ -84,7 +84,8 @@ export class Pet {
     if (this.tongue) { const k = clamp01(w.mouth * 1.4); this.tongue.scale.set(0.45 + 0.55 * k, 0.3 + 0.7 * k, 1); this.tongue.visible = k > 0.05; }
     const shut = clamp01(w.shut), open = 1 - shut;
     for (const e of this.eyes) { e.up.rotation.z = (0.78 + 0.30 * w.wide) * open - 0.18 * shut; e.low.rotation.z = -(0.80 + 0.1 * w.wide) * open - 0.22 * shut; e.ball.rotation.z = 0.12 * w.nod; e.glint.visible = shut < 0.6; e.all.scale.x = b.eye.r * (1 - 0.30 * shut); }
-    this.ears.forEach((o, i) => { const s = i ? -1 : 1, back = Math.max(0, -w.ears); o.rotation.set(s * (0.16 + 0.55 * back - 0.10 * Math.max(0, w.ears)), s * (id === "dog" ? 0.35 : -0.30 + 0.4 * back), (id === "dog" ? 0.05 : -0.05) + 0.75 * back - 0.10 * w.ears + (joy > 0.1 ? 0.28 * joy * (up - 0.4) : 0), "YXZ"); });
+    // A cat's ears turn and fold back; a dog's hang, lift a little when it listens, and fly up as it lands.
+    this.ears.forEach((o, i) => { const s = i ? -1 : 1, back = Math.max(0, -w.ears), up1 = Math.max(0, w.ears), fly = joy * (0.75 * Math.max(0, squash) + 0.35 * up); if (id === "dog") o.rotation.set(-s * (0.20 * up1 + 0.9 * fly - 0.05 * back), s * 0.10 * up1, 0.16 * back - 0.10 * up1 + 0.05 * Math.sin(time * 19) * pant - w.nod * 0.35, "YXZ"); else o.rotation.set(s * (0.14 + 0.42 * back - 0.08 * up1), s * (-0.45 + 0.45 * back - 0.10 * up1), -0.05 + 0.50 * back - 0.10 * w.ears, "YXZ"); });
     this.wings.forEach((o, i) => { const s = i ? -1 : 1, a = Math.max(0, w.wing); o.rotation.set(-s * (id === "duck" ? 1.35 * a : 0.17 + 1.4 * a), s * (id === "duck" ? 0.75 : 0) * Math.min(1, a * 1.5), id === "duck" ? -0.25 * a : 0.06 - 0.10 * a, "YXZ"); });
     // Tail: laid round its feet, or up and wagging, each joint a little behind the last.
     this.tail.forEach((j, i) => {
@@ -97,7 +98,7 @@ export class Pet {
     const [a, m, z] = b.limb, one = V(a).distanceTo(V(m)), two = V(m).distanceTo(V(z));
     for (const l of this.legs) {
       const s = l.s, from = new Vector3(a[0] - b.spine[0], a[1] - b.spine[1], a[2] * s).applyMatrix4(chest.matrix).applyMatrix4(hips.matrix), lift = s > 0 ? clamp01(w.paw) : 0, lick = Math.sin(time * 7.5) * 0.9;
-      const foot = new Vector3(z[0] + 13.5 * lie, z[1], z[2] * s * (1 + 0.25 * lie)).lerp(new Vector3(9.6, 22.2 + lick, 1.6 + 0.6 * lick), lift).addScaledVector(new Vector3(-1.6, 1.8, 0), up * joy);
+      const foot = new Vector3(z[0] + 13.5 * lie, z[1], z[2] * s * (1 + 0.25 * lie)).lerp(new Vector3(12.4, 17.0 + lick, 2.8 + 0.5 * lick), lift).addScaledVector(new Vector3(-1.6, 1.8, 0), up * joy);
       POLE.set(-1, 0.12 - 1.4 * lift + 0.7 * lie, 0.25 * lift + 0.9 * s * lie); const mid = bend(from, foot, one, two, POLE);
       lay(l.upper, from, mid, V(SIDE)); lay(l.lower, mid, foot, V(SIDE));
       // The paw stays flat on the boards, unless it is lifted.

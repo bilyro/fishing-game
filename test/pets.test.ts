@@ -112,3 +112,16 @@ test("a pet's head and body are one skin, and its tail stays put when it turns i
     assert.ok(shared > 300 && face > 1000, `${kind}: ${shared} spots bend at the neck, ${face} are its face`);
   }
 });
+
+test("every foot is whole and rests on the boards", () => {
+  for (const kind of KINDS) {
+    const b = PET_BUILDS[kind]!;
+    for (const [name, g] of [["front", b.leg?.()], ["hind", b.hind?.()], ["webbed", b.foot?.()]] as const) {
+      if (!g) continue;
+      g.computeBoundingBox(); const { min, max } = g.boundingBox!;
+      assert.ok(min.y > -0.35 && min.y < 0.25, `${kind}'s ${name} foot starts at ${min.y}`); assert.ok(max.x - min.x < 14, `${kind}'s ${name} foot is ${max.x - min.x} long`);
+      for (const v of g.getAttribute("position").array) if (!Number.isFinite(v)) assert.fail(kind + " has a broken " + name + " foot");
+    }
+    assert.equal(!!b.leg, !!b.hind, kind); assert.ok(b.leg ? b.ear : b.foot, kind);
+  }
+});
