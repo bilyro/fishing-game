@@ -35,7 +35,7 @@ const LEVEL = new Set(["crab", "jelly", "boot", "can"]);
 /** Where the line holds, if not at the front end of the body: under a bill or a hammer, a crab's shell, the top of a bell, a sneaker's ankle. */
 const MOUTH: Record<string, [number, number]> = {
   marlin: [0.29, -0.012], hammer: [0.4, -0.03], angler: [0.45, -0.05], reefoctopus: [0.3, 0.02], jelly: [0, 0.3], boxjelly: [0, 0.57],
-  crab: [0, 0.09], ice_crab: [0, 0.1], hermitcrab: [0.12, 0.08], seastar: [0, 0.42], boot: [-0.2, 0.2], can: [0, 0.24]
+  crab: [0, 0.09], ice_crab: [0, 0.1], hermitcrab: [0.08, -0.01], seastar: [0, 0.42], boot: [-0.2, 0.2], can: [0, 0.24]
 };
 
 export const creatureLength = (s: AnySpecies, sizeT: number): number => s.length * (0.82 + 0.36 * sizeT) * SIZE;
