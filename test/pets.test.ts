@@ -126,21 +126,21 @@ test("every foot is whole and rests on the boards", () => {
   }
 });
 
-test("the cat licks its paw, wipes it over its face from behind its ear, and sits on its other one", () => {
+test("the cat wets its paw, wipes its nose, its eye and behind its ear, and sits on its other one", () => {
   const pet = new Pet("cat"), mood = new PetMood(), b = PET_BUILDS.cat!, at = new Vector3();
   const { legs, face } = pet as unknown as { legs: { hand: Object3D; paw: Object3D }[]; face: Object3D };
-  let licks = 0, wipes = 0, lapping = false, up = false, high = -Infinity, near = Infinity, deep = Infinity, before: Vector3 | null = null;
-  for (let i = 0; i < 60 * 9; i++) {
+  let licks = 0, lapping = false, up = false, top = 0; const wipes: number[] = []; let high = -Infinity, near = Infinity, deep = Infinity, before: Vector3 | null = null;
+  for (let i = 0; i < 60 * 11.5; i++) {
     const time = 9.7 + i / 60, w = mood.update(moment("cat", "idle", time)); pet.pose(w, time, mood.beat, 0, -0.55); pet.group.updateMatrixWorld(true);
     if (w.lap > 0.6 && !lapping) licks++; lapping = w.lap > (lapping ? 0.3 : 0.6);
-    if (w.wipe > 0.8 && !up) wipes++; up = w.wipe > (up ? 0.3 : 0.8);
+    if (up && w.wipe < 0.1) wipes.push(top); up = w.wipe > (up ? 0.1 : 0.25); top = up ? Math.max(top, w.wipe) : 0;
     legs[1]!.paw.getWorldPosition(at); assert.ok(Math.abs(at.y - b.limb![3][1]) < 0.05, "its other paw leaves the boards");
     const paw = legs[0]!.paw; paw.getWorldPosition(at); if (before) assert.ok(at.distanceTo(before) < 1.6, `its paw jumps ${at.distanceTo(before)} at ${time}`); before = at.clone();
     if (w.paw < 0.95) continue;
     // The middle of its toes, seen from its face.
     const toes = face.worldToLocal(paw.localToWorld(new Vector3(1.4, 0, 0))), gap = b.skull0(toes.x, toes.y, toes.z); high = Math.max(high, face.worldToLocal(legs[0]!.hand.getWorldPosition(at)).y); deep = Math.min(deep, gap); if (w.wipe > 0.3 && w.away < 0.1) near = Math.min(near, gap);
   }
-  assert.equal(licks, 6, "licks"); assert.equal(wipes, 3, "wipes"); assert.ok(high > 5.5, "it only reaches " + high); assert.ok(near < 1.4, "it wipes the air: " + near); assert.ok(deep > -0.9, "its paw goes into its head: " + deep);
+  assert.equal(licks, 7, "licks"); assert.equal(wipes.length, 4, "wipes"); assert.ok(wipes[0]! < 0.5 && wipes[1]! > 0.55 && wipes[1]! < 0.85 && wipes[2]! > 0.85 && wipes[3]! > 0.85, "it wipes in the order " + wipes); assert.ok(high > 5.5, "it only reaches " + high); assert.ok(near < 1.4, "it wipes the air: " + near); assert.ok(deep > -0.9, "its paw goes into its head: " + deep);
 });
 
 test("a front leg grows out of the body and bends with its bones", () => {
@@ -148,5 +148,17 @@ test("a front leg grows out of the body and bends with its bones", () => {
     const b = PET_BUILDS[kind]!, g = pelt(b), I = g.getAttribute("skinIndex"), W = g.getAttribute("skinWeight"), Z = g.getAttribute("position"), n = [0, 0]; let shared = 0;
     for (let i = 0; i < I.count; i++) { let leg = 0; for (let k = 0; k < 4; k++) { const j = I.getComponent(i, k), w = W.getComponent(i, k); if (j < 4 || w < 1e-3) continue; leg += w; assert.equal(j < 6, Z.getZ(i) > 0, kind + "'s legs pull at each other"); n[j < 6 ? 0 : 1]!++; } if (leg > 0.1 && leg < 0.9) shared++; }
     assert.ok(n[0]! > 400 && n[1]! > 400 && shared > 200, `${kind}: ${n} on its legs, ${shared} shared`);
+  }
+});
+
+test("ears stand on the head, and bend along their length", () => {
+  for (const kind of ["cat", "dog"]) {
+    const b = PET_BUILDS[kind]!, g = b.ear!(), P = g.getAttribute("position"), W = g.getAttribute("skinWeight"), I = g.getAttribute("skinIndex"), on = [0, 0, 0]; let rooted = 0;
+    for (let i = 0; i < P.count; i++) {
+      for (let k = 0; k < 2; k++) if (W.getComponent(i, k) > 0.5) on[I.getComponent(i, k)]!++;
+      if (b.skull0(P.getX(i) + b.earAt![0], P.getY(i) + b.earAt![1], P.getZ(i) + b.earAt![2]) < 0) rooted++;
+      if (!Number.isFinite(P.getX(i) + P.getY(i) + P.getZ(i))) assert.fail(kind + "'s ear is broken");
+    }
+    assert.ok(on.every((n) => n > 200), `${kind}: ${on} spots on its joints`); assert.ok(rooted > 60, `${kind}: only ${rooted} spots are in its head`);
   }
 });

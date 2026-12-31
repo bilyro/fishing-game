@@ -28,7 +28,7 @@ export function petWish(m: PetMoment): PetWish {
   const w: PetWish = { ...CALM }, t = m.time, bird = m.kind === "duck" || m.kind === "penguin", down = clamp(Math.atan2(m.look.y, Math.max(60, m.look.x)), -0.55, 0.75);
   if (m.pose === "idle") {
     // It watches the water, then you, then the old man, and tends to itself.
-    const g = t % ROUND, you = span(g, 4.2, 7.2) * (m.busy ? 0 : 1), up = span(g, 8.2, 9.8) * (m.busy ? 0 : 1), self = span(g, 11.2, 15.4) * (m.busy ? 0 : 1);
+    const g = t % (m.kind === "cat" ? 22 : ROUND), you = span(g, 4.2, 7.2) * (m.busy ? 0 : 1), up = span(g, 8.2, 9.8) * (m.busy ? 0 : 1), self = span(g, 11.2, 15.4) * (m.busy ? 0 : 1);
     w.nod = down * (m.busy ? 0.8 : 0.45); w.turn = m.busy ? -0.35 : -0.65; w.ears = m.busy ? 0.9 : 0.3;
     w.turn -= 0.45 * you; w.nod += (0.05 - w.nod) * you + 0.30 * up; w.roll = 0.10 * Math.sin(t * 0.7) * you;
     w.ears += 0.7 * bump(g, 3.1, 0.12) + 0.7 * bump(g, 10.2, 0.12);
@@ -57,20 +57,20 @@ export function petWish(m: PetMoment): PetWish {
   return w;
 }
 
-/** When the cat licks its paw, how many times, and when it wipes its face with it. */
-const STROKE = 0.46, LICKS: [from: number, times: number][] = [[0.80, 4], [4.10, 2]], WIPE = 1.35, WIPES = [2.70, 5.05, 6.35];
+/** When the cat licks its paw and how many times, and when it wipes its face with it, how long that takes and how high it goes: its nose, then its eye, then twice from behind its ear, wetting the paw again in between. */
+const STROKE = 0.48, LICKS: [from: number, times: number][] = [[0.80, 3], [3.50, 2], [5.85, 2]], WIPES: [from: number, long: number, high: number][] = [[2.30, 1.15, 0.42], [4.52, 1.30, 0.76], [6.90, 1.50, 1], [8.30, 1.50, 1]], WASHED = 10.5;
 /** The cat washes its face, `t` seconds in. Its head does as much as its paw: it draws its tongue up the paw, then bows into it and pushes out from under it. */
 function wash(w: PetWish, t: number): void {
-  const at = span(t, 0, 8.2, 0.6); if (!at) return;
+  const at = span(t, 0, WASHED, 0.7); if (!at) return;
   const to = (k: Key, v: number): void => { w[k] += (v - w[k]) * at; };
   let lick = 0, lap = 0, draw = 0, wipe = 0, away = 0, bow = 0, push = 0;
   for (const [a, n] of LICKS) { const u = (t - a) / STROKE; if (u > -0.5 && u < n + 0.5) lick = span(u, -0.5, n + 0.5, 0.5); if (u > 0 && u < n) { lap = 0.5 - 0.5 * Math.cos(u * 2 * Math.PI); draw = -Math.sin(u * 2 * Math.PI); } }
-  // Up clear of its face and behind its ear, then down over ear, eye and cheek.
-  for (const a of WIPES) { const u = (t - a) / WIPE; if (u <= 0 || u >= 1) continue; wipe = step(u, 0.02, 0.38) * (1 - step(u, 0.46, 0.98)); away = span(u, 0, 0.50, 0.14); bow = span(u, 0.05, 1, 0.33); push = step(u, 0.46, 0.95) * (1 - step(u, 0.90, 1)); }
-  to("paw", span(t, 0.05, 8.1, 0.65)); to("wipe", wipe); to("away", away); to("lap", lap); to("mouth", 0.40 * lick * (0.35 + 0.65 * lap));
-  to("shift", -0.07); to("twist", 0.05 * bow); to("lean", 0.05 - 0.11 * bow); to("neck", -0.62 + 0.10 * bow);
-  to("nod", -0.86 + 0.15 * draw - 0.06 * bow + 0.36 * push); to("turn", -0.50 - 0.16 * bow + 0.20 * push); to("roll", 0.34 * bow * (1 - push) - 0.10 * push);
-  to("shut", Math.max(0.60 * lick, bow)); to("ears", 0.15 - 0.35 * bow);
+  // A half circle: up clear of its face, in behind, then down over whatever is below.
+  for (const [a, long, high] of WIPES) { const u = (t - a) / long; if (u <= 0 || u >= 1) continue; wipe = Math.max(wipe, high * step(u, 0, 0.42) * (1 - step(u, 0.46, 1))); away = Math.max(away, span(u, 0, 0.52, 0.18)); bow = Math.max(bow, (0.45 + 0.55 * high) * span(u, 0, 1, 0.38)); push = Math.max(push, high * step(u, 0.48, 0.90) * (1 - step(u, 0.84, 1))); }
+  to("paw", span(t, 0.05, WASHED - 0.1, 0.75)); to("wipe", wipe); to("away", away); to("lap", lap); to("mouth", 0.42 * lick * (0.35 + 0.65 * lap));
+  to("shift", -0.07 - 0.03 * bow); to("twist", 0.07 * bow); to("lean", 0.02 - 0.09 * bow); to("neck", -0.46 - 0.04 * bow);
+  to("nod", -0.70 + 0.17 * draw - 0.24 * bow + 0.36 * push); to("turn", -0.50 - 0.18 * bow + 0.22 * push); to("roll", 0.36 * bow * (1 - push) - 0.12 * push);
+  to("shut", Math.max(0.60 * lick, Math.min(1, bow * 1.5))); to("ears", 0.15 - 0.35 * bow); to("wag", 0.35);
 }
 
 const QUICK: Partial<Record<Key, number>> = { shut: 45, wing: 32, mouth: 22, paw: 11, wipe: 26, away: 26, lap: 34, ears: 22, turn: 7, nod: 13, lie: 4.5, joy: 13, sway: 16, lean: 10, wag: 6, tail: 7, curl: 6 };
