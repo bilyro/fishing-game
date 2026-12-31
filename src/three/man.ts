@@ -319,6 +319,8 @@ export class Man {
     this.belt.visible = !!COATS[coat]!.plaid;        // a coat hangs over it
     for (const a of this.arms) a.cloth.geometry = this.shape("sleeve_" + coat, () => sleeve(coat));
   }
+  /** The middle of his face and hat, in the world. */
+  hatAt(): Vector3 { this.head.updateWorldMatrix(true, false); return new Vector3(1, 15, 0).applyMatrix4(this.head.matrixWorld); }
   /** Shows only his hat, with whatever of it his head hides left out, or everything but it: for the shop's pictures. */
   only(part: "hat" | "rest"): void { this.hat.visible = part === "hat"; this.mat.colorWrite = this.skin.colorWrite = part === "rest"; }
 

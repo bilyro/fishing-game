@@ -1,3 +1,4 @@
+import { LAUNCH, flight } from "./rod";
 import { ctx, sceneText, tierColor, fillScreen, worldBounds } from "./render-scene";
 import { CONFIG, pointsFor, fmtKg, COMBO_POP_SCALE, COMBO_POP_DURATION, SPECIES } from "./config";
 import { state, revealing, toastFits, comboMult, inRound, isNight, isStorm } from "./state";
@@ -35,8 +36,7 @@ export function drawAim(): void {
   ctx.beginPath(); ctx.ellipse(tx, CONFIG.WATER_TOP + 6, 34, 11, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.setLineDash([8, 10]); ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(CONFIG.ROD_X, CONFIG.ROD_Y);
-  ctx.quadraticCurveTo((CONFIG.ROD_X + tx) / 2, CONFIG.ROD_Y - 120, tx, CONFIG.WATER_TOP + 4);
+  for (let i = 4; i <= 24; i++) { const p = flight(LAUNCH.x, LAUNCH.y, tx, i / 24); ctx.lineTo(p.x, p.y); }      // the way the lure will fly
   ctx.stroke();
   ctx.restore();
 }

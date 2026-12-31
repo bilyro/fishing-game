@@ -38,7 +38,7 @@ export const CONFIG: Config = {
   CAST_MIN_X: 400,         // nearest the line can land
   CAST_MAX_X: 1200,        // furthest the line can land
   CHARGE_SPEED: 1.15,      // how fast the power meter sweeps, full sweeps/sec
-  CAST_SECONDS: 0.55,      // flight time of the cast arc
+  CAST_SECONDS: 0.85,      // a whole cast: the swing of the rod, then the lure's flight
 
   // Line control
   SINK_SPEED: 330,         // hook descent, units/sec

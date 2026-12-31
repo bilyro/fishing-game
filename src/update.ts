@@ -40,7 +40,7 @@ import { claimWanted, missingWanted, pickWanted, rollChest, tickChest } from "./
 import { beginGuide, leaveGuide, tickGuide } from "./guide";
 import { dailyCatch, tickGoals } from "./daily";
 import type { Outfit } from "./outfits";
-import { LURE_HANG, LURE_RING } from "./rod";
+import { LURE_HANG, LURE_RING, RELEASE, flight, flyFloat, flying, hangPoint, swing, swingRod } from "./rod";
 import { gear, lvl, skillLevel, skillCost, upgradeCost, haulBonus } from "./gear";
 import { state, setPhase, comboMult, inRound, revealing, roundOn, toastFits, isStorm } from "./state";
 import { sfxTap, sfxCast, sfxSplash, sfxJig, sfxBite, sfxLand, sfxSnap, sfxWhiff, sfxSpook, sfxLunge, sfxBuy, sfxRoundOver } from "./audio";
@@ -58,10 +58,14 @@ const isMood = (m: Mood, target: Mood): boolean => m === target;
 
 /** Swings the lure back to where it hangs from the rod between casts. */
 function hangLure(dt: number): void {
-  const h = state.hook, k = Math.min(1, dt * 5);
-  h.x = lerp(h.x, CONFIG.ROD_X, k);
-  h.y = lerp(h.y, LURE_HANG + LURE_RING, k);
+  const h = state.hook, to = hangPoint(), away = Math.hypot(to.x - h.x, to.y + LURE_RING - h.y);
+  // Once it is home it stays on its line, wherever the rod swings.
+  home = state.phase === "aiming" && (home || away < 1.5);
+  const k = home ? 1 : Math.min(1, dt * (5 + 12 * swing.s));
+  h.x = lerp(h.x, to.x, k);
+  h.y = lerp(h.y, to.y + LURE_RING, k);
 }
+let home = false;
 
 export function startRound(): void {
   const r = state.round;
@@ -234,12 +238,10 @@ export function buyPlace(id: keyof Unlocks): boolean {
 
 function launchCast(): void {
   const h = state.hook;
-  h.fromX = CONFIG.ROD_X;
   h.targetX = lerp(CONFIG.CAST_MIN_X, CONFIG.CAST_MAX_X, state.cast.power);
   h.targetY = CONFIG.DEFAULT_DEPTH;
   h.castT = 0; h.stillT = 0; h.quietT = 0; h.teased = 0;
-  h.y = CONFIG.ROD_Y;
-  h.x = CONFIG.ROD_X;
+  home = false; flying.on = false;
   sfxCast();
   setPhase("casting");
 }
@@ -738,6 +740,9 @@ function updateRig(dt: number): void {
     ? runBend(r) ?? clamp(ROD_BEND_BASE + r.strain * (1 - ROD_BEND_BASE), 0, 1)
     : 0;
   state.rodBend += (target - state.rodBend) * Math.min(1, dt * ROD_BEND_EASE);
+  // He draws the rod back as the meter fills, and whips it over as he lets go.
+  const p = state.phase === "aiming" ? state.cast.power : 0;
+  swingRod(dt, p > 0 ? 0.3 + 0.7 * p : 0, state.phase === "casting" ? state.hook.castT : null);
 }
 
 /* The Phantom's own clock — a rare, oversized shadow with no bite, no stats,
@@ -833,22 +838,28 @@ export function update(dt: number): void {
     }
 
     case "casting": {
-      h.castT += dt;
-      const t = Math.min(1, h.castT / CONFIG.CAST_SECONDS);
-      h.x = lerp(h.fromX, h.targetX, t);
-      h.y = lerp(CONFIG.ROD_Y, CONFIG.WATER_TOP, t) - Math.sin(t * Math.PI) * 90;  // arc
+      const was = h.castT; h.castT += dt;
+      const t = clamp((h.castT - RELEASE) / (CONFIG.CAST_SECONDS - RELEASE), 0, 1);
+      if (h.castT < RELEASE) { const at = hangPoint(); h.x = at.x; h.y = at.y + LURE_RING; break; }      // still on the rod
+      if (was < RELEASE) { flying.fromX = h.x; flying.fromY = h.y; }
+      const at = flight(flying.fromX, flying.fromY, h.targetX, t), next = flight(flying.fromX, flying.fromY, h.targetX, t + 0.02);
+      h.x = at.x; h.y = at.y; flyFloat(h.x, h.y, next.x - at.x, next.y - at.y, t);
       if (t >= 1) {
         h.x = h.targetX; h.y = CONFIG.WATER_TOP;
-        addSplash(h.x, CONFIG.WATER_TOP, 14, 150);
+        addSplash(h.x, CONFIG.WATER_TOP, 16, 150);
+        addSplash(h.x, CONFIG.WATER_TOP, 8, 60);
         addRipple(h.x, CONFIG.WATER_TOP);
-        sfxSplash();
+        sfxSplash(); flying.on = false;
         setPhase("sinking");
       }
       break;
     }
 
     case "sinking": {
+      const deep = h.y - CONFIG.WATER_TOP;
       h.y = Math.min(h.targetY, h.y + CONFIG.SINK_SPEED * dt);
+      // The line comes down on the water after it, from the float back to the rod.
+      for (const k of [0.16, 0.34, 0.52]) if (deep < 190 * k && h.y - CONFIG.WATER_TOP >= 190 * k) addRipple(h.x - (h.x - CONFIG.ROD_X) * k, CONFIG.WATER_TOP, 0.35);
       consumePress(); consumeRelease();
       if (h.y >= h.targetY - 0.5) setPhase("waiting");
       break;

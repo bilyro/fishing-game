@@ -8,7 +8,7 @@ import { baitTaken, currentBait } from "../gear";
 import { state } from "../state";
 import { clamp, lerp } from "../util";
 import type { Location } from "../types";
-import { floatPose, getRodTip, LURE_HANG, LURE_RING, ROD_CTRL, rodLine } from "../rod";
+import { floatPose, flying, LURE_HANG, LURE_RING, rodLine, rodShape, swing } from "../rod";
 import { toWorldX, toWorldY } from "./projection";
 import { GeoBuilder } from "./geo";
 import { placeSteps } from "./pier";
@@ -138,16 +138,17 @@ export class DockScene {
 
     const inWater = state.phase === "sinking" || state.phase === "waiting" || state.phase === "biting" || state.phase === "treasure";
     const biting = state.phase === "biting";
-    this.float.visible = inWater;
-    const float = floatPose(t, biting);
-    this.float.position.set(toWorldX(h.x), toWorldY(float.y), 0);
-    this.float.rotation.set(0, 0, float.tilt);
+    const air = state.phase === "casting" && flying.on;
+    this.float.visible = inWater || air;
+    const float = air ? flying : floatPose(t, biting);
+    this.float.position.set(toWorldX(air ? flying.x : h.x), toWorldY(float.y), 0);
+    this.float.rotation.set(0, 0, float.tilt); this.float.scale.setScalar(air ? 0.2 + 0.8 * flying.size : 1);
     const idle = state.phase === "ready" || state.phase === "shop" || state.phase === "over";
     // The bait hangs by its hook's ring, trails behind when it is moved and jumps when jigged.
     const drag = state.phase !== "waiting" ? 0 : clamp((h.x - h.targetX) * 0.012, -0.45, 0.45), jig = h.jigT > 0 ? Math.sin(t * 26) * 0.3 : 0;
-    this.baitTilt = lerp(this.baitTilt, drag, 0.15);
+    this.baitTilt = air ? flying.tilt : lerp(this.baitTilt, drag, 0.15);
     const bait = currentBait().picture, pace = bait === "spinner" ? 9 : 4;
-    this.bait.place(bait, frameAt(t * (h.jigT > 0 ? 16 : pace), ART[bait]!.n), toWorldX(idle ? CONFIG.ROD_X + 3 : h.x), toWorldY(idle ? LURE_HANG : h.y - LURE_RING), 0,
+    this.bait.place(bait, frameAt(t * (h.jigT > 0 ? 16 : pace), ART[bait]!.n), toWorldX(idle ? CONFIG.ROD_X + 3 : h.x), toWorldY(idle ? LURE_HANG : h.y - LURE_RING), air ? 0 : -16 * clamp(swing.s * 3, 0, 1),
                     BAIT_SIZE, idle || state.phase === "aiming" ? -1 : 1, this.baitTilt + jig + Math.sin(t * 1.4) * 0.09);
     if (baitTaken()) this.bait.mesh.visible = false;          // swallowed
     const sunk = state.round.chest;
@@ -166,7 +167,7 @@ export class DockScene {
     const fight = phase === "reeling" && r ? r : null;
     if (kg || big) this.heft = big ? 1 : clamp(Math.log10(1 + kg) / 2.1, 0, 1);
     return { time: t, phase, strain: fight?.strain ?? 0, heft: this.heft, winding: !!fight && input.pressed, run: fight?.run ? fight.run.dir : 0, leaping: !!fight?.jump,
-             power: phase === "aiming" ? state.cast.power : 0, cast: clamp(h.castT / CONFIG.CAST_SECONDS, 0, 1), jig: h.jigT > 0, end: this.end, since: t - this.endAt,
+             power: phase === "aiming" ? state.cast.power : 0, cast: clamp(h.castT / CONFIG.CAST_SECONDS, 0, 1), swing: swing.s, jig: h.jigT > 0, end: this.end, since: t - this.endAt,
              look: phase === "ready" || phase === "shop" || phase === "over" ? { x: 200, y: 40 } : { x: toWorldX(h.x) - ANGLER_X, y: toWorldY(h.y) - DECK_Y } };
   }
   private heft = 0;
@@ -174,15 +175,18 @@ export class DockScene {
   private updateMan(): void {
     const m = this.moment(), { man, poser } = this;
     poser.update(m);
-    const at = poser.hand(), rod = this.updateRod(ANGLER_X + at[0], DECK_Y + at[1], poser.now.arch, poser.handle), reel = rod.reel;
+    const at = poser.hand(), rod = this.updateRod(ANGLER_X + at[0], DECK_Y + at[1], poser.now.hz, poser.now.arch, poser.handle), reel = rod.reel;
     man.dress(state.wardrobe.hat, state.wardrobe.coat);
-    man.pose(poser.pose(m, rod.hand, { x: reel.x - ANGLER_X, y: reel.y - DECK_Y, z: HANDLE.z - ANGLER_Z, r: HANDLE.r }));
+    man.pose(poser.pose(m, rod.hand, { x: reel.x - ANGLER_X, y: reel.y - DECK_Y, z: HANDLE.z - ANGLER_Z + poser.now.hz, r: HANDLE.r }));
+    // The rod goes back behind his head and hat, so the line along it does too.
+    const hat = man.hatAt();
+    for (const q of rodLine) q.hid = poser.now.hz < -2 && Math.hypot((q.x - CONFIG.VW / 2 - hat.x) / 17, (CONFIG.WATER_TOP - q.y - hat.y) / 25) < 1;
   }
 
   /** Bows the rod from his hand (hx, hy) to its tip, and turns the reel. Says which way it points in his hand, and where the reel's middle is. */
-  private updateRod(hx: number, hy: number, arch: number, handle: number): { hand: { dx: number; dy: number }; reel: { x: number; y: number } } {
-    const tip = getRodTip(state.rodBend);
-    const cx = toWorldX(ROD_CTRL.x) - arch * 0.7, cy = toWorldY(ROD_CTRL.y) + arch, tx = toWorldX(tip.x), ty = toWorldY(tip.y);
+  private updateRod(hx: number, hy: number, hz: number, arch: number, handle: number): { hand: { dx: number; dy: number }; reel: { x: number; y: number } } {
+    const tip = rodShape(state.rodBend);
+    const cx = toWorldX(tip.cx) - arch * 0.7, cy = toWorldY(tip.cy) + arch, tx = toWorldX(tip.x), ty = toWorldY(tip.y);
     // The butt is tucked against his side.
     const bl = Math.hypot(cx - hx, cy - hy) || 1, sx = hx - (cx - hx) / bl * BUTT, sy = hy - (cy - hy) / bl * BUTT;
     const at = (k: number): { x: number; y: number } => {
@@ -201,11 +205,11 @@ export class DockScene {
       return { x: p.x + vx / v * over, y: p.y + vy / v * over, dx: vx / v, dy: vy / v };
     };
     const id = currentRodCosmetic(state.rodCosmetic).id, seat = along(REEL_AT);
-    this.rod.place("rod_" + id, 3, along);
+    this.rod.place("rod_" + id, 3 + hz, along);
     rodLine.length = 0;
     for (const [d, below] of LINE_VIA) { const p = along(d); rodLine.push({ x: p.x + p.dy * below + CONFIG.VW / 2, y: CONFIG.WATER_TOP - p.y + p.dx * below }); }
     const turn = Math.atan2(seat.dy, seat.dx);
-    this.reel.place("reel_" + id, frameAt(turn - handle - 0.7, ART["reel_" + id]!.n), seat.x, seat.y, 3.5, 1, 1, turn);
+    this.reel.place("reel_" + id, frameAt(turn - handle - 0.7, ART["reel_" + id]!.n), seat.x, seat.y, 3.5 + hz, 1, 1, turn);
     return { hand: { dx: (cx - hx) / bl, dy: (cy - hy) / bl }, reel: { x: seat.x + seat.dy * HANDLE.below, y: seat.y - seat.dx * HANDLE.below } };
   }
 }

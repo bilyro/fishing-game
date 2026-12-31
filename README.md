@@ -19,7 +19,7 @@ at the moment you start pulling it up.
 
 | Step | Control | What happens |
 |------|---------|--------------|
-| **1. Cast** | hold Space, then let go | A power bar sweeps left to right and a ring shows where the lure will land. Near the dock is small fry; far out is where the money swims. |
+| **1. Cast** | hold Space, then let go | A power bar sweeps left to right, he draws the rod back with it, and a ring shows where the lure will land. Near the dock is small fry; far out is where the money swims. |
 | **2. Hunt** | ◀ ▶ ▲ ▼ (or the on-screen pad) | Steer the lure while it's down — ◀ ▶ reels it in and out, ▲ ▼ changes depth. Every creature lives at its own depth and distance, so fish where yours lives. A lure left still goes dull and is hardly noticed, so keep it moving. |
 | **3. Jig** | tap Space | Twitches the lure. Nearby shadows turn and come — watch for the stirring ring and the `!`. Jig one that's *already* coming and you may spook it (`?`) and lose it. |
 | **4. Fight** | tap, then hold / release Space | You get about a second to set the hook. **Now you see what you caught.** Hold to pull the yellow marker up, release to let it fall, and keep it inside the moving green zone. **CATCH** fills while you're on it, **STRAIN** fills while you're off it, and a full STRAIN bar snaps the line. |

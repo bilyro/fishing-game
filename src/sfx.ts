@@ -27,8 +27,9 @@ function coins(c: BaseAudioContext, out: AudioNode, t: number, n: number): void 
 
 export const SFX = {
   cast: (c, out, t) => {
-    noise(c, out, t, 0.45, 0.45, { freq: 500, to: 2600, q: 1.6, attack: 0.18 });
+    noise(c, out, t, 0.32, 0.5, { freq: 500, to: 2800, q: 1.6, attack: 0.13 });              // the rod comes over
     tone(c, out, t, 320, 0.3, 0.05, { to: 640, type: "triangle", attack: 0.08 });
+    noise(c, out, t + 0.12, 0.7, 0.11, { freq: 3400, to: 1700, q: 5, attack: 0.04 });         // and line runs off the reel
   },
   splash: (c, out, t) => water(c, out, t, 0.8),
   jig: (c, out, t) => {

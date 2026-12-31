@@ -454,7 +454,6 @@ export interface Hook {
   y: number;
   targetX: number;
   targetY: number;
-  fromX: number;
   fish: RoamingFish | null;
   castT: number;
   jigT: number;

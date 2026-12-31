@@ -33,6 +33,8 @@ export interface Moment {
   run: number; leaping: boolean;
   /** How far a cast is drawn back, and how far through its flight it is, 0 to 1. */
   power: number; cast: number; jig: boolean;
+  /** How far back the rod is right now, 0 to 1: rod.ts swings it. */
+  swing?: number;
   /** After a fight: a fish "won" or "lost", an "odd" thing pulled up, or null; and the seconds since. */
   end: "won" | "lost" | "odd" | null; since: number;
   /** Where he looks, from his boots. */
@@ -42,11 +44,11 @@ export interface Moment {
 /** Where his rod hand rests, from his boots. */
 export const HAND = { x: 18.5, y: 54.5, z: 3 };
 
-type Key = "lean" | "twist" | "nod" | "turn" | "roll" | "effort" | "wonder" | "mouth" | "shrug" | "hx" | "hy" | "arch" | "free" | "fx" | "fy" | "fz" | "brace" | "lift";
-/** Numbers to ease. hx, hy move the rod hand from its rest; arch bows the rod; free 0 to 1 takes his right hand off the reel and to (fx, fy, fz); brace pushes his boots out; lift raises a toe. */
+type Key = "lean" | "twist" | "nod" | "turn" | "roll" | "effort" | "wonder" | "mouth" | "shrug" | "hx" | "hy" | "hz" | "both" | "arch" | "free" | "fx" | "fy" | "fz" | "brace" | "lift";
+/** Numbers to ease. hx, hy, hz move the rod hand from its rest; both 0 to 1 takes his right hand off the reel to the foot of the rod; arch bows the rod; free 0 to 1 takes his right hand off the reel and to (fx, fy, fz); brace pushes his boots out; lift raises a toe. */
 type Wish = Record<Key, number>;
-const KEYS: Key[] = ["lean", "twist", "nod", "turn", "roll", "effort", "wonder", "mouth", "shrug", "hx", "hy", "arch", "free", "fx", "fy", "fz", "brace", "lift"];
-const CALM: Wish = { lean: -0.03, twist: -0.28, nod: 0.03, turn: -0.42, roll: 0, effort: 0, wonder: 0, mouth: 0, shrug: 0, hx: 0, hy: 0, arch: 0, free: 0, fx: 14, fy: 44, fz: 12, brace: 0, lift: 0 };
+const KEYS: Key[] = ["lean", "twist", "nod", "turn", "roll", "effort", "wonder", "mouth", "shrug", "hx", "hy", "hz", "both", "arch", "free", "fx", "fy", "fz", "brace", "lift"];
+const CALM: Wish = { lean: -0.03, twist: -0.28, nod: 0.03, turn: -0.42, roll: 0, effort: 0, wonder: 0, mouth: 0, shrug: 0, hx: 0, hy: 0, hz: 0, both: 0, arch: 0, free: 0, fx: 14, fy: 44, fz: 12, brace: 0, lift: 0 };
 const bump = (t: number, at: number, wide: number): number => Math.exp(-(((t - at) / wide) ** 2));
 
 const HEAVE = 1.9;                     // seconds to pull once and wind the slack in
@@ -60,9 +62,14 @@ export function wish(m: Moment, beat: number): Wish {
     // Nothing in the water: he looks round, now at you and now at the sky.
     const g = t % 11; w.turn -= 0.55 * bump(g, 4.5, 1.1); w.nod += 0.10 * bump(g, 4.5, 1.1) + 0.24 * bump(g, 8.6, 0.9); w.roll = 0.05 * Math.sin(t * 0.5);
   } else if (m.phase === "aiming") {
-    w.lean += 0.05 + 0.24 * m.power; w.hx = -9 * m.power; w.twist += 0.2 * m.power; w.hy = 7 * m.power; w.arch = 4 * m.power; w.nod += 0.04; w.shrug = 0.5 * m.power; w.effort = 0.25 * m.power;
+    // Both hands take the rod back over his far shoulder; he leans after it and eyes the spot.
+    const b = m.swing ?? m.power;
+    raise(w, b); w.lean += 0.04 + 0.26 * b; w.twist += 0.34 * b; w.nod += 0.10 * b; w.turn += 0.12 * b; w.shrug = 0.6 * b; w.effort = 0.35 * b; w.brace = 0.5 * b; w.lift = 0.5 * step(b, 0.6, 1);
   } else if (m.phase === "casting") {
-    const whip = Math.exp(-m.cast * 3.2); w.lean -= 0.26 * whip; w.hx = 9 * whip; w.hy = 3 * whip; w.effort = 0.35 * whip; w.nod += 0.22 * Math.sin(m.cast * Math.PI); w.mouth = 0.35 * whip;
+    // He throws himself after it, arms out, then watches it fly and takes the reel again.
+    const b = m.swing ?? 0, out = step(m.cast, 0.06, 0.2) * (1 - step(m.cast, 0.5, 0.95));
+    raise(w, b); w.both = Math.max(w.both, 1 - step(m.cast, 0.45, 0.8)); w.lean += 0.26 * b - 0.36 * out; w.twist += 0.34 * b - 0.14 * out; w.hx += 9 * out; w.hy += 5 * out; w.hz = Math.min(w.hz, 0); w.effort = 0.8 * step(m.cast, 0, 0.08) * (1 - step(m.cast, 0.2, 0.4)); w.mouth = 0.7 * out;
+    w.nod += 0.16 * out; w.wonder = 0.6 * step(m.cast, 0.3, 0.5); w.brace = 0.7 * out; w.lift = 0.4 * b; w.shrug = 0.5 * b;
   } else if (m.phase === "biting") {
     // The float ducks: he sits up and gets ready.
     w.lean -= 0.12; w.wonder = 1; w.mouth = 0.5; w.shrug = 0.6; w.hy = 2.5 + Math.sin(t * 30) * 0.5; w.hx = 2; w.brace = 0.3;
@@ -91,6 +98,8 @@ export function wish(m: Moment, beat: number): Wish {
   if (m.end === "odd") { const k = 1 - step(m.since, 1.8, 2.5); w.nod += 0.10 * k; w.roll = 0.16 * k; w.wonder = 0.8 * k; w.turn -= 0.3 * k * step(m.since, 0.7, 1.1); w.shrug = 1.2 * bump(m.since, 1.2, 0.35); }
   return w;
 }
+/** His hands with the rod drawn back by b: up beside his far ear, the right one at the rod's foot. */
+function raise(w: Wish, b: number): void { w.hx += -7.5 * b; w.hy += 20.5 * b; w.hz = -10 * step(b, 0.02, 0.3); w.both = step(b, 0.05, 0.35); }
 function step(x: number, a: number, b: number): number { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
 
 const QUICK: Partial<Record<Key, number>> = { hx: 17, hy: 17, lean: 9, mouth: 16, wonder: 14, effort: 10, free: 11, nod: 9, turn: 8, roll: 20, lift: 14 };
@@ -116,24 +125,26 @@ export class Poser {
     this.speed += (spin - this.speed) * (1 - Math.exp(-dt * 12)); this.handle -= this.speed * dt;
     if (cut) { this.at = { ...w }; for (const k of KEYS) this.vel[k] = 0; }        // after a gap he is simply there
     // Springs that settle without swinging past, in small steps so a slow frame looks the same.
-    for (let left = dt; left > 1e-6; left -= 1 / 120) { const s = Math.min(left, 1 / 120); for (const k of KEYS) { const f = QUICK[k] ?? 7; this.vel[k] += (f * f * (w[k] - this.at[k]) - 2 * f * this.vel[k]) * s; this.at[k] += this.vel[k] * s; } }
+    const haste = m.phase === "casting" ? 2.1 : m.phase === "aiming" ? 1.3 : 1;
+    for (let left = dt; left > 1e-6; left -= 1 / 120) { const s = Math.min(left, 1 / 120); for (const k of KEYS) { const f = (QUICK[k] ?? 7) * haste; this.vel[k] += (f * f * (w[k] - this.at[k]) - 2 * f * this.vel[k]) * s; this.at[k] += this.vel[k] * s; } }
     return this.now = this.at;
   }
 
   /** Where his rod hand is wanted, from his boots. */
-  hand(): V3 { return [HAND.x + this.at.hx, HAND.y + this.at.hy, HAND.z]; }
+  hand(): V3 { return [HAND.x + this.at.hx, HAND.y + this.at.hy, HAND.z + this.at.hz]; }
 
   /** The whole pose: his hands go to the rod's line and to the reel's handle, wherever those are. */
   pose(m: Moment, rod: { dx: number; dy: number }, reel: ReelSpot): ManPose {
     const a = this.at, t = m.time, c = Math.cos(this.handle), s = Math.sin(this.handle), f = clamp(a.free, 0, 1), mix = (p: number, q: number): number => p + (q - p) * f;
     const blink = Math.max(bump(t % 4.3, 0.1, 0.07), bump(t % 11.9, 5.2, 0.07), clamp(a.effort * 0.55 - 0.05 - a.wonder * 0.3, 0, 0.42));
     // Swinging his hand off the reel, he brings it round in front of him, not through his chest.
-    const arc = Math.sin(f * Math.PI) * 9;
+    const arc = Math.sin(f * Math.PI) * 9, g = clamp(a.both, 0, 1), hold = this.hand(), grab = (p: number, q: number): number => p + (q - p) * g;
+    const dip = Math.sin(g * Math.PI);           // between the reel and the foot of the rod it passes under and in front
     return {
       lean: a.lean, twist: a.twist, nod: a.nod - a.lean * 0.75, turn: a.turn - a.twist * 0.35, roll: a.roll, gazeX: 0, gazeY: clamp(a.nod * 0.6, -0.25, 0.25), shut: blink, effort: clamp(a.effort, 0, 1), wonder: clamp(a.wonder, 0, 1), mouth: clamp(a.mouth, 0, 1), shrug: a.shrug,
       breath: Math.sin(t * (1.7 + 3 * a.effort)),
       rodHand: { at: this.hand(), axis: [rod.dx, rod.dy, 0], up: [-rod.dy * 0.4, rod.dx, 0.45] },
-      reelHand: { at: [mix(reel.x + reel.r * c, a.fx) + arc, mix(reel.y + reel.r * s, a.fy), mix(reel.z, a.fz) + arc * 1.4], axis: [mix(-0.15, 0.7), mix(-0.1, 0.1), mix(-1, -0.7)], up: [mix(0.9, (a.fx + 8) / 40), mix(0.45, (a.fy - 65) / 40), 0] },
+      reelHand: { at: [mix(grab(reel.x + reel.r * c, hold[0] - rod.dx * 14), a.fx) + arc, mix(grab(reel.y + reel.r * s, hold[1] - rod.dy * 14), a.fy) - dip * 8, mix(grab(reel.z, hold[2]), a.fz) + arc * 1.4 + dip * 4], axis: [mix(grab(-0.15, rod.dx), 0.7), mix(grab(-0.1, rod.dy), 0.1), mix(grab(-1, 0), -0.7)], up: [mix(grab(0.9, rod.dy), (a.fx + 8) / 40), mix(grab(0.45, -rod.dx), (a.fy - 65) / 40), grab(0, -0.6)] },
       feet: [[17 + 5 * a.brace, 0, 0, 0.16 * a.brace + 0.35 * a.lift], [14 + 3 * a.brace, 0, 0, 0.08 * a.brace]]
     };
   }

@@ -1,7 +1,7 @@
 import { CONFIG, CHUM_RADIUS, LINE_VIBE_FREQ, LINE_VIBE_MAX_AMP, LINE_VIBE_STRAIN_START, currentRodCosmetic } from "./config";
 import { baitTaken } from "./gear";
 import { ctx } from "./render-scene";
-import { FLOAT_FOOT, FLOAT_TOP, LURE_HANG, LURE_RING, floatPose, getRodTip, mouth, rodLine } from "./rod";
+import { FLOAT_FOOT, FLOAT_TOP, LURE_HANG, LURE_RING, floatPose, flying, getRodTip, mouth, rodLine, swing } from "./rod";
 import { state } from "./state";
 import { clamp } from "./util";
 
@@ -18,6 +18,9 @@ const TWIST = 4.6;                    // how far apart the turns of the cord are
 
 const waits = (): boolean => state.phase === "sinking" || state.phase === "waiting" || state.phase === "biting" || state.phase === "treasure";
 
+/** A cast has left the rod and not yet come down. */
+const inAir = (): boolean => state.phase === "casting" && flying.on;
+
 /** Where the cord ends: at the float's top, in a fish's mouth, or at the ring of the bait. */
 function lineEnd(): Pt {
   const h = state.hook;
@@ -26,6 +29,7 @@ function lineEnd(): Pt {
     const f = floatPose(state.time, state.phase === "biting");
     return { x: h.x - Math.sin(f.tilt) * FLOAT_TOP, y: f.y - Math.cos(f.tilt) * FLOAT_TOP };
   }
+  if (inAir()) return { x: flying.x - Math.sin(flying.tilt) * FLOAT_TOP * flying.size, y: flying.y - Math.cos(flying.tilt) * FLOAT_TOP * flying.size };
   if (baitTaken()) return mouth.on ? { x: mouth.x, y: mouth.y } : { x: h.x, y: h.y };
   return { x: h.x, y: h.y - LURE_RING };
 }
@@ -35,6 +39,7 @@ function slack(d: number): number {
   const h = state.hook;
   if (state.phase === "reeling") return d * 0.055 * (1 - clamp((state.reel?.strain ?? 0) * 1.3, 0, 0.92));
   if (state.phase === "biting") return d * 0.035;
+  if (inAir()) return -d * (0.17 - 0.15 * flying.u);                                           // it streams out over the lake, and starts to fall
   if (!waits()) return d * 0.03;
   const pulled = clamp(Math.abs(h.x - h.targetX) / 60 + (h.jigT > 0 ? 0.5 : 0), 0, 0.75);     // moving the bait takes up the slack
   return d * 0.075 * (1 - pulled) * (1 + 0.07 * Math.sin(state.time * 0.9));
@@ -54,6 +59,11 @@ export function onLine(k: number): Pt {
   const tip = getRodTip(state.rodBend), end = lineEnd(), t = 1 - k;
   let x = tip.x + (end.x - tip.x) * t, y = tip.y + (end.y - tip.y) * t + 4 * hang * t * k;
   if (waits()) { const over = CONFIG.WATER_TOP - 1 - y; y = CONFIG.WATER_TOP - 1 - (over + Math.sqrt(over * over + REST * t * k)) / 2; }   // loose line settles softly on the water
+  // Thrown line comes off the reel in waves, which run out along it after the lure and die away.
+  if (inAir()) {
+    const dx = end.x - tip.x, dy = end.y - tip.y, d = Math.hypot(dx, dy) || 1, near = clamp(t * d / 40, 0, 1) * k ** 1.2, a = 15 * near * Math.sin(Math.PI * Math.min(1, flying.u * 1.1)) ** 0.7 * Math.sin((k * d + 30) / 21);
+    x -= dy / d * a; y += dx / d * a;
+  }
   // It hums as it nears breaking, and never moves at its two ends.
   const strain = state.phase === "reeling" ? state.reel?.strain ?? 0 : 0, hum = clamp((strain - LINE_VIBE_STRAIN_START) / (1 - LINE_VIBE_STRAIN_START), 0, 1) * LINE_VIBE_MAX_AMP;
   if (hum > 0) {
@@ -124,16 +134,29 @@ function leader(): void {
   if (!taken) ball(b.x, b.y - 1, 1.7, "#e9f3f8", "#ffffff");
 }
 
+/** The air swept by the rod's tip as it comes over. */
+function whoosh(): void {
+  const p = swing.trail, n = p.length; if (n < 3) return;
+  ctx.strokeStyle = "#ffffff";
+  for (let i = 1; i < n; i++) { ctx.globalAlpha = 0.34 * (i / n) ** 1.5; ctx.lineWidth = 9 * i / n; ctx.beginPath(); ctx.moveTo(p[i - 1]!.x, p[i - 1]!.y); ctx.lineTo(p[i]!.x, p[i]!.y); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+}
+
 export function drawLineAndHook(): void {
   settleLine();
-  const color = currentRodCosmetic(state.rodCosmetic).lineColor, p = Array.from({ length: STEPS + 1 }, (_, i) => onLine(1 - i / STEPS)), end = p[STEPS]!;
+  const color = currentRodCosmetic(state.rodCosmetic).lineColor, steps = inAir() ? STEPS * 4 : STEPS, p = Array.from({ length: steps + 1 }, (_, i) => onLine(1 - i / steps)), end = p[steps]!;
   ctx.save();
   ctx.lineCap = "round"; ctx.lineJoin = "round";
 
   // Off the reel and through the rings, close along the rod.
-  if (rodLine.length) { stroke(rodLine, "rgba(20, 14, 12, 0.5)", 2); stroke(rodLine, color, 1.1); }
+  for (let i = 0, run: Pt[] = []; i <= rodLine.length; i++) {
+    const q = rodLine[i]; if (q && !q.hid) { run.push(q); continue; }
+    if (run.length > 1) { stroke(run, "rgba(20, 14, 12, 0.5)", 2); stroke(run, color, 1.1); }
+    run = [];
+  }
+  whoosh();
 
-  if (waits()) leader();
+  if (waits()) leader(); else if (inAir()) { const h = state.hook, q = [{ x: flying.x + Math.sin(flying.tilt) * FLOAT_FOOT * flying.size, y: flying.y + Math.cos(flying.tilt) * FLOAT_FOOT * flying.size }, { x: h.x, y: h.y - LURE_RING }]; stroke(q, "rgba(236, 248, 255, 0.8)", 1.3); }
   // Winding in draws the turns of the cord toward the rod.
   const wound = state.phase === "reeling" ? (state.reel?.progress ?? 0) * 420 : 0;
   cord(p, color, 2.7, TWIST - wound % TWIST);
@@ -145,7 +168,7 @@ export function drawLineAndHook(): void {
     ctx.lineCap = "butt"; stroke([dip, ...p.slice(wet)], "rgba(38, 112, 146, 0.34)", 4.2); ctx.lineCap = "round";
     rings(dip.x, dip.y + 1, 26);
   }
-  if (waits()) ball(end.x, end.y, 2.1, color, "#ffffff");      // the knot
+  if (waits() || inAir()) ball(end.x, end.y, 2.1, color, "#ffffff");      // the knot
 
   for (const u of state.pulses) {                             // jig rings
     ctx.globalAlpha = (u.big ? 0.55 : 0.4) * (1 - u.t / 0.9);
