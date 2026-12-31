@@ -101,7 +101,7 @@ test("a pet's head and body are one skin, and its tail stays put when it turns i
     const b = PET_BUILDS[kind]!, g = pelt(b), P = g.getAttribute("position"), I = g.getAttribute("skinIndex"), W = g.getAttribute("skinWeight"), J = nape(b);
     let shared = 0, face = 0;
     for (let i = 0; i < P.count; i++) {
-      const of = [0, 0, 0, 0]; let sum = 0;
+      const of = [0, 0, 0, 0, 0, 0, 0, 0]; let sum = 0;
       for (let k = 0; k < 4; k++) { const w = W.getComponent(i, k); assert.ok(w >= -1e-6, kind); of[I.getComponent(i, k)]! += w; sum += w; }
       assert.ok(Math.abs(sum - 1) < 1e-4, kind + " has a spot no bone holds");
       if (of[3]! > 0.1 && of[3]! < 0.9) shared++;
@@ -126,18 +126,27 @@ test("every foot is whole and rests on the boards", () => {
   }
 });
 
-test("the cat licks its paw, wipes it over its face to its ear, and sits on its other one", () => {
+test("the cat licks its paw, wipes it over its face from behind its ear, and sits on its other one", () => {
   const pet = new Pet("cat"), mood = new PetMood(), b = PET_BUILDS.cat!, at = new Vector3();
-  const { legs, face } = pet as unknown as { legs: { paw: Object3D }[]; face: Object3D };
-  let licks = 0, lapping = false, high = -Infinity, near = Infinity, deep = Infinity, before: Vector3 | null = null;
+  const { legs, face } = pet as unknown as { legs: { hand: Object3D; paw: Object3D }[]; face: Object3D };
+  let licks = 0, wipes = 0, lapping = false, up = false, high = -Infinity, near = Infinity, deep = Infinity, before: Vector3 | null = null;
   for (let i = 0; i < 60 * 9; i++) {
-    const time = 10 + i / 60, w = mood.update(moment("cat", "idle", time)); pet.pose(w, time, mood.beat, 0, -0.55); pet.group.updateMatrixWorld(true);
+    const time = 9.7 + i / 60, w = mood.update(moment("cat", "idle", time)); pet.pose(w, time, mood.beat, 0, -0.55); pet.group.updateMatrixWorld(true);
     if (w.lap > 0.6 && !lapping) licks++; lapping = w.lap > (lapping ? 0.3 : 0.6);
-    legs[1]!.paw.getWorldPosition(at); assert.ok(at.y < b.limb![2][1] + 0.05, "its other paw leaves the boards");
+    if (w.wipe > 0.8 && !up) wipes++; up = w.wipe > (up ? 0.3 : 0.8);
+    legs[1]!.paw.getWorldPosition(at); assert.ok(Math.abs(at.y - b.limb![3][1]) < 0.05, "its other paw leaves the boards");
     const paw = legs[0]!.paw; paw.getWorldPosition(at); if (before) assert.ok(at.distanceTo(before) < 1.6, `its paw jumps ${at.distanceTo(before)} at ${time}`); before = at.clone();
     if (w.paw < 0.95) continue;
     // The middle of its toes, seen from its face.
-    const toes = face.worldToLocal(paw.localToWorld(new Vector3(1.6, 0, 0))), gap = b.skull0(toes.x, toes.y, toes.z); high = Math.max(high, toes.y); deep = Math.min(deep, gap); if (w.wipe > 0.3) near = Math.min(near, gap);
+    const toes = face.worldToLocal(paw.localToWorld(new Vector3(1.4, 0, 0))), gap = b.skull0(toes.x, toes.y, toes.z); high = Math.max(high, face.worldToLocal(legs[0]!.hand.getWorldPosition(at)).y); deep = Math.min(deep, gap); if (w.wipe > 0.3 && w.away < 0.1) near = Math.min(near, gap);
   }
-  assert.equal(licks, 6, "licks"); assert.ok(high > 5, "it only reaches " + high); assert.ok(near < 1.6, "it wipes the air: " + near); assert.ok(deep > -1.1, "its paw goes into its head: " + deep);
+  assert.equal(licks, 6, "licks"); assert.equal(wipes, 3, "wipes"); assert.ok(high > 5.5, "it only reaches " + high); assert.ok(near < 1.4, "it wipes the air: " + near); assert.ok(deep > -0.9, "its paw goes into its head: " + deep);
+});
+
+test("a front leg grows out of the body and bends with its bones", () => {
+  for (const kind of ["cat", "dog"]) {
+    const b = PET_BUILDS[kind]!, g = pelt(b), I = g.getAttribute("skinIndex"), W = g.getAttribute("skinWeight"), Z = g.getAttribute("position"), n = [0, 0]; let shared = 0;
+    for (let i = 0; i < I.count; i++) { let leg = 0; for (let k = 0; k < 4; k++) { const j = I.getComponent(i, k), w = W.getComponent(i, k); if (j < 4 || w < 1e-3) continue; leg += w; assert.equal(j < 6, Z.getZ(i) > 0, kind + "'s legs pull at each other"); n[j < 6 ? 0 : 1]!++; } if (leg > 0.1 && leg < 0.9) shared++; }
+    assert.ok(n[0]! > 400 && n[1]! > 400 && shared > 200, `${kind}: ${n} on its legs, ${shared} shared`);
+  }
 });

@@ -38,8 +38,8 @@ export interface Build {
   /** Joints: the back above the hips, the neck's root, and the head from there. */
   spine: V3; neck: V3; skull: V3;
   jawAt: V3; earAt?: V3; wingAt?: V3;
-  /** Shoulder, elbow and paw of a front leg, or where a bird's foot stands. */
-  limb?: [V3, V3, V3]; stand?: V3;
+  /** Shoulder, elbow, wrist and paw of a front leg, how thick it is at each, and its colour; or where a bird's foot stands. */
+  limb?: [V3, V3, V3, V3]; thick?: [number, number, number, number]; sock?: (q: V3) => V3; stand?: V3;
   /** The tail's root, its length and how many joints. */
   tailAt?: V3; tailLong?: number;
   eye: { at: V3; r: number; out: number; iris: string; rim: string; slit: number; lid: string };
@@ -84,18 +84,40 @@ function feather(p: Parts, at: V3, d: V3, n: V3, long: number, wide: number, c: 
 }
 /** Where its head turns, from the boards. */
 export const nape = (b: Build): V3 => [b.neck[0] + b.skull[0], b.neck[1] + b.skull[1], b.neck[2] + b.skull[2]];
-/** Head, neck and body under one skin, which follows the hips, the chest, the neck and the head, in that order. */
+const less = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], plus = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], dots = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const swing = (a: V3, k: number): V3 => [a[0] * Math.cos(k) - a[1] * Math.sin(k), a[0] * Math.sin(k) + a[1] * Math.cos(k), a[2]];
+const LIFT = [0.42, 0.70] as const;
+/** Shoulder, elbow and wrist while the skin is made: half lifted, so it is never pulled or folded far whichever way the leg goes. */
+export const lifted = (b: Build): [V3, V3, V3] => { const [a, m, c] = b.limb!, e = plus(a, swing(less(m, a), LIFT[0])); return [a, e, plus(e, swing(less(c, m), LIFT[1]))]; };
+/** Head, neck, body and the tops of its front legs under one skin, which follows the hips, the chest, the neck, the head, and each leg's upper bone and shin, in that order. */
 export function pelt(b: Build): BufferGeometry {
   const J = nape(b), k = b.big, low = J[1] - 7 * k, own = (x: number, y: number, z: number): V3 => [(x - J[0]) / k, (y - J[1]) / k, z / k];
-  const skull: Field = (x, y, z) => y < low ? 99 : b.skull0(...own(x, y, z)) * k, whole: Field = (x, y, z) => y < low ? b.body(x, y, z) : melt(b.body(x, y, z), skull(x, y, z), b.blend);
+  const skull: Field = (x, y, z) => y < low ? 99 : b.skull0(...own(x, y, z)) * k, torso: Field = (x, y, z) => y < low ? b.body(x, y, z) : melt(b.body(x, y, z), skull(x, y, z), b.blend);
+  // Each leg down to the middle of its shin, where the piece with its paw takes over.
+  const [A, E, C] = b.limb ? lifted(b) : [J, J, J], [r0, r1, r2] = b.thick ?? [0, 0, 0], end: V3 = [0, 1, 2].map((i) => E[i]! + (C[i]! - E[i]!) * 0.55) as V3, up = Math.hypot(...less(E, A)), shin = Math.hypot(...less(C, E));
+  const leg: Field = b.limb ? (x, y, z) => melt(bar(x, y, S(z), A, E, r0, r1), bar(x, y, S(z), E, end, r1, r1 + (r2 - r1) * 0.55 - 0.05), 0.9) : () => 99;
+  const whole: Field = b.limb ? (x, y, z) => melt(torso(x, y, z), leg(x, y, z), 1.8) : torso;
+  /** How much of a spot is leg, and how much of that is shin. */
+  const legged = (q: V3): [number, number] => { if (!b.limb) return [0, 0]; const o: V3 = [q[0], q[1], S(q[2])], s = dots(less(o, A), less(E, A)) / up; return [step01(-1.5, 1.5, torso(...q) - leg(...q)) * step01(-2.2, 2.6, s), step01(-1.5, 1.5, dots(less(o, E), less(C, E)) / shin) * step01(up * 0.6, up, s)]; };
   /** How much of a spot is head: all of its face, and less and less down its neck. */
   const headed = (x: number, y: number, z: number, soft: number): number => y < low ? 0 : step01(-soft, soft, b.body(x, y, z) - skull(x, y, z));
-  const hue: Hue = (q, n) => { const h = headed(...q, 1.3); return h <= 0 ? b.hue(q, n) : h >= 1 ? b.face(own(...q), n) : mix(b.hue(q, n), b.face(own(...q), n), h); };
-  return rig(solid((p) => { mold(p, whole, ...b.box, 0.46, (q, n, open) => mix(hue(q, n), tint(b.crease), (1 - open) * 0.6), 1.2); b.fur(p, whole, hue); b.worn?.(p); }), (x, y, z) => {
+  const hide: Hue = (q, n) => { const h = headed(...q, 1.3); return h <= 0 ? b.hue(q, n) : h >= 1 ? b.face(own(...q), n) : mix(b.hue(q, n), b.face(own(...q), n), h); };
+  // A leg wears the colours it has when it stands.
+  const hue: Hue = (q, n) => {
+    const [l, j] = legged(q); if (l <= 0) return hide(q, n);
+    const o: V3 = [q[0], q[1], S(q[2])], u = plus(A, swing(less(o, A), -LIFT[0])), v = plus(b.limb![1], swing(less(o, E), -LIFT[1])), c = b.sock!(mix(u, v, j)); return l >= 1 ? c : mix(hide(q, n), c, l);
+  };
+  return rig(solid((p) => {
+    mold(p, whole, ...b.box, 0.46, (q, n, open) => mix(hue(q, n), tint(b.crease), (1 - open) * 0.6), 1.2); b.fur(p, torso, hide); b.worn?.(p);
+    if (b.limb) for (const s of [1, -1]) coat(p, (x, y, z) => leg(x, y, z * s), 37 + s, 420, [A[0] - 2, C[1], s > 0 ? 0.5 : -6], [C[0], A[1] + 1, s > 0 ? 6 : -0.5], 0.95, 0.14, () => [0.30, -0.90, 0], hue, (q) => legged(q)[0] > 0.6);
+  }), (x, y, z) => {
     const c = b.chest(x, y, z), n = c * step01(b.neck[1] - 3.5, b.neck[1] + 2.5, y) * step01(b.neck[0] - 10, b.neck[0] - 6, x), h = n * Math.max(headed(x, y, z, 2.2), step01(J[1] - 3, J[1] + k, y));
-    return [[0, 1 - c], [1, c - n], [2, n - h], [3, h]];
+    const [l, j] = legged([x, y, z]), rest = 1 - l, on = z > 0 ? 4 : 6;
+    return heaviest([[0, (1 - c) * rest], [1, (c - n) * rest], [2, (n - h) * rest], [3, h * rest], [on, l * (1 - j)], [on + 1, l * j]]);
   });
 }
+/** The four bones that hold a spot most, sharing all of it. */
+function heaviest(all: [number, number][]): [number, number][] { const four = all.sort((a, b) => b[1] - a[1]).slice(0, 4), sum = four.reduce((t, o) => t + o[1], 0); return four.map(([i, w]) => [i, w / sum]); }
 /** A tail along -x from the origin, thick as `r` says, over its joints. */
 function tailed(make: (p: Parts) => void, long: number): BufferGeometry {
   return rig(solid(make), (x) => { const k = Math.min(TAIL_JOINTS - 1.001, Math.max(0, -x / long * TAIL_JOINTS - 0.5)), i = Math.floor(k), f = step01(0, 1, k - i); return [[i, 1 - f], [i + 1, f]]; });
@@ -176,7 +198,7 @@ const catEar = (): BufferGeometry => solid((p) => {
   const r = rnd(5); for (let i = 0; i < 40; i++) { const s = r() < 0.62 ? -1 : 1, y = -0.2 + 1.9 * r(), w = 2.2 * (1 - (y + 1.6) / 5.9) ** 0.62; bristle(p, [0.75 - 0.25 * r(), y, s * w * (0.86 + 0.1 * r())], [0.30, 0.75, -s * (0.35 + 0.35 * r())], 1.1 + 0.9 * r(), 0.10, mix(CREAM, HONEY, 0.45 * r()), 0.02); }
 });
 const CAT: Build = {
-  spine: [-5.8, 7.2, 0], neck: [1.4, 18.6, 0], skull: [1.5, 4.0, 0], big: 1.34, limb: [[3.0, 15.4, 2.9], [2.2, 9.0, 2.9], [4.3, 1.6, 2.2]], tailAt: [-12.4, 2.4, 0], tailLong: 24, jawAt: [4.6, 1.1, 0], earAt: [0.8, 6.75, 2.9],
+  spine: [-5.8, 7.2, 0], neck: [1.4, 18.6, 0], skull: [1.5, 4.0, 0], big: 1.34, limb: [[3.0, 15.4, 2.9], [2.0, 9.2, 2.9], [3.1, 4.1, 2.5], [4.3, 1.6, 2.2]], thick: [2.3, 1.55, 1.2, 1.1], tailAt: [-12.4, 2.4, 0], tailLong: 24, jawAt: [4.6, 1.1, 0], earAt: [0.8, 6.75, 2.9],
   eye: { at: [4.95, 4.0, 2.42], r: 1.42, out: 0.42, iris: "#9fbf3e", rim: "#5c7a1e", slit: 0.42, lid: "#f3bf85" },
   body: catBody, hue: catHue, skull0: catSkull, face: catFace, blend: 3.4, box: [[-15, -0.6, -9.6], [15.5, 38, 9.6]], crease: "#5a2a12",
   chest: (x, y, z) => step01(6, 15.5, y + 0.25 * x) * (1 - step01(3.6, 5.2, S(z)) * step01(14, 10, y)),
@@ -192,10 +214,8 @@ const CAT: Build = {
   }),
   tongue: () => solid((p) => limb(p, [[0.6, 0.1, 0], [2.0, 0.35, 0], [3.4, 0.30, 0.1], [4.5, -0.45, 0.2], [4.9, -1.4, 0.3]], [0, 0, 1], (t) => [0.18, 0.95 - 0.20 * t], (t, a, q) => [mix(tint("#ee8088"), tint("#c4525c"), 0.6 * gauss(q[2], 0.14)), 0], 16, 12)),
   ear: catEar,
-  leg: () => paw(CAT, (x, y, z) => {
-    const d = melt(bar(x, y, z, [3.0, 15.4, 2.9], [2.2, 9.0, 2.9], 2.3, 1.5), bar(x, y, z, [2.2, 9.0, 2.9], [3.3, 2.4, 2.25], 1.5, 1.12), 0.9);
-    return d - 0.10 * (rough(x, y, z) - 0.5);
-  }, (q) => { const c = tabby(q, [0, 0, 1], q[1] * 1.25, step01(0.5, 1.5, q[0] - 2.4) * 0.5); return mix(c, CREAM, step01(4.9, 3.7, q[1] + 1.1 * (grit(q[0] * 1.3, 0, q[2] * 1.3) - 0.5))); }, 1.0, PINK),
+  sock: (q) => { const c = tabby(q, [0, 0, 1], q[1] * 1.25, step01(0.5, 1.5, q[0] - 2.4) * 0.5); return mix(c, CREAM, step01(4.9, 3.7, q[1] + 1.1 * (grit(q[0] * 1.3, 0, q[2] * 1.3) - 0.5))); },
+  leg: () => paw(CAT, 1.0, PINK),
   hind: () => sole(0.5, 6.2, 1.0, (q, n) => mix(catHue(q, n), CREAM, step01(-3.6, -1.6, q[0] + 1.4 * (grit(q[0], q[1] * 1.3, q[2] * 1.3) - 0.5))), PINK),
   tail: () => tailed((p) => {
     const r = (t: number): number => (1.75 + 0.25 * Math.sin(t * 5)) * (1 - 0.32 * t) * closed(t), hue = (t: number, a: number): V3 => mix(mix(ORANGE, RUST, 0.8 * step01(0.05, 0.6, Math.sin(t * 44 + 0.8 * grit(a * 2, t * 6, 1)))), CREAM, step01(0.86, 0.91, t + 0.03 * Math.sin(a * 5)));
@@ -221,15 +241,15 @@ const pads = (c: V3, q: V3, n: V3, cx: number, cz: number, k: number, pad: V3): 
 /** Claws just showing at the ends of its toes. */
 const claws = (p: Parts, cx: number, cz: number, k: number, hue: string): void => { for (const [o, s, n] of TOES) p.spike([cx + (o + 0.86 * n) * k, 0.86 * k * n, cz + s * k], [0.80, -0.60, s * 0.08], 0.62 * k, 0.21 * k, hue); };
 
-/** A front leg over its two bones, its wrist and its paw. */
-function paw(b: Build, f: Field, hue: (q: V3) => V3, k: number, pad: V3): BufferGeometry {
-  const [top, elbow, foot] = b.limb!, lo: V3 = [Math.min(top[0], elbow[0]) - 4, -0.5, top[2] - 4], hi: V3 = [foot[0] + 4.4, top[1] + 4, top[2] + 4], wrist = foot[1] + 1.5;
-  const whole: Field = (x, y, z) => y > 5 ? f(x, y, z) : melt(f(x, y, z), toes(x, y, z, foot[0], foot[2], k), 0.8);
+/** A front leg from the middle of its shin down, over its shin, the bend of its wrist, its hand and its toes. The rest of it is in `pelt`. */
+function paw(b: Build, k: number, pad: V3, claw?: string): BufferGeometry {
+  const [, m, c, z] = b.limb!, [, r1, r2, r3] = b.thick!, hue = b.sock!, top = m[1] + (c[1] - m[1]) * 0.28, heel: V3 = [z[0] - 0.75, z[1] + 0.35, z[2]], lo: V3 = [m[0] - 3, -0.5, z[2] - 4], hi: V3 = [z[0] + 4.4, top + 1, z[2] + 4];
+  const whole: Field = (x, y, q) => Math.max(y - top, melt(melt(bar(x, y, q, m, c, r1, r2), bar(x, y, q, c, heel, r2, r3), 0.5), toes(x, y, q, z[0], z[2], k), 0.8) + 0.16 * step01(top - 1.3, top - 0.2, y));   // its end slips under the skin above
   return rig(solid((p) => {
-    mold(p, whole, lo, hi, 0.27, (q, n, open) => mix(pads(hue(q), q, n, foot[0], foot[2], k, pad), tint("#4a2414"), (1 - open) * 0.75), 0.42);
-    coat(p, whole, 41, 620, lo, hi, 0.85, 0.13, () => [-0.10, -0.95, 0], (q) => hue(q), (q) => q[1] > 2.4 * k && q[1] < top[1]);
-    if (b === DOG) claws(p, foot[0], foot[2], k, "#2b211c");
-  }), (_x, y) => { const j = step01(elbow[1] + 1.6, elbow[1] - 1.6, y), w = step01(wrist + 2.4, wrist + 0.3, y), e = step01(wrist + 0.3, wrist - 1.6, y); return [[0, 1 - j], [1, j - w], [2, w - e], [3, e]]; });
+    mold(p, whole, lo, hi, 0.27, (q, n, open) => mix(pads(hue(q), q, n, z[0], z[2], k, pad), tint("#4a2414"), (1 - open) * 0.75), 0.42);
+    coat(p, whole, 41, 420, lo, hi, 0.85, 0.13, () => [-0.10, -0.95, 0], (q) => hue(q), (q) => q[1] > 2.4 * k && q[1] < top - 0.3);
+    if (claw) claws(p, z[0], z[2], k, claw);
+  }), (x, y) => { const w = step01(c[1] + 1.5, c[1] + 0.1, y), h = step01(c[1] + 0.1, c[1] - 1.3, y), e = step01(-1.2, 1.0, (x - z[0]) * 0.75 - (y - z[1]) * 0.65); return [[0, 1 - w], [1, w - h], [2, h * (1 - e)], [3, h * e]]; });
 }
 /** A long hind foot flat on the boards, back to its heel. */
 const sole = (cx: number, cz: number, k: number, hue: Hue, pad: V3, claw?: string): BufferGeometry => solid((p) => {
@@ -280,7 +300,7 @@ const dogFace = (q: V3): V3 => {
   return c;
 };
 const DOG: Build = {
-  spine: [-6.2, 8, 0], neck: [1.8, 20.6, 0], skull: [2.0, 5.0, 0], big: 1.30, limb: [[3.0, 17.2, 3.1], [2.1, 10.4, 3.2], [4.6, 1.7, 2.6]], tailAt: [-13.0, 3.6, 0], tailLong: 17, jawAt: [3.6, 0.75, 0], earAt: [-0.2, 6.3, 3.05],
+  spine: [-6.2, 8, 0], neck: [1.8, 20.6, 0], skull: [2.0, 5.0, 0], big: 1.30, limb: [[3.0, 17.2, 3.1], [1.9, 10.6, 3.2], [3.3, 4.7, 2.9], [4.6, 1.7, 2.6]], thick: [2.5, 1.68, 1.32, 1.22], tailAt: [-13.0, 3.6, 0], tailLong: 17, jawAt: [3.6, 0.75, 0], earAt: [-0.2, 6.3, 3.05],
   eye: { at: [4.35, 4.65, 2.02], r: 1.14, out: 0.36, iris: "#6b3a16", rim: "#2f180a", slit: 1, lid: "#b57a48" },
   body: dogBody, hue: dogHue, skull0: dogSkull, face: dogFace, blend: 3.4, box: [[-15.5, -0.6, -9.6], [19, 40, 9.6]], crease: "#33190c",
   chest: (x, y, z) => step01(7, 17, y + 0.25 * x) * (1 - step01(3.6, 5.2, S(z)) * step01(15, 11, y)),
@@ -323,10 +343,8 @@ const DOG: Build = {
     p.surf(40, 30, (u, v) => { const a = v * TAU, q = at(u, a); return { p: q, c: dye(hue(q, u, a)) }; });
     for (let i = 0; i < 150; i++) { const u = 0.35 + 0.64 * r(), s = r() < 0.5 ? 0 : Math.PI, q = at(u, s, -0.12); bristle(p, q, [s ? -0.35 : 0.35, -0.9, 0.05], 0.75 + 0.35 * r(), 0.12, mix(BARK, BROWN, 0.5 * r()), 0); }
   }),
-  leg: () => paw(DOG, (x, y, z) => {
-    const d = melt(bar(x, y, z, [3.0, 17.2, 3.1], [2.1, 10.4, 3.2], 2.5, 1.66), bar(x, y, z, [2.1, 10.4, 3.2], [3.5, 2.8, 2.65], 1.62, 1.22), 0.9);
-    return d - 0.08 * (rough(x, y, z) - 0.5);
-  }, (q) => { let c = mix(BROWN, BARK, 0.35 * step01(0.5, 0.8, rough(q[0] * 0.4, q[1] * 0.3, q[2] * 0.4))); c = mix(c, [c[0] * 0.7, c[1] * 0.66, c[2] * 0.64], 0.45 * step01(0.52, 0.9, hairs(q, 0, 1, 3))); return mix(c, MILK, step01(8.2, 6.4, q[1] + 1.6 * (grit(q[0] * 1.1, 0, q[2] * 1.1) - 0.5))); }, 1.10, DARK),
+  sock: (q) => { let c = mix(BROWN, BARK, 0.35 * step01(0.5, 0.8, rough(q[0] * 0.4, q[1] * 0.3, q[2] * 0.4))); c = mix(c, [c[0] * 0.7, c[1] * 0.66, c[2] * 0.64], 0.45 * step01(0.52, 0.9, hairs(q, 0, 1, 3))); return mix(c, MILK, step01(8.2, 6.4, q[1] + 1.6 * (grit(q[0] * 1.1, 0, q[2] * 1.1) - 0.5))); },
+  leg: () => paw(DOG, 1.10, DARK, "#2b211c"),
   hind: () => sole(0.2, 6.3, 1.10, (q, n) => mix(dogHue(q, n), MILK, step01(-4.2, -2.2, q[0] + 1.6 * (grit(q[0], q[1] * 1.1, q[2] * 1.1) - 0.5))), DARK, "#2b211c"),
   tail: () => tailed((p) => {
     const r = (t: number): number => 1.55 * (1 - 0.62 * t) * closed(t), hue = (t: number): V3 => mix(mix(BROWN, BARK, 0.6), MILK, step01(0.80, 0.90, t));

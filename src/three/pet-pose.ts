@@ -5,11 +5,11 @@ import { clamp } from "../util";
    What it would like to do now, as a handful of numbers, and springs that
    bring it there, so it never snaps from one thing to the next.            */
 
-type Key = "lean" | "twist" | "neck" | "nod" | "turn" | "roll" | "ears" | "shut" | "mouth" | "tail" | "curl" | "wag" | "paw" | "wipe" | "lap" | "wing" | "lie" | "joy" | "sway" | "wide";
-/** lean tips the chest forward (below 0) or back; nod, turn and roll are the head's, turn 0 along the dock and below 0 toward the viewer; ears -1 laid back to 1 pricked; tail 0 on the boards to 1 up; curl how far round it lies; paw 0 to 1 lifts one to its mouth, and wipe takes that on up to its ear; lap puts its tongue out; wing 0 to 1 spreads them; lie 0 to 1 settles it down; joy how high it hops. */
+type Key = "lean" | "twist" | "neck" | "nod" | "turn" | "roll" | "ears" | "shut" | "mouth" | "tail" | "curl" | "wag" | "paw" | "wipe" | "away" | "shift" | "lap" | "wing" | "lie" | "joy" | "sway" | "wide";
+/** lean tips the chest forward (below 0) or back; nod, turn and roll are the head's, turn 0 along the dock and below 0 toward the viewer; ears -1 laid back to 1 pricked; tail 0 on the boards to 1 up; curl how far round it lies; paw 0 to 1 lifts one to its mouth, wipe takes that on up to its ear and away holds it off its face; shift puts its weight on its far side; lap puts its tongue out; wing 0 to 1 spreads them; lie 0 to 1 settles it down; joy how high it hops. */
 export type PetWish = Record<Key, number>;
-const KEYS: Key[] = ["lean", "twist", "neck", "nod", "turn", "roll", "ears", "shut", "mouth", "tail", "curl", "wag", "paw", "wipe", "lap", "wing", "lie", "joy", "sway", "wide"];
-const CALM: PetWish = { lean: 0, twist: 0, neck: 0, nod: 0, turn: -0.65, roll: 0, ears: 0.3, shut: 0, mouth: 0, tail: 0, curl: 1, wag: 0, paw: 0, wipe: 0, lap: 0, wing: 0, lie: 0, joy: 0, sway: 0, wide: 0 };
+const KEYS: Key[] = ["lean", "twist", "neck", "nod", "turn", "roll", "ears", "shut", "mouth", "tail", "curl", "wag", "paw", "wipe", "away", "shift", "lap", "wing", "lie", "joy", "sway", "wide"];
+const CALM: PetWish = { lean: 0, twist: 0, neck: 0, nod: 0, turn: -0.65, roll: 0, ears: 0.3, shut: 0, mouth: 0, tail: 0, curl: 1, wag: 0, paw: 0, wipe: 0, away: 0, shift: 0, lap: 0, wing: 0, lie: 0, joy: 0, sway: 0, wide: 0 };
 
 export interface PetMoment {
   kind: string; pose: PetPose; time: number;
@@ -33,7 +33,7 @@ export function petWish(m: PetMoment): PetWish {
     w.turn -= 0.45 * you; w.nod += (0.05 - w.nod) * you + 0.30 * up; w.roll = 0.10 * Math.sin(t * 0.7) * you;
     w.ears += 0.7 * bump(g, 3.1, 0.12) + 0.7 * bump(g, 10.2, 0.12);
     w.wag = m.kind === "dog" ? 0.10 + 0.55 * you : 0.10; w.sway = m.kind === "penguin" ? 0.05 * Math.sin(t * 1.3) : 0;
-    if (m.kind === "cat") { if (!m.busy) wash(w, g - 10.8); }
+    if (m.kind === "cat") { if (!m.busy) wash(w, g - 10); }
     else if (m.kind === "dog") { w.mouth = 0.85 * Math.max(self, you * 0.9); w.ears -= 0.3 * self; }
     else if (m.kind === "duck") { w.neck = 0.55 * self; w.turn += self * (-1.35 + 0.12 * Math.sin(t * 9)); w.nod += self * (-0.85 + 0.12 * Math.sin(t * 17)); w.shut = 0.5 * self; w.wing = 0.10 * self; w.mouth = 0.3 * self * (0.5 + 0.5 * Math.sin(t * 17)); w.wag += bump(g, 16.4, 0.35) * 2; }
     else { w.wing = 0.75 * self * (0.55 + 0.45 * Math.sin(t * 11)); w.lean = 0.05 * self; w.nod += 0.15 * self; w.sway += 0.08 * self * Math.sin(t * 5.5); }
@@ -57,19 +57,23 @@ export function petWish(m: PetMoment): PetWish {
   return w;
 }
 
-/** The cat washes its face, `t` seconds in: it licks a paw, draws it over its ear and down its cheek twice, licks again and wipes once more. */
+/** When the cat licks its paw, how many times, and when it wipes its face with it. */
+const STROKE = 0.46, LICKS: [from: number, times: number][] = [[0.80, 4], [4.10, 2]], WIPE = 1.35, WIPES = [2.70, 5.05, 6.35];
+/** The cat washes its face, `t` seconds in. Its head does as much as its paw: it draws its tongue up the paw, then bows into it and pushes out from under it. */
 function wash(w: PetWish, t: number): void {
-  const at = span(t, 0, 6.6, 0.5); if (!at) return;
-  const lick = span(t, 0.55, 2.50, 0.15) + span(t, 4.25, 5.23, 0.15), lap = lick * (0.5 - 0.5 * Math.cos((t - (t < 3.4 ? 0.55 : 4.25)) * 13));   // four licks, then two
-  // Up quickly beside its face, then slowly down over it.
-  let wipe = 0; for (const a of [2.5, 3.4, 5.2]) { const u = (t - a) / 0.9; if (u > 0 && u < 1) wipe = u < 0.35 ? step(u, 0, 0.35) : 1 - step(u, 0.38, 1); }
-  const rub = span(t, 2.45, 4.25, 0.25) + span(t, 5.15, 6.1, 0.25), to = (k: Key, v: number): void => { w[k] += (v - w[k]) * at; };
-  to("paw", span(t, 0.1, 6.2, 0.45)); to("wipe", wipe); to("lap", lap); to("mouth", 0.45 * lick * (0.45 + 0.55 * lap));
-  to("lean", 0.02 - 0.05 * rub); to("neck", -0.20 - 0.10 * rub); to("nod", -0.50 + 0.20 * lap * lick - 0.22 * rub * (0.4 + 0.6 * wipe)); to("turn", -0.42 - 0.10 * rub); to("roll", 0.20 * rub * wipe - 0.04);
-  to("shut", Math.max(0.55 * lick, rub * (0.55 + 0.45 * step(wipe, 0.05, 0.4)))); to("ears", 0.2 - 0.9 * rub * step(wipe, 0.45, 0.9));
+  const at = span(t, 0, 8.2, 0.6); if (!at) return;
+  const to = (k: Key, v: number): void => { w[k] += (v - w[k]) * at; };
+  let lick = 0, lap = 0, draw = 0, wipe = 0, away = 0, bow = 0, push = 0;
+  for (const [a, n] of LICKS) { const u = (t - a) / STROKE; if (u > -0.5 && u < n + 0.5) lick = span(u, -0.5, n + 0.5, 0.5); if (u > 0 && u < n) { lap = 0.5 - 0.5 * Math.cos(u * 2 * Math.PI); draw = -Math.sin(u * 2 * Math.PI); } }
+  // Up clear of its face and behind its ear, then down over ear, eye and cheek.
+  for (const a of WIPES) { const u = (t - a) / WIPE; if (u <= 0 || u >= 1) continue; wipe = step(u, 0.02, 0.38) * (1 - step(u, 0.46, 0.98)); away = span(u, 0, 0.50, 0.14); bow = span(u, 0.05, 1, 0.33); push = step(u, 0.46, 0.95) * (1 - step(u, 0.90, 1)); }
+  to("paw", span(t, 0.05, 8.1, 0.65)); to("wipe", wipe); to("away", away); to("lap", lap); to("mouth", 0.40 * lick * (0.35 + 0.65 * lap));
+  to("shift", -0.07); to("twist", 0.05 * bow); to("lean", 0.05 - 0.11 * bow); to("neck", -0.62 + 0.10 * bow);
+  to("nod", -0.86 + 0.15 * draw - 0.06 * bow + 0.36 * push); to("turn", -0.50 - 0.16 * bow + 0.20 * push); to("roll", 0.34 * bow * (1 - push) - 0.10 * push);
+  to("shut", Math.max(0.60 * lick, bow)); to("ears", 0.15 - 0.35 * bow);
 }
 
-const QUICK: Partial<Record<Key, number>> = { shut: 45, wing: 32, mouth: 22, paw: 11, wipe: 24, lap: 34, ears: 22, turn: 7, nod: 13, lie: 4.5, joy: 13, sway: 16, lean: 10, wag: 6, tail: 7, curl: 6 };
+const QUICK: Partial<Record<Key, number>> = { shut: 45, wing: 32, mouth: 22, paw: 11, wipe: 26, away: 26, lap: 34, ears: 22, turn: 7, nod: 13, lie: 4.5, joy: 13, sway: 16, lean: 10, wag: 6, tail: 7, curl: 6 };
 
 /** Eases a pet from one wish to the next. */
 export class PetMood {
