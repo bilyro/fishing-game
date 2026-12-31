@@ -2,7 +2,7 @@ import "./browser";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PET_PICTURES, PETS } from "../src/outfits";
-import { Skeleton, SkinnedMesh, Vector3 } from "three";
+import { type Object3D, Skeleton, SkinnedMesh, Vector3 } from "three";
 import { buyPet, callPet, petPose, type PetPose, type PetScene } from "../src/pets";
 import { SPECIES } from "../src/config";
 import { state } from "../src/state";
@@ -124,4 +124,20 @@ test("every foot is whole and rests on the boards", () => {
     }
     assert.equal(!!b.leg, !!b.hind, kind); assert.ok(b.leg ? b.ear : b.foot, kind);
   }
+});
+
+test("the cat licks its paw, wipes it over its face to its ear, and sits on its other one", () => {
+  const pet = new Pet("cat"), mood = new PetMood(), b = PET_BUILDS.cat!, at = new Vector3();
+  const { legs, face } = pet as unknown as { legs: { paw: Object3D }[]; face: Object3D };
+  let licks = 0, lapping = false, high = -Infinity, near = Infinity, deep = Infinity, before: Vector3 | null = null;
+  for (let i = 0; i < 60 * 9; i++) {
+    const time = 10 + i / 60, w = mood.update(moment("cat", "idle", time)); pet.pose(w, time, mood.beat, 0, -0.55); pet.group.updateMatrixWorld(true);
+    if (w.lap > 0.6 && !lapping) licks++; lapping = w.lap > (lapping ? 0.3 : 0.6);
+    legs[1]!.paw.getWorldPosition(at); assert.ok(at.y < b.limb![2][1] + 0.05, "its other paw leaves the boards");
+    const paw = legs[0]!.paw; paw.getWorldPosition(at); if (before) assert.ok(at.distanceTo(before) < 1.6, `its paw jumps ${at.distanceTo(before)} at ${time}`); before = at.clone();
+    if (w.paw < 0.95) continue;
+    // The middle of its toes, seen from its face.
+    const toes = face.worldToLocal(paw.localToWorld(new Vector3(1.6, 0, 0))), gap = b.skull0(toes.x, toes.y, toes.z); high = Math.max(high, toes.y); deep = Math.min(deep, gap); if (w.wipe > 0.3) near = Math.min(near, gap);
+  }
+  assert.equal(licks, 6, "licks"); assert.ok(high > 5, "it only reaches " + high); assert.ok(near < 1.6, "it wipes the air: " + near); assert.ok(deep > -1.1, "its paw goes into its head: " + deep);
 });
