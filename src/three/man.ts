@@ -1,5 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute, Group, Matrix4, Mesh, Vector3 } from "three";
-import { Parts, rnd } from "./fishkit";
+import { Parts, curve, rnd } from "./fishkit";
 import { TAU, along, bristle, dye, grit, limb, mix, rough, step01, tint } from "./fish/build";
 import type { V3 } from "./fish/build";
 import { sceneMaterial } from "./materials";
@@ -138,66 +138,126 @@ function belt(): BufferGeometry {
 
 /* ---------------------------------- head --------------------------------- */
 
-const SKULL: V3 = [8.9, 10.6, 8.1], MID: V3 = [2.2, 12.4, 0];
-/** A spot on his skull, by its height e (-1 to 1) and angle round it (0 in front). */
-function bone(e: number, a: number, out = 0): V3 {
-  const r = Math.sqrt(Math.max(0, 1 - e * e)), x = r * Math.cos(a), z = r * Math.sin(a), near = (Y: number, Z: number, w: number): number => x > 0 ? Math.exp(-(((e - Y) / w) ** 2) - (((Math.abs(z) - Z) / w) ** 2)) : 0;
-  const b = 0.55 * near(0.30, 0.30, 0.17) - 1.25 * near(0.08, 0.40, 0.15) + 0.85 * near(-0.20, 0.52, 0.20) + 0.4 * near(0.34, 0, 0.2) - 0.7 * near(-0.12, 0.98, 0.3);
-  return [MID[0] + (SKULL[0] + b + out) * x, MID[1] + (SKULL[1] + out) * e, MID[2] + (SKULL[2] + b * 0.5 + out) * z];
+const SKULL: V3 = [8.9, 10.6, 8.1], MID: V3 = [2.2, 12.4, 0], EYE: V3 = [7.6, 13.0, 3.3];
+// His nose from its root down to his lip, read upwards: how far it stands out, and half its width.
+const NOSE: Row4[] = [[7.9, 0, 1.6, 0], [8.35, 0.7, 1.75, 0], [8.8, 2.55, 1.88, 0], [9.5, 3.35, 1.95, 0], [10.3, 3.25, 1.80, 0], [11.2, 2.40, 1.35, 0], [12.4, 1.55, 1.05, 0], [13.6, 0.95, 1.0, 0], [14.8, 0.30, 1.2, 0], [15.8, 0, 1.4, 0]];
+type Row4 = [number, number, number, number];
+const NOSTRIL = (Y: number, Z: number): number => Math.exp(-(((Y - 8.62) / 0.24) ** 2) - (((Math.abs(Z) - 0.98) / 0.44) ** 2));
+/** How deep the creases of his face are at a spot: the fold beside his mouth, lines on his brow and between his eyes, and crow's feet. */
+function crease(Y: number, Z: number): number {
+  const z = Math.abs(Z), t = Math.min(1, Math.max(0, (9.9 - Y) / 3.2)), fold = Math.exp(-(((z - 3.0 - 2.0 * t) / 0.26) ** 2)) * step01(10.2, 9.6, Y);
+  let b = 0; for (let k = 0; k < 3; k++) b += Math.exp(-(((Y - 17.1 - k * 1.15 - 0.22 * Math.sin(Z * 0.8 + k * 2) + 0.018 * Z * Z) / 0.17) ** 2)) * step01(6.2 - k * 0.4, 4.4 - k * 0.4, z);
+  const frown = Math.exp(-(((z - 0.62 - 0.10 * (Y - 15)) / 0.16) ** 2)) * step01(14.3, 14.9, Y) * step01(16.6, 15.8, Y);
+  let feet = 0; for (let k = -1; k <= 1; k++) feet += Math.exp(-(((Y - 12.9 - k * (0.25 + 0.42 * (z - 5.6))) / 0.13) ** 2)) * step01(5.5, 5.9, z) * step01(7.3, 6.5, z);
+  const bag = Math.exp(-(((Y - 11.15 - 0.13 * (z - 3.3) ** 2) / 0.17) ** 2)) * step01(1.5, 2.1, z) * step01(5.4, 4.7, z);
+  return 0.9 * fold + 0.65 * b + 0.8 * frown + 0.6 * feet + 0.7 * bag;
 }
+/** A spot on his head, by its height e (-1 to 1) and angle round it (0 in front): one skin over brow, sockets, cheeks and nose. */
+function bone(e: number, a: number, out = 0): { q: V3; Y: number; Z: number; f: number; nose: number } {
+  const r = Math.sqrt(Math.max(0, 1 - e * e)), x = r * Math.cos(a), z = r * Math.sin(a), Y = MID[1] + SKULL[1] * e, Z = SKULL[2] * z, f = step01(0.05, 0.40, x), n = Math.abs(Z);
+  const g = (y0: number, z0: number, wy: number, wz: number): number => Math.exp(-(((Y - y0) / wy) ** 2) - (((n - z0) / wz) ** 2)) * f;
+  const d = 0.85 * g(15.5, 3.2, 1.05, 2.3) + 0.35 * g(15.7, 0, 1.2, 1.3) - 1.30 * g(13.1, 3.3, 1.35, 1.75) + 1.05 * g(10.2, 5.0, 1.55, 1.8) - 0.55 * g(14.5, 7.4, 2.6, 1.1) + 0.30 * g(11.7, 3.3, 0.5, 1.7) - 0.22 * crease(Y, Z) * f;
+  const [, h, w] = curve(NOSE, Math.min(15.8, Math.max(7.9, Y))), tip = step01(11.6, 9.8, Y), body = h * Math.exp(-((n / w) ** (2 + 1.3 * tip)));
+  const wing = 1.75 * Math.exp(-(((Y - 9.15) / 0.78) ** 2) - (((n - 2.25) / 0.72) ** 2)), groove = 0.55 * Math.exp(-(((Math.hypot((n - 2.4) * 1.05, Y - 9.0) - 1.12) / 0.20) ** 2)) * step01(8.7, 9.3, Y);
+  const nose = Math.max(0, Math.hypot(body, wing) - groove * Math.min(1, body + wing) - 0.75 * NOSTRIL(Y, Z)) * f;
+  return { q: [MID[0] + (SKULL[0] + d + out) * x + nose, MID[1] + (SKULL[1] + out) * e - 0.05 * nose * step01(11, 9, Y), MID[2] + (SKULL[2] + d * 0.5 + out) * z], Y, Z, f, nose };
+}
+/** Evenly spaced stops through the given [value, how many steps to it] marks: finer where there is more to see. */
+const stops = (from: number, ...to: [number, number][]): number[] => { const o = [from]; for (const [v, n] of to) { const a = o[o.length - 1]!; for (let i = 1; i <= n; i++) o.push(a + (v - a) * i / n); } return o; };
 
 function skull(): BufferGeometry {
   return solid((p) => {
-    p.surf(52, 72, (u, v) => {
-      const e = Math.cos(0.02 + u * 3.1), a = v * TAU, q = bone(e, a), z = q[2], front = Math.cos(a) * Math.sqrt(1 - e * e);
-      const cheek = Math.exp(-(((e + 0.18) / 0.18) ** 2) - (((Math.abs(z) - 4.4) / 2.4) ** 2)) * step01(0, 0.4, front);
-      let c = mix(flesh(q, 0.35), RED, cheek * 0.65);
-      c = mix(c, SHADE, step01(0.72, 0.97, Math.sin(e * 58 + 1.2 * Math.sin(z * 0.6))) * step01(0.30, 0.42, e) * step01(0.4, 0.8, front) * 0.55);            // lines across the brow
-      c = mix(c, SHADE, 0.75 * Math.exp(-(((e - 0.05) / 0.13) ** 2) - (((Math.abs(z) - 3.3) / 2.1) ** 2)) * step01(0.3, 0.7, front));                       // the hollows of his eyes
-      for (let i = -1; i <= 1; i++) c = mix(c, SHADE, 0.55 * Math.exp(-(((e - 0.06 - i * 0.055 * (Math.abs(z) - 4.8)) / 0.014) ** 2)) * step01(5.4, 6.0, Math.abs(z)) * step01(7.8, 6.8, Math.abs(z)) * step01(0, 0.3, front));   // crow's feet
+    const es = stops(0.9998, [0.72, 7], [0.42, 9], [-0.42, 50], [-0.75, 7], [-0.9998, 4]), as = stops(-Math.PI, [-1.8, 12], [-0.85, 18], [0.85, 54], [1.8, 18], [Math.PI, 12]), n = es.length - 1, m = as.length - 1;
+    p.surf(n, m, (u, v) => {
+      const e = es[Math.round(u * n)]!, a = as[Math.round(v * m)]!, { q, Y, Z, f, nose } = bone(e, a), z = Math.abs(Z), front = Math.cos(a) * Math.sqrt(1 - e * e), near = (y0: number, z0: number, wy: number, wz: number): number => Math.exp(-(((Y - y0) / wy) ** 2) - (((z - z0) / wz) ** 2)) * f;
+      const vein = step01(0.60, 0.74, grit(q[0] * 2.4, q[1] * 2.4, q[2] * 2.4 + 9)), blush = near(10.3, 4.9, 1.5, 1.8);
+      let c = mix(SKIN, PALE, 0.30 * step01(0.45, 0.8, rough(q[0] * 0.3, q[1] * 0.3, q[2] * 0.3 + 4)) + 0.25 * near(16.5, 0, 2.5, 4));
+      c = mix(c, RED, 0.62 * blush + 0.50 * step01(1.4, 3.4, nose) * step01(11.8, 9.8, Y) + 0.16 * step01(0.4, 2, nose) + 0.18 * vein * (blush + step01(1.5, 3, nose)));
+      c = mix(c, SHADE, 0.16 * near(13.4, 3.3, 1.3, 2.2) + 0.55 * Math.min(1, crease(Y, Z)) * f + 0.35 * near(8.7, 2.9, 0.6, 0.35) + 0.10 * grit(q[0] * 3, q[1] * 3, q[2] * 3));
+      c = mix(c, tint("#4a1f18"), Math.min(1, 1.25 * NOSTRIL(Y, Z)) * f);
       // Short grey hair at the back and sides, combed down.
-      const hair = step01(0.32, 0.08, front + 0.30 * Math.max(0, -e) + 0.05 * Math.sin(e * 30)) * step01(-0.75, -0.6, e), s = 0.5 + 0.5 * Math.sin(a * 62 + e * 9 + 4 * grit(a * 9, e * 6, 1));
-      return { p: hair > 0.4 ? bone(e, a, 0.55 + 0.35 * s) : q, c: dye(mix(c, mix(GREY, HAIR, 0.25 + 0.75 * s), hair)) };
+      const line = front + 0.30 * Math.max(0, -e) + 0.06 * (rough(q[0] * 0.5, q[1] * 0.35, q[2] * 0.5) - 0.5), hair = step01(0.32, 0.02, line) * step01(-0.75, -0.6, e), s = grit(a * 30 + e * 3, e * 4, 1);
+      return { p: bone(e, a, hair * (0.75 + 0.35 * s)).q, c: dye(mix(c, mix(GREY, WHITE, 0.10 + 0.95 * s), step01(0.15, 0.7, hair))) };
     });
-    // Neck, ears, and the nose: a bridge, a round red end and its wings.
     limb(p, [[-1.6, -2, 0], [-0.4, 4, 0], [1.0, 9, 0]], [0, 0, 1], () => [5.0, 4.9], (t, a, q) => [mix(flesh(q, 0.5), SHADE, 0.35), 0.2 * Math.sin(q[1] * 2.2)], 12, 24);
-    for (const s of [-1, 1]) {
-      p.surf(16, 20, (u, v) => { const a = v * TAU, r = Math.max(0.02, Math.sin(u * P2)), rim = Math.exp(-(((u - 0.86) / 0.12) ** 2)); return { p: [1.0 + 1.75 * r * Math.cos(a) - 0.5 * r * Math.sin(a), 11.8 + 2.9 * r * Math.sin(a), s * (8.9 + 0.5 * (1 - r) + 0.9 * rim)], c: dye(mix(flesh([u * 3, v * 6, s], 0.8), SHADE, step01(0.75, 0.35, u) * 0.6)) }; });
-      limb(p, [[9.8, 9.6, s * 0.9], [10.2, 9.2, s * 1.9], [9.2, 9.5, s * 2.5]], [0, 1, 0], () => [1.0, 0.95], (t, a, q) => [mix(flesh(q, 0.9), RED, 0.35), 0], 10, 12);
-    }
-    limb(p, [[9.6, 15.6, 0], [10.9, 12.8, 0], [12.3, 10.4, 0]], [0, 0, 1], (t) => [1.15 + 0.5 * t, 1.05 + 0.65 * t], (t, a, q) => [mix(flesh(q, 0.7), RED, 0.15 + 0.4 * t), 0], 16, 18);
-    p.surf(16, 20, (u, v) => { const e = Math.cos(0.02 + u * 3.1), r = Math.sqrt(1 - e * e), q: V3 = [11.9 + 1.95 * r * Math.cos(v * TAU), 9.9 + 1.75 * e, 1.85 * r * Math.sin(v * TAU)]; return { p: q, c: dye(mix(mix(flesh(q, 0.9), RED, 0.55), PALE, step01(0.5, 0.9, e) * 0.35)) }; });
-    // Bags under his eyes.
-    for (const s of [-1, 1]) limb(p, [[9.55, 11.5, s * 1.9], [9.45, 10.9, s * 3.4], [8.2, 11.4, s * 5.0]], [0, 1, 0], () => [0.5, 0.55], (t, a, q) => [mix(flesh(q, 0.6), SHADE, 0.22 + 0.2 * Math.max(0, -Math.cos(a))), 0], 12, 8);
+    const r = rnd(29); for (let i = 0; i < 620; i++) { const e = 0.50 - 0.75 * r(), a = (1.24 + 0.36 * r() - 0.35 * e * e + 0.10 * e) * (i & 1 ? 1 : -1), { q } = bone(e, a, 0.45 + 0.35 * r()); bristle(p, q, [-0.12 - 0.25 * r(), -0.95, Math.sign(a) * 0.10], 1.8 + 1.2 * r(), 0.20, mix(GREY, WHITE, 0.15 + 0.85 * r()), 0.05); }
+    // Ears: a rolled rim, the ridge inside it, a deep bowl and a soft lobe, standing a little away from his head.
+    for (const s of [-1, 1]) p.surf(26, 34, (u, v) => {
+      const b = v * TAU, up = Math.sin(b), fw = Math.cos(b), k = Math.min(1, u / 0.84), over = Math.max(0, (u - 0.84) / 0.16), wide = up > 0 ? 1.95 : 1.95 - 0.75 * up * up, tall = up > 0 ? 2.75 : 3.15;
+      const x = k * wide * fw * (1 - 0.18 * over), y = k * tall * up * (1 - 0.10 * over), lobe = step01(-0.45, -0.85, up), back = step01(0.75, 0.1, fw);
+      const rim = 0.62 * Math.exp(-(((k - 0.92) / 0.10) ** 2)) * (1 - 0.6 * lobe), ridge = 0.42 * Math.exp(-(((k - 0.60) / 0.12) ** 2)) * back * (1 - lobe), bowl = 0.95 * Math.exp(-((Math.hypot(x - 0.25, y + 0.25) / 0.95) ** 2)), flap = 0.55 * Math.exp(-((Math.hypot(x - 1.35, y + 0.35) / 0.42) ** 2));
+      const out = 0.75 + rim + ridge - bowl + flap - 0.38 * x - 1.5 * over ** 1.5, tilt = -0.22;
+      return { p: [0.9 + x * Math.cos(tilt) + y * Math.sin(tilt), 11.9 - x * Math.sin(tilt) + y * Math.cos(tilt), s * (8.15 + out)], c: dye(mix(mix(SKIN, RED, 0.35 + 0.35 * step01(0.7, 1, k)), SHADE, Math.min(1, 0.95 * bowl + 0.45 * Math.exp(-(((k - 0.76) / 0.08) ** 2)) * (1 - lobe)))) };
+    });
   });
 }
 
-/** A full grey beard: a combed mass, with loose hairs along its edge, and a moustache over the mouth. */
+/** Where his beard's surface is: u runs from the cheek down to its tip, a from one ear (-) to the other. */
+const chin = (u: number, a: number, puff: number): V3 => {
+  const c = Math.cos(a), side = step01(0.3, 1, Math.abs(a) / 1.85), mid = step01(0.55, 0.05, Math.abs(a) / 1.85), top = 7.7 + 3.6 * side - 3.3 * mid, low = -6.2 + 10.6 * side ** 1.5, w = 7.6 * (1 - 0.12 * u - 0.60 * u ** 2.6) + puff;
+  return [1.6 + w * c + 1.9 * u * step01(-0.2, 0.8, c), top + (low - top) * Math.sin(u * P2), w * Math.sin(a)];
+};
+/** A full grey beard: a combed mass, with loose hairs along its edges. */
 function beard(): BufferGeometry {
   return solid((p) => {
     const r = rnd(41);
     p.surf(38, 96, (u, v) => {
-      // From one ear, under the chin and up to the other; u runs from the cheek down to its tip.
-      const a = (v - 0.5) * 3.7, c = Math.cos(a), drop = Math.sin(u * P2), wide = 1 - 0.12 * u - 0.60 * u ** 2.6, side = step01(0.3, 1, Math.abs(a) / 1.85), top = 7.7 + 3.6 * side - 1.6 * step01(0.55, 0.05, Math.abs(a) / 1.85), low = -6.2 + 10.6 * side ** 1.5;
-      const wander = a + 0.10 * Math.sin(u * 5 + a * 3) + 0.16 * (grit(a * 3, u * 3, 4) - 0.5), lock = Math.sin(wander * 13 + 2.2 * grit(a * 2, u * 1.6, 9)), hair = grit(wander * 46, u * 5, 3), edge = Math.sin(Math.min(1, u * 5) * P2);
-      const out = (0.5 + 1.8 * edge * (1 - 0.35 * side) + 0.55 * lock * u + 0.5 * (hair - 0.5)) * (1 - 0.8 * u ** 5);
-      const x = 1.6 + (7.6 * wide + out) * c + 1.9 * u * step01(-0.2, 0.8, c), z = (7.6 * wide + out) * Math.sin(a), y = top + (low - top) * drop - 0.7 * u * lock;
-      return { p: [x, y, z], c: dye(mix(mix(HAIR, GREY, step01(0.55, 0.2, hair) * 0.65 + step01(0.1, -0.9, lock) * 0.45 * u + 0.12 * u), WHITE, step01(0.5, 0.85, hair) * step01(-0.4, 0.6, lock) * 0.8)) };
+      const a = (v - 0.5) * 3.7, side = step01(0.3, 1, Math.abs(a) / 1.85);
+      const wander = a + 0.10 * Math.sin(u * 5 + a * 3) + 0.16 * (grit(a * 3, u * 3, 4) - 0.5), lock = Math.sin(wander * 13 + 2.2 * grit(a * 2, u * 1.6, 9)), hair = grit(wander * 46, u * 5, 3), edge = Math.sin(Math.min(1, u * 4) * P2);
+      const q = chin(u, a, (0.1 + 2.0 * edge * (1 - 0.35 * side) + 0.55 * lock * u + 0.5 * (hair - 0.5) * edge) * (1 - 0.8 * u ** 5));
+      return { p: [q[0], q[1] - 0.7 * u * lock, q[2]], c: dye(mix(mix(HAIR, GREY, step01(0.55, 0.2, hair) * 0.65 + step01(0.1, -0.9, lock) * 0.45 * u + 0.12 * u), WHITE, step01(0.5, 0.85, hair) * step01(-0.4, 0.6, lock) * 0.8)) };
     });
-    // Loose hairs over its lower half, lying along it.
-    for (let i = 0; i < 420; i++) { const a = (r() - 0.5) * 3.0, u = 0.35 + 0.63 * Math.sqrt(r()), side = step01(0.3, 1, Math.abs(a) / 1.85), low = -6.2 + 10.6 * side ** 1.5, w = 7.6 * (1 - 0.12 * u - 0.60 * u ** 2.6) + 1.9 * (1 - 0.8 * u ** 5); bristle(p, [1.6 + w * Math.cos(a) + 1.9 * u * step01(-0.2, 0.8, Math.cos(a)), 7 + (low - 7) * Math.sin(u * P2), w * Math.sin(a)], [Math.cos(a) * (0.55 - 0.5 * u), -0.9, Math.sin(a) * (0.55 - 0.5 * u) + (r() - 0.5) * 0.3], 1.6 + r() * 1.4, 0.34, mix(GREY, WHITE, 0.25 + 0.75 * r()), 0.03); }
+    // Loose hairs over its lower half, lying along it, and short ones where it starts on his cheeks.
+    const strand = (a: number, u: number, puff: number, long: number, wide: number): void => { const k = 0.55 - 0.5 * u; bristle(p, chin(u, a, puff), [Math.cos(a) * k, -0.9, Math.sin(a) * k + (r() - 0.5) * 0.3], long, wide, mix(GREY, WHITE, 0.25 + 0.75 * r()), 0.03); };
+    for (let i = 0; i < 420; i++) { const u = 0.35 + 0.63 * Math.sqrt(r()); strand((r() - 0.5) * 3.0, u, 1.9 * (1 - 0.8 * u ** 5), 1.6 + r() * 1.4, 0.34); }
+    for (let i = 0; i < 300; i++) { const a = (0.44 + 1.2 * r()) * (i & 1 ? 1 : -1), q = chin(0, a, 0.55 + 0.4 * r()); bristle(p, [q[0], q[1] + 0.35 + 0.5 * r(), q[2]], [Math.cos(a) * 0.35, -0.9, Math.sin(a) * 0.35], 1.3 + r() * 0.8, 0.26, mix(GREY, WHITE, 0.2 + 0.8 * r()), 0.02); }
   });
 }
+/** A bushy moustache, combed out from under his nose and down past his mouth. */
 function moustache(): BufferGeometry {
-  return solid((p) => { for (const s of [-1, 1]) limb(p, [[11.0, 8.0, s * 0.3], [11.1, 7.3, s * 2.2], [9.8, 5.9, s * 4.6], [8.0, 4.2, s * 6.3]], [0.4, 1, 0], (t) => [1.45 * (1 - 0.55 * t), 1.35 * (1 - 0.6 * t)], (t, a, q) => { const k = 2 * grit(a * 7, t * 4, 5) - 1; return [mix(mix(HAIR, GREY, step01(0.1, -0.6, k) * 0.6), WHITE, step01(0, 0.7, k) * 0.8), 0.22 * k]; }, 22, 34); });
+  return solid((p) => {
+    const r = rnd(19);
+    for (const s of [-1, 1]) {
+      const way: V3[] = [[10.9, 8.05, s * 0.1], [11.3, 7.65, s * 1.5], [10.6, 6.7, s * 3.7], [8.9, 5.0, s * 5.7], [7.9, 3.6, s * 6.5]], thick = (t: number): [number, number] => [1.30 * (1 - 0.75 * t ** 1.5), 1.05 * (1 - 0.70 * t ** 1.5)];
+      limb(p, way, [0.6, 0.8, 0], thick, (t, a) => { const k = 2 * grit(a * 6 + t * 3, t * 3, 5) - 1; return [mix(mix(HAIR, GREY, step01(0.1, -0.6, k) * 0.6), WHITE, step01(0, 0.7, k) * 0.7), 0.22 * k]; }, 20, 28);
+      for (let i = 0; i < 230; i++) {
+        const t = 0.02 + 0.86 * r(), q = along(way, t), n = along(way, Math.min(1, t + 0.12)), d: V3 = [n[0] - q[0], n[1] - q[1], n[2] - q[2]], l = Math.hypot(...d) || 1, a = -0.5 + 2.6 * r(), w = thick(t)[0] * 0.98;
+        bristle(p, [q[0] + w * Math.cos(a - 0.6), q[1] + w * Math.sin(a - 0.6), q[2]], [d[0] / l + 0.10, d[1] / l - 0.35 * r(), d[2] / l], 1.3 + 1.1 * r(), 0.30, mix(GREY, WHITE, 0.25 + 0.75 * r()), 0.10);
+      }
+    }
+  });
 }
+/** His lips round a dark mouth, with his upper teeth. It is squashed flat when shut. */
 function mouthPiece(): BufferGeometry {
-  return solid((p) => { p.ball([0, 0, 0], [1.0, 1.5, 2.7], "#3a1512", 0, {}, 16); limb(p, [[0.75, 0.75, -2.0], [1.15, 0.8, 0], [0.75, 0.75, 2.0]], [0, 1, 0], () => [0.32, 0.55], (t) => [mix(tint("#f2ead4"), INK, 0.35 * step01(0.6, 1, Math.abs(Math.sin(t * 22)))), 0], 24, 8); });
+  return solid((p) => {
+    const grin = (z: number): number => 0.075 * z * z, LIP = mix(tint("#b9654f"), SKIN, 0.30);
+    p.surf(8, 26, (u, v) => { const a = v * TAU, z = 2.05 * u * Math.sin(a), y = 1.15 * u * Math.cos(a); return { p: [-0.55 + 0.5 * u - 0.09 * z * z, y + grin(z), z], c: dye(mix(tint("#2a0c0c"), tint("#6d2a26"), step01(-0.2, -1, y))) }; });
+    p.surf(40, 10, (u, v) => { const a = u * TAU, b = v * TAU, z = (2.05 + 0.26 * Math.cos(b)) * Math.sin(a), low = Math.cos(a) < 0 ? 1.0 : 0.7, y = (1.2 + 0.42 * low * Math.cos(b)) * Math.cos(a); return { p: [0.05 + 0.42 * low * Math.sin(b) - 0.09 * z * z, y + grin(z), z], c: dye(mix(LIP, SHADE, 0.35 * step01(0.2, -0.9, Math.cos(b)))) }; });
+    p.surf(4, 30, (u, v) => { const z = (v - 0.5) * 3.3; return { p: [0.02 - 0.09 * z * z, 1.05 - 0.62 * u - 0.06 * z * z + grin(z), z], c: dye(mix(tint("#f4ecd8"), tint("#9c8a72"), 0.6 * step01(0.86, 1, Math.abs(Math.sin(z * 2.4))))) }; });
+  });
 }
-const eyeball = (): BufferGeometry => solid((p) => p.surf(26, 34, (u, v) => { const e = Math.cos(0.02 + u * 3.1), r = Math.sqrt(1 - e * e), x = r * Math.cos(v * TAU), z = r * Math.sin(v * TAU), d = Math.hypot(e, z), c = x < 0 ? WHITE : d < 0.26 ? INK : d < 0.52 ? mix(tint("#4f86a8"), INK, step01(0.40, 0.52, d) * 0.7) : mix(tint("#f6f1e6"), RED, step01(0.6, 1, d) * 0.35); return { p: [x * 1.72, e * 1.72, z * 1.72], c: dye(c) }; }));
-/** The skin that slides down over an eye. */
-const lid = (): BufferGeometry => solid((p) => p.surf(14, 30, (u, v) => { const a = u * 1.42, q: V3 = [2.0 * Math.sin(a) * Math.cos(v * TAU), 2.0 * Math.cos(a), 2.05 * Math.sin(a) * Math.sin(v * TAU)]; return { p: q, c: dye(mix(mix(flesh(q, 0.6), SHADE, 0.12), SHADE, step01(0.90, 1, u) * 0.9)) }; }));
-const brow = (): BufferGeometry => solid((p) => { const r = rnd(7); limb(p, [[0.3, 0, -1.9], [0.6, 0.55, 0], [-0.4, 0.05, 2.4]], [1, 0, 0], (t) => [0.62 * (1 - 0.4 * t), 0.6], (t, a, q) => [mix(HAIR, GREY, grit(q[0] * 3, q[1] * 3, q[2] * 2)), 0], 14, 10); for (let i = 0; i < 46; i++) { const t = r(); bristle(p, [0.5 - 0.6 * t, 0.2 + 0.4 * Math.sin(t * 3), -1.9 + 4.2 * t], [0.40, 0.75, 0.25 + r() * 0.3], 0.6 + r() * 0.6, 0.22, mix(GREY, WHITE, 0.3 + 0.7 * r()), 0.1); } });
+const EYE_R = 1.92, SQUARE = 0.24;
+/** An eye that looks along +x: rings of colour round its pupil, and a glint that sits on top. */
+const eyeball = (): BufferGeometry => solid((p) => {
+  const BLUE = tint("#5f9cc4"), rings: [number, V3][] = [[0, INK], [0.205, INK], [0.225, tint("#2f5f80")], [0.33, BLUE], [0.43, tint("#7fb6d4")], [0.485, tint("#24465e")], [0.52, tint("#24465e")], [0.55, tint("#f4efe6")], [0.9, tint("#efe6da")], [1.35, tint("#d9a996")], [3.13, tint("#d9a996")]];
+  p.surf(rings.length - 1, 32, (u, v) => { const [a, c] = rings[Math.round(u * (rings.length - 1))]!, b = v * TAU, iris = a > 0.21 && a < 0.45; return { p: [EYE_R * Math.cos(a), EYE_R * Math.sin(a) * Math.sin(b), EYE_R * Math.sin(a) * Math.cos(b)], c: dye(c, iris ? 0.88 + 0.24 * (Math.round(v * 32) & 1) : 1) }; });
+});
+const glint = (): BufferGeometry => solid((p) => p.ball([EYE_R * 0.93, EYE_R * 0.30, EYE_R * 0.24], [0.16, 0.24, 0.24], "#ffffff", 0, {}, 8));
+/** An eyelid: a slice of a slightly larger ball, hinged at the corners of his eye. Its rim lies along +x and the rest runs up and back (or down, for the lower one). */
+const lid = (sd: number): BufferGeometry => solid((p) => {
+  p.surf(16, 26, (u, v) => {
+    // Its rim has some thickness, so it catches the light.
+    const rim = Math.min(1, u / 0.12), t = sd * Math.max(0, (u - 0.12) / 0.88) * 2.3, z = -Math.cos(Math.PI * (0.03 + 0.94 * v)), r = Math.sqrt(1 - z * z), R = EYE_R * (1.02 + 0.13 * rim) + 0.14 * Math.exp(-(((u - 0.24) / 0.10) ** 2));
+    return { p: [R * r * Math.cos(t), R * r * Math.sin(t), R * z], c: dye(mix(mix(SKIN, RED, 0.22), SHADE, rim < 0.9 ? 0.75 : 0.22 * step01(0.3, 0.6, u))) };
+  });
+});
+/** One bushy eyebrow over the ridge of his brow, for the viewer's side; the other is its mirror. */
+const BROW: V3 = [10.0, 15.7, 3.3];
+const brow = (): BufferGeometry => solid((p) => {
+  const r = rnd(7), way: V3[] = [[0.85, 0.10, -2.3], [0.55, 0.42, -0.7], [-0.35, 0.20, 1.0], [-2.0, -0.45, 2.7]];
+  limb(p, way, [0.8, 0.5, 0], (t) => [0.62 - 0.30 * t, 0.42 - 0.12 * t], (t, a, q) => [mix(HAIR, GREY, grit(q[0] * 3, q[1] * 3, q[2] * 3)), 0], 18, 10);
+  for (let i = 0; i < 170; i++) { const t = r() * 0.97, q = along(way, t), n = along(way, Math.min(1, t + 0.1)), side = 2 * r() - 1; bristle(p, [q[0] + 0.30, q[1] + side * 0.50, q[2]], [(n[0] - q[0]) * 0.5 + 0.28, 0.35 - 0.6 * t + side * 0.25, 0.6 + 0.4 * t], 0.9 + r() * 0.9, 0.26, mix(GREY, WHITE, 0.25 + 0.75 * r()), 0.12); }
+});
 
 /* ---------------------------------- hats --------------------------------- */
 
@@ -344,7 +404,7 @@ export class Man {
   private torso = this.piece("torso_check", () => torso("check"));
   private hatMat = sceneMaterial({ smooth: true });
   private hat = this.piece("hat_straw", () => solid(HATS.straw!));
-  private eyes: Mesh[] = []; private lids: Mesh[] = []; private brows: Mesh[] = [];
+  private eyes: Mesh[] = []; private lids: Mesh[] = []; private unders: Mesh[] = []; private brows: Mesh[] = [];
   private lips = this.piece("mouth", mouthPiece);
   private tash = this.piece("moustache", moustache);
   private arms: Limb[]; private legs: Limb[];
@@ -358,11 +418,12 @@ export class Man {
     this.head.position.set(...NECK); this.head.scale.setScalar(HEAD);
     this.head.add(this.piece("skull", skull), this.piece("beard", beard), this.tash, this.lips, this.hat);
     this.hat.position.set(0.8, 19.2, 0); this.hat.rotation.z = 0.20;
-    this.lips.position.set(10.4, 5.3, 0);
+    this.lips.position.set(10.35, 5.35, 0);
     for (const s of [1, -1]) {
-      const e = this.piece("eye", eyeball), l = this.piece("lid", lid), b = this.piece("brow", brow), g = new Group();
-      g.position.set(7.95, 12.9, s * 3.35); g.scale.setScalar(1.2); g.add(e, l); b.position.set(9.2, 15.2, s * 3.2); b.scale.z = s; this.head.add(g, b);
-      this.eyes.push(e); this.lids.push(l); this.brows.push(b);
+      const e = this.piece("eye", eyeball), l = this.piece("lid", () => lid(1)), under = this.piece("under", () => lid(-1)), b = this.piece("brow", brow), g = new Group();
+      // The corners of his eyes follow the curve of his face; the eyes themselves look ahead.
+      g.position.set(EYE[0], EYE[1], s * EYE[2]); g.rotation.set(s * 0.10, -s * SQUARE, 0); g.add(e, l, under, this.piece("glint", glint)); b.position.set(BROW[0], BROW[1], s * BROW[2]); b.scale.z = s; this.head.add(g, b);
+      this.eyes.push(e); this.lids.push(l); this.unders.push(under); this.brows.push(b);
     }
     this.back.position.set(...HIP);
     const hips = this.piece("belt", belt); hips.position.set(...HIP); hips.rotation.y = -0.30;
@@ -389,10 +450,11 @@ export class Man {
     const { back, head } = this;
     back.rotation.set(0, o.twist, o.lean, "ZYX"); back.scale.set(1 + o.breath * 0.012, 1 + o.breath * 0.006, 1 + o.breath * 0.010);
     head.rotation.set(o.roll, o.turn, o.nod, "YZX");
-    this.lids.forEach((l) => { l.rotation.z = 0.10 - 1.12 * o.shut + 0.35 * o.wonder; });
-    this.eyes.forEach((e) => { e.rotation.set(0, o.gazeX, o.gazeY, "YZX"); });
-    this.brows.forEach((b, i) => { b.position.y = 15.2 + 0.9 * o.wonder - 0.7 * o.effort; b.rotation.x = (i ? -1 : 1) * (0.34 * o.effort - 0.22 * o.wonder); });
-    this.lips.visible = o.mouth > 0.04; this.lips.scale.set(1, 0.05 + o.mouth, 0.75 + 0.3 * o.effort); this.lips.position.y = 5.3 - 0.9 * o.mouth;
+    const open = 1 - o.shut; this.lids.forEach((l) => { l.rotation.z = (0.40 + 0.28 * o.wonder + 0.5 * o.gazeY) * open - 0.34 * o.shut; });
+    this.unders.forEach((l) => { l.rotation.z = -0.34 - (0.26 - 0.16 * o.effort - 0.10 * o.mouth * o.wonder) * open; });
+    this.eyes.forEach((e, i) => { e.rotation.set(0, o.gazeX + (i ? -1 : 1) * SQUARE * 0.86, o.gazeY, "YZX"); });
+    this.brows.forEach((b, i) => { b.position.y = BROW[1] + 1.15 * o.wonder - 0.7 * o.effort; b.rotation.x = (i ? -1 : 1) * (0.10 * o.wonder - 0.26 * o.effort); });
+    this.lips.scale.set(1, 0.05 + 0.90 * o.mouth, 0.9 + 0.22 * o.effort + 0.35 * o.mouth * o.wonder); this.lips.position.y = 5.35 - 0.55 * o.mouth;
     this.tash.position.y = 0.35 * o.effort; this.tash.rotation.x = 0;
     back.updateMatrix();
     // His arms: from the shoulders, wherever he leans, to where his hands are wanted.

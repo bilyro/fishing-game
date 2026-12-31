@@ -81,7 +81,7 @@ export function wish(m: Moment, beat: number): Wish {
   if (m.end === "won") {
     // Fist in the air and a laugh for you, longer for a big one.
     const long = 1.5 + 1.2 * m.heft, up = step(m.since, 0.05, 0.3) * (1 - step(m.since, long, long + 0.7)), pump = Math.abs(Math.sin(m.since * 6.5)) * (1 - step(m.since, long * 0.6, long));
-    w.free = up; w.fx = 23; w.fy = 95 + 9 * pump; w.fz = 15; w.lean += 0.10 * up + 0.03 * pump; w.twist += 0.15 * up; w.turn -= 0.55 * up; w.nod = w.nod * (1 - up) + 0.14 * up; w.wonder = 0.9 * up; w.mouth = 1.0 * up; w.effort = 0; w.shrug = 0.5 * pump; w.lift = 0.5 * pump; w.hy += 3 * up; w.brace = 0;
+    w.free = up; w.fx = -25; w.fy = 96 + 8 * pump; w.fz = 20; w.lean += 0.10 * up + 0.03 * pump; w.twist += 0.15 * up; w.turn -= 0.55 * up; w.nod = w.nod * (1 - up) + 0.14 * up; w.wonder = 0.9 * up; w.mouth = 1.0 * up; w.effort = 0; w.shrug = 0.5 * pump; w.lift = 0.5 * pump; w.hy += 3 * up; w.brace = 0;
   } else if (m.end === "lost") {
     // The line goes slack: he rocks back, then sinks and shakes his head.
     const rock = bump(m.since, 0.12, 0.16), sag = step(m.since, 0.4, 0.9) * (1 - step(m.since, 2.6, 3.4)), no = Math.sin((m.since - 0.7) * 7) * bump(m.since, 1.5, 0.6);
@@ -133,7 +133,7 @@ export class Poser {
       lean: a.lean, twist: a.twist, nod: a.nod - a.lean * 0.75, turn: a.turn - a.twist * 0.35, roll: a.roll, gazeX: 0, gazeY: clamp(a.nod * 0.6, -0.25, 0.25), shut: blink, effort: clamp(a.effort, 0, 1), wonder: clamp(a.wonder, 0, 1), mouth: clamp(a.mouth, 0, 1), shrug: a.shrug,
       breath: Math.sin(t * (1.7 + 3 * a.effort)),
       rodHand: { at: this.hand(), axis: [rod.dx, rod.dy, 0], up: [-rod.dy * 0.4, rod.dx, 0.45] },
-      reelHand: { at: [mix(reel.x + reel.r * c, a.fx) + arc, mix(reel.y + reel.r * s, a.fy), mix(reel.z, a.fz) + arc * 0.5], axis: [mix(0.15, 0.9), 0.1, mix(1, 0.5)], up: [mix(0.9, (a.fx + 8) / 40), mix(0.45, (a.fy - 65) / 40), 0] },
+      reelHand: { at: [mix(reel.x + reel.r * c, a.fx) + arc, mix(reel.y + reel.r * s, a.fy), mix(reel.z, a.fz) + arc * 1.4], axis: [mix(0.15, 0.9), 0.1, mix(1, 0.5)], up: [mix(0.9, (a.fx + 8) / 40), mix(0.45, (a.fy - 65) / 40), 0] },
       feet: [[17 + 5 * a.brace, 0, 0, 0.16 * a.brace + 0.35 * a.lift], [14 + 3 * a.brace, 0, 0, 0.08 * a.brace]]
     };
   }
