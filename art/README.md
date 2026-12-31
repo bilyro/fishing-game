@@ -1,9 +1,10 @@
 # The art
 
-The fisherman, his pets and his things are original pixel art, made in code: each
+The fisherman's pets and his things are original pixel art, made in code: each
 is sculpted from simple shapes, then `kit.ts` photographs the sculpture and redraws
-it as pixel art. The creatures are 3D models in the game itself
-(`src/three/designs.ts` and `src/three/fish/`); `photos.ts` photographs those for the menus.
+it as pixel art. The creatures and the fisherman are 3D models in the game itself
+(`src/three/designs.ts`, `src/three/fish/` and `src/three/man.ts`); `photos.ts` and
+`fisherman.ts` photograph those for the menus.
 
 ```bash
 npm run art      # needs Chrome or Chromium; writes src/three/art-data.ts and photo-data.ts
@@ -17,8 +18,8 @@ playing never do.
 
 - `photos.ts` photographs every creature from the side, and frames the four giants
   for the trophy board. `puffer_big` is the pufferfish blown up.
-- `fisherman.ts` draws him from the hips up in every hat and coat from
-  `src/outfits.ts`, as `man_<hat>_<coat>`. `seat` is his legs and the tackle box.
+- `fisherman.ts` photographs him for the wardrobe: `man_<coat>` is him bareheaded and
+  `hat_<hat>` a hat as it sits on him, so one laid over the other shows any outfit.
 - `pets.ts` is the animals on the dock, at the fisherman's pixel size. Their frames are in the order of `PET_FRAMES`, `src/pets.ts`.
 - `tackle.ts` is the four baits (`picture` in `BAITS`, `src/config.ts`), and a rod and reel for every entry of `RODS` in
   `src/outfits.ts`. The rod is drawn straight; the game bends it.

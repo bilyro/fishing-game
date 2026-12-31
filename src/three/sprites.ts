@@ -8,9 +8,10 @@ import { patchSprite, spriteUniforms } from "./materials";
 import type { SpriteUniforms } from "./materials";
 
 /* ------------------------------- SPRITES ---------------------------------
-   The fisherman, his pets and his things are pixel art, made by art/ and packed
-   into art-data.ts: flat pictures standing in the 3D world. The creatures are
-   models there (creatures.ts); menus show photos of them, from photo-data.ts. */
+   The fisherman's pets and his things are pixel art, made by art/ and packed
+   into art-data.ts: flat pictures standing in the 3D world. He and the creatures
+   are models there (man.ts, creatures.ts); menus show photos of them, from
+   photo-data.ts.                                                            */
 
 const SHAPE = "rgba(2, 14, 26, 0.55)";
 

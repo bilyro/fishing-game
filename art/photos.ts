@@ -29,7 +29,7 @@ function shoot(id: string, ppl: number): HTMLCanvasElement {
 }
 
 /** Cuts away the empty border. */
-function trim(id: string, c: HTMLCanvasElement, ppl: number): { c: HTMLCanvasElement; photo: Photo } {
+export function trim(id: string, c: HTMLCanvasElement, ppl: number): { c: HTMLCanvasElement; photo: Photo } {
   const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
   let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
   for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]! > 8) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }

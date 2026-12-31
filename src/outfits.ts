@@ -1,7 +1,7 @@
 /* ------------------------------- OUTFITS ---------------------------------
    What the fisherman can wear. Only for looks: nothing here changes a round.
-   The first of each is what he starts with. art/fisherman.ts draws every hat
-   with every coat, so after adding one here run `npm run art`.             */
+   The first of each is what he starts with. three/man.ts models them; after
+   adding one there and here run `npm run art` for its picture.             */
 
 export interface Outfit { id: string; name: string; cost: number; }
 
@@ -20,9 +20,8 @@ export const COATS: readonly Outfit[] = [
   { id: "royal", name: "Royal Coat", cost: 10000 }
 ];
 
-/** The picture of the fisherman, from the hips up, wearing these. "seat" is the rest of him. */
-export const manPicture = (hat: string, coat: string): string => `man_${hat}_${coat}`;
-export const MAN_PICTURES: readonly string[] = HATS.flatMap((h) => COATS.map((c) => manPicture(h.id, c.id)));
+/** His photos for the wardrobe: him in each coat, and each hat as it sits on him. */
+export const MAN_PICTURES: readonly string[] = [...COATS.map((c) => "man_" + c.id), ...HATS.map((h) => "hat_" + h.id)];
 
 /** Every rod has a picture of itself and of its reel: one for each ROD_COSMETICS entry. */
 export const RODS: readonly string[] = ["classic", "predator", "gilded", "abyssal", "crimson", "leviathan", "frost", "harbor", "coral", "starlight", "aurora"];

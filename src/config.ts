@@ -1111,13 +1111,6 @@ export const SPARKLE_DRIFT = 30;          // px/sec sideways wander
 export const JUNK_SPLASH_COUNT = 5;       // a sneaker or a can barely disturbs the water...
 export const JUNK_SPLASH_POWER = 55;      // ...compared to CONFIG's real-catch numbers above
 
-/* ------------------------- ANGLER IDLE ANIMATION -------------------------- */
-// The dock figure's slow standing sway — see three/dock.ts.
-// Same "slow ambient drift" scale as JELLY_IDLE_SPIN_RATE/PUFFER_IDLE_PUFF_FREQ
-// above, just much smaller in amplitude since it's a whole figure, not a fin.
-export const ANGLER_IDLE_SWAY_RATE = 0.35; // rad/s phase advance for the weight-shift sway
-export const ANGLER_IDLE_SWAY_AMP = 0.025; // radians of lean at the peak of that sway
-
 /* ---------------------------------- RUNS --------------------------------- */
 export const RUNNERS: readonly string[] = ["trout", "marlin", "northern_pike"];
 export const RUN_SECONDS = 2.2;

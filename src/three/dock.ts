@@ -3,7 +3,7 @@ import {
   Mesh, MeshBasicMaterial, PlaneGeometry
 } from "three";
 import type { ShaderMaterial } from "three";
-import { ANGLER_IDLE_SWAY_AMP, ANGLER_IDLE_SWAY_RATE, CONFIG, currentRodCosmetic, TREASURE_SINK } from "../config";
+import { CONFIG, currentRodCosmetic, TREASURE_SINK } from "../config";
 import { baitTaken, currentBait } from "../gear";
 import { state } from "../state";
 import { clamp, lerp } from "../util";
@@ -17,7 +17,11 @@ import { glowMaterial, sceneMaterial } from "./materials";
 import { frameAt, Ribbon, Sprite } from "./sprites";
 import { ART } from "./art-data";
 import { chestY } from "../bonus";
-import { manPicture } from "../outfits";
+import { input } from "../input";
+import { isBoss } from "../bosses";
+import { Man } from "./man";
+import { Poser } from "./man-pose";
+import type { Moment } from "./man-pose";
 
 /* --------------------------------- DOCK ----------------------------------
    The fisherman on his pier or boat, his things, and his tackle: rod, float
@@ -29,14 +33,12 @@ const BOX = { x: toWorldX(120), z: 36 }, PAIL = { x: toWorldX(266), z: 30 }, LAM
 const LANTERN = { x: 21.8, y: 93 };
 const RING = { x: toWorldX(150), y: 14, z: 82 };       // the boat's life ring, on its side
 const ANGLER_X = toWorldX(196);
-const HAND = { x: 32.5, y: 57.5 };             // rod hand, relative to the angler's feet: art/fisherman.ts
-const HIP = { x: -2, y: 33 };                  // he leans from here; his legs and the box stay put
-const ANGLER_Z = 6;                            // his picture stands just in front of the rod butt
-const BREATH = [0, 1, 2, 3], BLINK = 4, BLINK_EVERY = 4.3, BLINK_FOR = 0.13;
-const FIGHT_LEAN = 0.16;
+const ANGLER_Z = 2;
 const CHEST_SIZE = 62;
 const ROD_LENGTH = 115, ROD_STEPS = 24;          // the rod picture's length: art/tackle.ts
-const REEL_AT = 36;                            // how far up the rod the reel hangs
+const BUTT = 22;                               // how much of the rod is behind his hand
+const REEL_AT = 30;                            // how far up the rod the reel hangs
+const HANDLE = { below: 8.3, r: 5.1, z: 7.5 };    // the reel's middle under the rod, and its handle: art/tackle.ts
 // Where the line runs along the rod, and how far under it: off the reel, then through each ring (art/tackle.ts).
 const LINE_VIA = [[REEL_AT + 5, 5.5], ...[0.48, 0.62, 0.75, 0.87].map((k) => [k * ROD_LENGTH, 3.9 - 1.3 * k]), [ROD_LENGTH, 0]] as [number, number][];
 const BAIT_SIZE = 1.3;
@@ -65,8 +67,10 @@ function buildFloat(): BufferGeometry {
 
 export class DockScene {
   readonly group = new Group();
-  private angler = new Sprite(true);
-  private seat = new Sprite(true);
+  private man = new Man();
+  private poser = new Poser();
+  private end: Moment["end"] = null;
+  private endAt = 0;
   private chest = new Sprite(false);
   private box = new Sprite(true);
   private pail = new Sprite(true);
@@ -86,12 +90,13 @@ export class DockScene {
     const shadows = new Mesh(shadowBodies(), new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
     this.float = new Mesh(buildFloat(), this.mat);
     shadows.castShadow = true;
+    this.man.group.position.set(ANGLER_X, DECK_Y, ANGLER_Z);
 
     this.lampGlow = new Mesh(new PlaneGeometry(210, 210), glowMaterial());
     this.lampGlow.position.set(LAMP.x + LANTERN.x, DECK_Y + LANTERN.y, LAMP.z + 2);
     this.lampGlow.material.uniforms.uColor!.value.set("#ff9c3a");
     this.lampGlow.renderOrder = 15;
-    this.group.add(shadows, this.box.mesh, this.pail.mesh, this.post.mesh, this.lantern.mesh, this.ring.mesh, this.angler.mesh, this.seat.mesh,
+    this.group.add(shadows, this.box.mesh, this.pail.mesh, this.post.mesh, this.lantern.mesh, this.ring.mesh, this.man.group,
                    this.chest.mesh, this.rod.mesh, this.reel.mesh, this.float, this.bait.mesh, this.lampGlow);
   }
 
@@ -125,15 +130,7 @@ export class DockScene {
 
   update(dn: number): void {
     const h = state.hook, t = state.time;
-    // The angler leans back into a fight and shifts his weight when idle.
-    const tilt = -Math.sin(t * ANGLER_IDLE_SWAY_RATE * 2.4) * ANGLER_IDLE_SWAY_AMP + state.rodBend * FIGHT_LEAN;
-    const frame = t % BLINK_EVERY < BLINK_FOR ? BLINK : BREATH[Math.floor(t * 2.2) % BREATH.length]!;
-    const c = Math.cos(tilt), s = Math.sin(tilt);
-    this.angler.place(manPicture(state.wardrobe.hat, state.wardrobe.coat), frame,
-                      ANGLER_X + HIP.x - HIP.x * c + HIP.y * s, DECK_Y + HIP.y - HIP.x * s - HIP.y * c, ANGLER_Z, 1, 1, tilt);
-    this.seat.place("seat", 0, ANGLER_X, DECK_Y, ANGLER_Z + 0.5, 1, 1, 0);
-    const hx = HAND.x - HIP.x, hy = HAND.y - HIP.y;
-    this.updateRod(ANGLER_X + HIP.x + hx * c - hy * s, DECK_Y + HIP.y + hx * s + hy * c);
+    this.updateMan();
 
     this.placeThings(dn);
     const night = 1 - dn;
@@ -158,11 +155,36 @@ export class DockScene {
     if (sunk) this.chest.place("chest", 0, toWorldX(sunk.x), toWorldY(chestY(sunk.t)), 0, CHEST_SIZE, 1, sunk.t < TREASURE_SINK ? Math.sin(sunk.t * 4) * 0.16 : 0);
   }
 
-  private updateRod(hx: number, hy: number): void {
+  /** What the fisherman can see and feel right now. */
+  private moment(): Moment {
+    const h = state.hook, r = state.reel, b = state.banner, phase = state.phase === "paused" ? state.prevPhase : state.phase, t = state.time;
+    const end = !b ? null : !b.landed ? "lost" : b.species && "junk" in b.species && b.species.junk ? "odd" : "won";
+    if (end && !this.end) { this.end = end; this.endAt = t - b!.t; }
+    // He finishes his cheer or his sulk even once the card is gone, unless there is something to do.
+    if (!end && (t - this.endAt > 4 || t < this.endAt || phase === "casting" || phase === "biting" || phase === "reeling" || (phase === "aiming" && state.cast.power > 0.08))) this.end = null;
+    const f = h.fish, kg = b?.kg ?? f?.kg ?? 0, big = f ? isBoss(f.species) : !!b?.boss;
+    const fight = phase === "reeling" && r ? r : null;
+    if (kg || big) this.heft = big ? 1 : clamp(Math.log10(1 + kg) / 2.1, 0, 1);
+    return { time: t, phase, strain: fight?.strain ?? 0, heft: this.heft, winding: !!fight && input.pressed, run: fight?.run ? fight.run.dir : 0, leaping: !!fight?.jump,
+             power: phase === "aiming" ? state.cast.power : 0, cast: clamp(h.castT / CONFIG.CAST_SECONDS, 0, 1), jig: h.jigT > 0, end: this.end, since: t - this.endAt,
+             look: phase === "ready" || phase === "shop" || phase === "over" ? { x: 200, y: 40 } : { x: toWorldX(h.x) - ANGLER_X, y: toWorldY(h.y) - DECK_Y } };
+  }
+  private heft = 0;
+
+  private updateMan(): void {
+    const m = this.moment(), { man, poser } = this;
+    poser.update(m);
+    const at = poser.hand(), rod = this.updateRod(ANGLER_X + at[0], DECK_Y + at[1], poser.now.arch, poser.handle), reel = rod.reel;
+    man.dress(state.wardrobe.hat, state.wardrobe.coat);
+    man.pose(poser.pose(m, rod.hand, { x: reel.x - ANGLER_X, y: reel.y - DECK_Y, z: HANDLE.z - ANGLER_Z, r: HANDLE.r }));
+  }
+
+  /** Bows the rod from his hand (hx, hy) to its tip, and turns the reel. Says which way it points in his hand, and where the reel's middle is. */
+  private updateRod(hx: number, hy: number, arch: number, handle: number): { hand: { dx: number; dy: number }; reel: { x: number; y: number } } {
     const tip = getRodTip(state.rodBend);
-    const cx = toWorldX(ROD_CTRL.x), cy = toWorldY(ROD_CTRL.y), tx = toWorldX(tip.x), ty = toWorldY(tip.y);
-    // The butt pokes out a little behind the hands.
-    const bl = Math.hypot(cx - hx, cy - hy) || 1, sx = hx - (cx - hx) / bl * 16, sy = hy - (cy - hy) / bl * 16;
+    const cx = toWorldX(ROD_CTRL.x) - arch * 0.7, cy = toWorldY(ROD_CTRL.y) + arch, tx = toWorldX(tip.x), ty = toWorldY(tip.y);
+    // The butt is tucked against his side.
+    const bl = Math.hypot(cx - hx, cy - hy) || 1, sx = hx - (cx - hx) / bl * BUTT, sy = hy - (cy - hy) / bl * BUTT;
     const at = (k: number): { x: number; y: number } => {
       const m = 1 - k;
       return { x: m * m * sx + 2 * m * k * cx + k * k * tx, y: m * m * sy + 2 * m * k * cy + k * k * ty };
@@ -182,7 +204,8 @@ export class DockScene {
     this.rod.place("rod_" + id, 3, along);
     rodLine.length = 0;
     for (const [d, below] of LINE_VIA) { const p = along(d); rodLine.push({ x: p.x + p.dy * below + CONFIG.VW / 2, y: CONFIG.WATER_TOP - p.y + p.dx * below }); }
-    const turn = state.phase === "reeling" ? state.time * 11 : 0;
-    this.reel.place("reel_" + id, frameAt(turn, ART["reel_" + id]!.n), seat.x, seat.y, 3.5, 1, 1, Math.atan2(seat.dy, seat.dx));
+    const turn = Math.atan2(seat.dy, seat.dx);
+    this.reel.place("reel_" + id, frameAt(turn - handle - 0.7, ART["reel_" + id]!.n), seat.x, seat.y, 3.5, 1, 1, turn);
+    return { hand: { dx: (cx - hx) / bl, dy: (cy - hy) / bl }, reel: { x: seat.x + seat.dy * HANDLE.below, y: seat.y - seat.dx * HANDLE.below } };
   }
 }

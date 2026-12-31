@@ -204,7 +204,8 @@ Everything worth changing lives near the top of `src/config.ts`:
 - **`BOSS_*`** — the giants: how often they come, how they fight and what they pay.
 - **`src/outfits.ts`** — pets, hats, coats and their prices, and the list of rods.
 - **`src/three/designs.ts`** — the 3D shape and paint of every creature.
-- **`art/`** — the drawing of the fisherman, pets, tackle and chest (see `art/README.md`).
+- **`src/three/man.ts`** and **`man-pose.ts`** — the fisherman's 3D model with his clothes, and how he moves.
+- **`art/`** — the drawing of the pets, tackle and chest (see `art/README.md`).
 - **`src/palette.ts`** — sky and water colours by time of day, season, weather and spot.
 - **`UPGRADES` / `UPGRADE_COSTS`** — passive gear.
 - **`SKILLS` / `SKILL_COSTS`**, plus `CHUM_RADIUS`, `GRIP_SECONDS`, `HAUL_PROGRESS` — active skills.
@@ -219,7 +220,7 @@ Set `CONFIG.SEED` to any non-zero number to replay an identical lake.
 
 `index.html` and one committed file, `js/game.js`. **Playing** needs nothing
 installed, nothing is downloaded while you play, and there are no image or
-audio files: the lake and its creatures are built in code, the fisherman and his
+audio files: the lake, its creatures and the fisherman are built in code, his
 things are pixel art packed inside the script, and every sound is synthesized with Web Audio.
 
 The page has two canvases, one on top of the other:
@@ -227,8 +228,9 @@ The page has two canvases, one on top of the other:
 - **The lake** (`#world`) is real 3D, drawn with [three.js](https://threejs.org)
   (MIT licence), which is bundled into `js/game.js`. `src/three/` builds the sky,
   water, lakebed, dock and tackle as low-poly meshes and the creatures as painted
-  models that bend as they swim (`designs.ts`, `model.ts`, `swim.ts`), and stands
-  the pixel-art fisherman in it (`sprites.ts`). Menus show photos of the models.
+  models that bend as they swim (`designs.ts`, `model.ts`, `swim.ts`), a jointed
+  fisherman who pulls and winds with every fish (`man.ts`, `man-pose.ts`), and
+  stands his pixel-art pets and things round him (`sprites.ts`). Menus show photos of the models.
 - **The overlay** (`#game`) is Canvas 2D: HUD, menus, markers, the fishing line
   and all input.
 
@@ -259,7 +261,7 @@ a single, plain, bundled script. To change the game:
 ```bash
 npm install      # once
 npm test         # camera maths, quality control, pictures, scenery, menus, bonuses, saves
-npm run art      # only after changing art/ or designs.ts: redraws the pictures (needs Chrome)
+npm run art      # only after changing art/, designs.ts or man.ts: redraws the pictures (needs Chrome)
 npm run build    # tsc --noEmit, then bundles src/ into js/game.js
 ```
 

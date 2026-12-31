@@ -5,9 +5,7 @@ import type { Rect } from "./ui-layout";
 import { cartoon, isCartoon } from "./ui-cartoons";
 import { iconPath, SOLID } from "./ui-icons";
 import type { IconName } from "./ui-icons";
-import { ART } from "./three/art-data";
-import { manPicture } from "./outfits";
-import { drawPicture, drawSprite } from "./three/sprites";
+import { drawPicture, drawSprite, pictureOf } from "./three/sprites";
 import { haloOf } from "./rares";
 import { state } from "./state";
 import type { AnySpecies, Look } from "./types";
@@ -248,12 +246,15 @@ export function picture(id: string, x: number, y: number, w: number, h: number, 
 }
 
 /** The whole fisherman, sitting, centred on (x, y) and `h` tall. */
-export function angler(hat: string, coat: string, x: number, y: number, h: number, frame: number): void {
-  const k = h / 116;
-  for (const id of [manPicture(hat, coat), "seat"]) {
-    const a = ART[id]!;
-    picture(id, x + (a.x - 4) * k, y + (57 - a.y) * k, a.w / a.ppl * k, a.h / a.ppl * k, id === "seat" ? 0 : frame);
-  }
+export function angler(hat: string, coat: string, x: number, y: number, h: number): void {
+  const k = h / 130;
+  for (const id of ["man_" + coat, "hat_" + hat]) { const a = pictureOf(id); picture(id, x + (a.x - 2) * k, y + (64 - a.y) * k, a.w / a.ppl * k, a.h / a.ppl * k); }
+}
+
+/** A window w x h onto him, centred on (x, y): his head in its hat, or his coat. */
+export function anglerPart(hat: string, coat: string, part: "hat" | "coat", x: number, y: number, w: number, h: number): void {
+  const tall = 150, up = part === "hat" ? 97 : 56;
+  ctx.save(); ctx.beginPath(); ctx.rect(x - w / 2, y - h / 2, w, h); ctx.clip(); angler(hat, coat, x, y + (up - 64) * tall / 130, tall); ctx.restore();
 }
 
 /* ------------------------------ CREATURES -------------------------------- */

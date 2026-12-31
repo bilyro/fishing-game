@@ -25,10 +25,11 @@ for (const s of [...SPECIES, ...BOSSES]) {
 }
 
 test("every picture and design belongs to something", () => {
-  const things = new Set(["trophy_board", "chest", "chest_open", "seat", ...MAN_PICTURES, ...TACKLE_PICTURES, ...PET_PICTURES, ...PROP_PICTURES]);
+  const things = new Set(["trophy_board", "chest", "chest_open", ...TACKLE_PICTURES, ...PET_PICTURES, ...PROP_PICTURES]);
   assert.deepEqual(Object.keys(ART).filter((id) => !things.has(id)), []);
   const animals = new Set([...[...SPECIES, ...BOSSES].map((s) => s.id), "puffer_big"]);
-  assert.deepEqual(Object.keys(PHOTOS).filter((id) => !animals.has(id) && !BOSSES.some((b) => id === "trophy_" + b.id)), []);
+  for (const id of MAN_PICTURES) assert.ok(PHOTOS[id], id);
+  assert.deepEqual(Object.keys(PHOTOS).filter((id) => !animals.has(id) && !MAN_PICTURES.includes(id) && !BOSSES.some((b) => id === "trophy_" + b.id)), []);
   assert.deepEqual(Object.keys(DESIGNS).filter((id) => !animals.has(id) && !SHADOWS.includes(id)), []);
   for (const id of [...SHADOWS, "puffer_big"]) assert.ok(DESIGNS[id], id);
   for (const b of BOSSES) assert.ok(PHOTOS["trophy_" + b.id], b.id);

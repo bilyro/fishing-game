@@ -1,13 +1,13 @@
 import { ART } from "./three/art-data";
 import { frameAt } from "./three/sprites";
 import { ctx, roundRect } from "./render-scene";
-import { C, cover, button, box, card, icon, label, row, pill, word, sign, goButton, tappable, creature, picture, angler } from "./ui";
+import { C, cover, button, box, card, icon, label, row, pill, word, sign, goButton, tappable, creature, picture, angler, anglerPart } from "./ui";
 import { sheetFrame, onSheet, tabs, PLACE_NAMES } from "./screen-menus";
 import { PLACE_COSTS, UPGRADES, SKILLS, BAITS, SPECIES, MAX_LEVEL } from "./config";
 import { state, setPhase, isLocationUnlocked } from "./state";
 import { ASK_FROM, lvl, upgradeCost, skillLevel, skillCost } from "./gear";
 import { goTo, startRound, buyUpgrade, buySkill, buyPlace, wear } from "./update";
-import { HATS, COATS, PETS, manPicture } from "./outfits";
+import { HATS, COATS, PETS } from "./outfits";
 import { buyPet, callPet, petFrame } from "./pets";
 import type { Location, ShopTab } from "./types";
 
@@ -154,16 +154,16 @@ function drawPlaces(): void {
 function drawClothes(): void {
   const w = state.wardrobe;
   card(80, 130, 142, 206);
-  angler(w.hat, w.coat, 151, 233, 172, Math.floor(state.time * 2.2) % 4);
+  angler(w.hat, w.coat, 151, 233, 172);
   ([["hat", HATS], ["coat", COATS]] as const).forEach(([kind, list], r) => list.forEach((o, q) => {
     const x = 232 + q * 125, y = 130 + r * 104, on = w[kind] === o.id, own = !o.cost || !!w.owned[o.id];
     card(x, y, 120, 98, on);
-    picture(kind === "hat" ? manPicture(o.id, w.coat) : manPicture(w.hat, o.id), x + 60, y + 32, 90, 54, 0, kind === "hat" ? 0.62 : 1);
+    anglerPart(kind === "hat" ? o.id : w.hat, kind === "coat" ? o.id : w.coat, kind, x + 60, y + 32, 112, 56);
     label(o.name, x + 60, y + 69, 12.5, C.white, "center", 112);
     if (on) row([sign("check", 15, C.green), word("ON", 12.5, C.green)], x + 60, y + 86, "center", 4);
     else if (own) label("WEAR", x + 60, y + 86, 12.5, C.soft, "center");
     else row([sign("coin", 16), word(String(o.cost), 13.5, state.coins >= o.cost ? C.coin : "#e59a9a")], x + 60, y + 86, "center", 4);
-    tappable(kind + "-" + o.id, x, y, 120, 98, () => { if (own) wear(kind, o); else spend(o.name, o.cost, () => { wear(kind, o); }, () => angler(kind === "hat" ? o.id : w.hat, kind === "coat" ? o.id : w.coat, 466, 148, 130, 0)); });
+    tappable(kind + "-" + o.id, x, y, 120, 98, () => { if (own) wear(kind, o); else spend(o.name, o.cost, () => { wear(kind, o); }, () => angler(kind === "hat" ? o.id : w.hat, kind === "coat" ? o.id : w.coat, 466, 148, 130)); });
   }));
 }
 

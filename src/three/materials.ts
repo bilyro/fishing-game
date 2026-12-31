@@ -39,7 +39,7 @@ const CAUSTIC_GLSL = /* glsl */`
 type Uniforms = Record<string, { value: unknown }>;
 
 function patch(shader: WebGLProgramParametersWithUniforms, own: Uniforms, vertexMove: string, vertexHead: string,
-               tint: string, caustics: boolean): void {
+               tint: string, caustics: boolean, gain = 1): void {
   Object.assign(shader.uniforms, shared, own);
   shader.vertexShader = shader.vertexShader
     .replace("#include <common>", `#include <common>\nuniform float uTime;\nvarying vec3 vWorld;\n${vertexHead}`)
@@ -55,6 +55,7 @@ function patch(shader: WebGLProgramParametersWithUniforms, own: Uniforms, vertex
       ${tint ? "uniform float uDark, uFade, uGolden, uInWater, uLit; uniform vec3 uTintColor;" : ""}`)
     .replace("#include <opaque_fragment>", `
       ${tint}
+      ${gain === 1 ? "" : `outgoingLight *= ${gain.toFixed(2)};`}
       float under = ${tint ? "uInWater *" : ""} step(vWorld.y, 0.0);
       ${caustics ? "outgoingLight += diffuseColor.rgb * caustic(vWorld.xz) * uCaustic * under;" : ""}
       float murk = 1.0 - exp(-max(70.0 - vWorld.z, 0.0) / 1000.0);
@@ -63,14 +64,14 @@ function patch(shader: WebGLProgramParametersWithUniforms, own: Uniforms, vertex
       #include <opaque_fragment>`);
 }
 
-/** Rocks, lakebed, dock, plants. `sway` bends points by their aMove.x weight. */
-export function sceneMaterial(o: { sway?: boolean; caustics?: boolean } = {}): MeshLambertMaterial {
-  const m = new MeshLambertMaterial({ vertexColors: true, flatShading: true, side: o.sway ? DoubleSide : FrontSide });
+/** Rocks, lakebed, dock, plants. `sway` bends points by their aMove.x weight; `smooth` is for the fisherman: rounded, and as bright as the pictures round him. */
+export function sceneMaterial(o: { sway?: boolean; caustics?: boolean; smooth?: boolean } = {}): MeshLambertMaterial {
+  const m = new MeshLambertMaterial({ vertexColors: true, flatShading: !o.smooth, side: o.sway || o.smooth ? DoubleSide : FrontSide });
   m.onBeforeCompile = (s) => patch(s, {}, o.sway ? `
       float bend = sin(uTime * 0.9 + position.x * 0.012 + position.z * 0.02) + 0.4 * sin(uTime * 1.7 + position.x * 0.03);
       transformed.x += bend * aMove.x;
-      transformed.z += bend * aMove.x * 0.5;` : "", o.sway ? "attribute vec3 aMove;" : "", "", !!o.caustics);
-  m.customProgramCacheKey = () => "scene" + (o.sway ? "S" : "") + (o.caustics ? "C" : "");
+      transformed.z += bend * aMove.x * 0.5;` : "", o.sway ? "attribute vec3 aMove;" : "", "", !!o.caustics, o.smooth ? 1.25 : 1);
+  m.customProgramCacheKey = () => "scene" + (o.smooth ? "M" : "") + (o.sway ? "S" : "") + (o.caustics ? "C" : "");
   return m;
 }
 
