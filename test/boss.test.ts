@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { bossOf, rollBoss, summonBoss, tickBoss } from "../src/bosses";
 import { BOSSES, BOSS_AFTER, BOSS_BEFORE_END, BOSS_CHANCE, BOSS_IDS, BOSS_PRIZES, BOSS_SPEED_MAX, BOSS_STAY, CONFIG, SPECIES, speciesById } from "../src/config";
+import { dateKey } from "../src/daily";
 import { input } from "../src/input";
 import { setPhase, state } from "../src/state";
 import { loadSave, persist, SAVE_KEY } from "../src/storage";
@@ -115,6 +116,7 @@ test("three rounds with two runs, the zone never near the marker's speed", () =>
 
 test("landing pays coins every time, keeps the heaviest, and both are saved", async () => {
   state.trophies = {};
+  state.daily = { day: dateKey(), got: 0, done: true };                   // on some dates a giant meets the goal of the day, and that pays too
   for (const b of BOSSES) {
     state.location = b.location; startRound();
     const purse = state.coins;
